@@ -21,7 +21,7 @@ try {
 
     // 2. INSERÇÕES (Novas)
     if (!empty($dados['novas'])) {
-        $sqlInsert = "INSERT INTO tarefas (titulo, descricao, link, status) VALUES (:titulo, :descricao, :link, :status)";
+        $sqlInsert = "INSERT INTO tarefas (titulo, descricao, link, status, prioridade) VALUES (:titulo, :descricao, :link, :status, :prioridade)";
         $stmt = $pdo->prepare($sqlInsert);
 
         foreach ($dados['novas'] as $t) {
@@ -30,6 +30,7 @@ try {
                 $stmt->bindValue(':descricao', $t['descricao'] ?? '');
                 $stmt->bindValue(':link', $t['link'] ?? '');
                 $stmt->bindValue(':status', $t['status'] ?? 'Pendente');
+                $stmt->bindValue(':prioridade', $t['prioridade'] ?? 1); // Padrão 1
                 $stmt->execute();
             }
         }
@@ -37,7 +38,8 @@ try {
 
     // 3. EDIÇÕES (Updates)
     if (!empty($dados['editadas'])) {
-        $sqlUpdate = "UPDATE tarefas SET titulo = :titulo, descricao = :descricao, link = :link, status = :status WHERE id = :id";
+        // Adicionado prioridade na query
+        $sqlUpdate = "UPDATE tarefas SET titulo = :titulo, descricao = :descricao, link = :link, status = :status, prioridade = :prioridade WHERE id = :id";
         $stmt = $pdo->prepare($sqlUpdate);
 
         foreach ($dados['editadas'] as $t) {
@@ -45,6 +47,7 @@ try {
             $stmt->bindValue(':descricao', $t['descricao'] ?? '');
             $stmt->bindValue(':link', $t['link'] ?? '');
             $stmt->bindValue(':status', $t['status']);
+            $stmt->bindValue(':prioridade', $t['prioridade']);
             $stmt->bindValue(':id', $t['id']);
             $stmt->execute();
         }
