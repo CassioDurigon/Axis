@@ -2,7 +2,6 @@
 :root {
     --primary: #4f46e5;
     --primary-hover: #4338ca;
-    /* MUDANÇA: Um cinza mais suave e moderno para contraste */
     --bg-body: #ebecf0;
     --bg-card: #ffffff;
     --text-main: #1e293b;
@@ -15,35 +14,42 @@ body {
     font-family: 'Inter', sans-serif;
     background-color: var(--bg-body);
     margin: 0;
-    padding: 40px 20px;
     color: var(--text-main);
+    /* Removido o display:flex centralizado antigo para permitir layout lateral */
+}
+
+/* Container Principal (Sidebar + Conteúdo) */
+.main-layout {
     display: flex;
-    justify-content: center;
+    max-width: 1200px;
+    margin: 40px auto;
+    padding: 0 20px;
+    gap: 30px;
+    align-items: flex-start;
 }
 
-#app-container {
-    width: 100%;
-    max-width: 900px;
-    position: relative;
-}
-
-/* Cabeçalho Flexível */
-header {
+/* --- SIDEBAR (Menu Lateral) --- */
+aside {
+    width: 260px;
+    flex-shrink: 0;
+    background: var(--bg-card);
+    border-radius: var(--radius);
+    padding: 24px;
+    position: sticky;
+    top: 40px;
+    height: auto;
+    min-height: 300px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
     display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 40px;
-    position: relative;
-}
-
-.header-spacer {
-    width: 40px;
+    flex-direction: column;
 }
 
 .logo-wrapper {
     display: flex;
     align-items: center;
     gap: 12px;
+    margin-bottom: 30px;
+    padding-left: 8px;
 }
 
 .logo-icon {
@@ -55,514 +61,367 @@ h1 {
     font-family: 'Poppins', sans-serif;
     margin: 0;
     color: var(--primary);
-    font-size: 32px;
+    font-size: 28px;
     font-weight: 700;
     letter-spacing: -1px;
 }
 
-/* --- FILTROS --- */
-.filter-btn-wrapper {
-    position: relative;
-}
-
-.btn-filter-icon {
-    background: white;
-    border: 1px solid #e2e8f0;
-    width: 40px;
-    height: 40px;
-    border-radius: 12px;
+nav {
     display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    color: var(--text-muted);
-    transition: all 0.2s;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-}
-
-.btn-filter-icon:hover,
-.btn-filter-icon.active {
-    background: var(--primary);
-    color: white;
-    border-color: var(--primary);
-}
-
-.filter-popover {
-    display: none;
-    position: absolute;
-    top: 110%;
-    right: 0;
-    background: white;
-    width: 220px;
-    padding: 15px;
-    border-radius: 16px;
-    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
-    border: 1px solid #f1f5f9;
-    z-index: 200;
-}
-
-.filter-popover.show {
-    display: block;
-    animation: slideDown 0.2s ease-out;
-}
-
-.filter-title {
-    font-size: 11px;
-    text-transform: uppercase;
-    color: var(--text-muted);
-    font-weight: 700;
-    margin-bottom: 10px;
-}
-
-.filter-option {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 8px 10px;
-    border-radius: 8px;
-    cursor: pointer;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--text-main);
-    transition: background 0.1s;
-    margin-bottom: 2px;
-}
-
-.filter-option:hover {
-    background-color: #f8fafc;
-}
-
-.check-circle {
-    width: 16px;
-    height: 16px;
-    border: 2px solid #cbd5e1;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.filter-option.active .check-circle {
-    border-color: var(--primary);
-    background-color: var(--primary);
-}
-
-.check-circle::after {
-    content: '';
-    width: 4px;
-    height: 8px;
-    border: solid white;
-    border-width: 0 2px 2px 0;
-    transform: rotate(45deg);
-    opacity: 0;
-    margin-bottom: 2px;
-}
-
-.filter-option.active .check-circle::after {
-    opacity: 1;
-}
-
-@keyframes slideDown {
-    from {
-        opacity: 0;
-        transform: translateY(-10px);
-    }
-
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-/* --- TABELA --- */
-#lista-tarefas {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    margin-bottom: 40px;
-}
-
-.grid-row {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-}
-
-.col-prioridade { 
-    width: 90px;
-    display: flex; justify-content: center; 
-}
-
-.col-nome {
-    flex-grow: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.col-link {
-    width: 80px;
-    display: flex;
-    justify-content: center;
-}
-
-.col-status {
-    width: 170px;
-    display: flex;
-    justify-content: center;
-    position: relative;
-}
-
-.table-header {
-    padding: 0 24px 15px 24px;
-    color: var(--text-muted);
-    font-size: 12px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
-}
-
-.sortable {
-    cursor: pointer;
-    transition: color 0.2s;
-    user-select: none;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-}
-
-.sortable:hover {
-    color: var(--primary);
-}
-
-.sort-icon {
-    font-size: 10px;
-    margin-left: 4px;
-    opacity: 0.5;
-}
-
-.sortable.active .sort-icon {
-    opacity: 1;
-    color: var(--primary);
-}
-
-.tarefa-row {
-    padding: 20px 24px;
-    background-color: var(--bg-card);
-    margin-bottom: 12px;
-    border-radius: var(--radius);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-    cursor: default;
-    transition: all 0.2s ease;
-    border: 1px solid transparent;
-    position: relative;
-    z-index: 1;
-}
-
-.tarefa-row:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-    border-color: #e2e8f0;
-}
-
-.tarefa-row.z-active {
-    z-index: 100;
-    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
-}
-
-.tarefa-titulo {
-    font-weight: 500;
-    font-size: 15px;
-    color: var(--text-main);
-    cursor: pointer;
-}
-
-.tarefa-titulo:hover {
-    color: var(--primary);
-}
-
-/* Input de Prioridade na Lista */
-.input-prioridade {
-    width: 60px; 
-    padding: 6px; 
-    text-align: center; 
-    border: 1px solid #e2e8f0; 
-    border-radius: 8px; 
-    font-family: 'Inter', sans-serif; font-weight: 600; 
-    color: var(--text-main);
-    background-color: #f8fafc;
-}
-
-.input-prioridade:focus {
-    outline: none;
-    border-color: var(--primary);
-    background-color: white;
-}
-
-/* --- STATUS --- */
-.custom-select-wrapper {
-    position: relative;
-    width: 100%;
-}
-
-.status-badge {
-    width: 100%;
-    padding: 8px 0;
-    border-radius: 99px;
-    font-size: 12px;
-    font-weight: 600;
-    font-family: 'Poppins', sans-serif;
-    text-align: center;
-    cursor: pointer;
-    user-select: none;
-    transition: opacity 0.2s;
-}
-
-.status-badge:hover {
-    opacity: 0.85;
-}
-
-.dropdown-options {
-    display: none;
-    position: absolute;
-    top: 110%;
-    left: 0;
-    width: 100%;
-    background: white;
-    border-radius: 12px;
-    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
-    padding: 6px;
-    z-index: 101;
-    border: 1px solid #f1f5f9;
-    animation: fadeIn 0.15s ease-out;
-}
-
-.dropdown-options.show {
-    display: block;
-}
-
-.dropdown-item {
-    padding: 8px 12px;
-    border-radius: 8px;
-    font-size: 12px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: background 0.1s;
-    text-align: center;
-    margin-bottom: 2px;
-}
-
-.dropdown-item:hover {
-    background-color: #f1f5f9;
-}
-
-@keyframes fadeIn {
-    from {
-        opacity: 0;
-        transform: translateY(-5px);
-    }
-
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-/* Cores dos Badges */
-.bg-pendente {
-    background-color: #ababab;
-    color: white;
-}
-
-.bg-em-andamento {
-    background-color: #e0e7ff;
-    color: #4338ca;
-}
-
-.bg-aguardando-terceiro {
-    background-color: #ffedd5;
-    color: #c2410c;
-}
-
-.bg-concluida {
-    background-color: #d1fae5;
-    color: #047857;
-}
-
-/* Componentes */
-.tarefa-link {
-    font-size: 13px;
-    color: var(--primary);
-    text-decoration: none;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    font-weight: 500;
-    padding: 5px 10px;
-    border-radius: 6px;
-    background: #eef2ff;
-    transition: background 0.2s;
-}
-
-.tarefa-link:hover {
-    background: #e0e7ff;
-}
-
-.link-placeholder {
-    color: #cbd5e1;
-    font-size: 18px;
-}
-
-.add-container {
-    display: flex;
-    justify-content: center;
-    position: sticky;
-    bottom: 30px;
-    pointer-events: none;
-    z-index: 40;
-}
-
-.btn-new {
-    pointer-events: auto;
-    background-color: var(--primary);
-    color: white;
-    border: none;
-    padding: 14px 32px;
-    border-radius: 99px;
-    cursor: pointer;
-    font-family: 'Poppins', sans-serif;
-    font-weight: 600;
-    font-size: 15px;
-    box-shadow: 0 10px 25px rgba(79, 70, 229, 0.4);
-    transition: transform 0.2s;
-    display: flex;
-    align-items: center;
+    flex-direction: column;
     gap: 8px;
 }
 
-.btn-new:hover {
-    transform: translateY(-4px) scale(1.02);
-}
-
-/* Modal */
-#modal-overlay {
-    display: none;
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    /* MUDANÇA: Cor escura (Slate gray) com transparência para dar contraste */
-    background: rgba(15, 23, 42, 0.65);
-    backdrop-filter: blur(4px);
-    /* Blur um pouco mais suave */
-    z-index: 1000;
-    justify-content: center;
+.nav-item {
+    display: flex;
     align-items: center;
-}
-
-#modal-box {
-    background: white;
-    width: 90%;
-    max-width: 480px;
-    padding: 32px;
-    border-radius: 24px;
-    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.8);
-    position: relative;
-}
-
-#modal-title {
-    font-family: 'Poppins', sans-serif;
-    margin-top: 0;
-    margin-bottom: 24px;
-    color: var(--text-main);
-    font-size: 22px;
-}
-
-/* --- FORMULÁRIO MODAL (Melhoria de Contraste) --- */
-.form-group {
-    margin-bottom: 20px;
-}
-
-.form-group label {
-    display: block;
-    margin-bottom: 8px;
-    font-weight: 600;
-    font-size: 13px;
+    gap: 12px;
+    padding: 12px 16px;
     color: var(--text-muted);
-    text-transform: uppercase;
-}
-
-/* MUDANÇA: Inputs do modal agora têm fundo mais escuro e borda mais definida */
-.form-group input,
-.form-group textarea,
-.form-group select {
-    width: 100%;
-    padding: 14px;
-    border: 2px solid #e2e8f0;
-    /* Borda um pouco mais forte */
     border-radius: 12px;
-    font-size: 15px;
-    font-family: 'Inter', sans-serif;
-    box-sizing: border-box;
-    background-color: #f3f4f6;
-    /* Fundo mais cinza para contraste com o modal branco */
-    color: var(--text-main);
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 14px;
     transition: all 0.2s;
+    user-select: none;
 }
 
-.form-group input:focus,
-.form-group select:focus,
-.form-group textarea:focus {
+.nav-item:hover {
+    background-color: #f1f5f9;
+    color: var(--primary);
+}
+
+.nav-item.active {
+    background-color: #eef2ff;
+    color: var(--primary);
+}
+
+/* --- ÁREA PRINCIPAL --- */
+main {
+    flex-grow: 1;
+    min-width: 0; /* Evita overflow horizontal em flex items */
+}
+
+/* Cabeçalhos das Seções */
+main header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 25px;
+}
+
+main h2 {
+    font-family: 'Poppins', sans-serif;
+    font-size: 24px;
+    margin: 0;
+    color: var(--text-main);
+}
+
+/* Controle de Abas (Tarefas vs Lembretes) */
+.view-section {
+    display: none;
+    animation: fadeIn 0.3s ease;
+}
+
+.view-section.active {
+    display: block;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* --- FILTROS (Mantido igual) --- */
+.filter-btn-wrapper { position: relative; }
+
+.btn-filter-icon {
+    background: white; border: 1px solid #e2e8f0; width: 40px; height: 40px;
+    border-radius: 12px; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; color: var(--text-muted); transition: all 0.2s;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.btn-filter-icon:hover, .btn-filter-icon.active {
+    background: var(--primary); color: white; border-color: var(--primary);
+}
+
+.filter-popover {
+    display: none; position: absolute; top: 110%; right: 0;
+    background: white; width: 220px; padding: 15px; border-radius: 16px;
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1); border: 1px solid #f1f5f9; z-index: 200;
+}
+.filter-popover.show { display: block; animation: slideDown 0.2s ease-out; }
+
+.filter-title { font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 700; margin-bottom: 10px; }
+
+.filter-option {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 10px; border-radius: 8px; cursor: pointer;
+    font-size: 13px; font-weight: 500; color: var(--text-main);
+    transition: background 0.1s; margin-bottom: 2px;
+}
+.filter-option:hover { background-color: #f8fafc; }
+
+.check-circle { width: 16px; height: 16px; border: 2px solid #cbd5e1; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.filter-option.active .check-circle { border-color: var(--primary); background-color: var(--primary); }
+.check-circle::after { content: ''; width: 4px; height: 8px; border: solid white; border-width: 0 2px 2px 0; transform: rotate(45deg); opacity: 0; margin-bottom: 2px; }
+.filter-option.active .check-circle::after { opacity: 1; }
+
+@keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+
+/* --- TABELA DE TAREFAS --- */
+#lista-tarefas {
+    list-style: none; padding: 0; margin: 0;
+    margin-bottom: 80px;
+}
+
+.grid-row { display: flex; align-items: center; gap: 15px; }
+
+/* Colunas Ajustadas */
+.col-prioridade { width: 80px; display: flex; justify-content: center; }
+.col-nome { flex-grow: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.col-prazo { width: 130px; display: flex; justify-content: center; font-size: 13px; color: var(--text-muted); font-weight: 500; }
+.prazo-vencido { color: #ef4444 !important; font-weight: 700; }
+.col-link { width: 70px; display: flex; justify-content: center; }
+.col-status { width: 150px; display: flex; justify-content: center; position: relative; }
+
+.table-header {
+    padding: 0 24px 15px 24px; color: var(--text-muted);
+    font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px;
+}
+
+.sortable { cursor: pointer; transition: color 0.2s; user-select: none; display: flex; align-items: center; gap: 4px; }
+.sortable:hover { color: var(--primary); }
+.sort-icon { font-size: 10px; margin-left: 4px; opacity: 0.5; }
+.sortable.active .sort-icon { opacity: 1; color: var(--primary); }
+
+.tarefa-row {
+    padding: 20px 24px; background-color: var(--bg-card);
+    margin-bottom: 12px; border-radius: var(--radius);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05); cursor: pointer;
+    transition: all 0.2s ease; border: 1px solid transparent; position: relative; z-index: 1;
+}
+.tarefa-row:hover { transform: translateY(-2px); box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); border-color: #e2e8f0; }
+.tarefa-row.z-active { z-index: 100; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
+.tarefa-titulo { font-weight: 500; font-size: 15px; color: var(--text-main); }
+.tarefa-titulo:hover { color: var(--primary); }
+
+.input-prioridade {
+    width: 60px; padding: 6px; text-align: center; border: 1px solid #e2e8f0;
+    border-radius: 8px; font-family: 'Inter', sans-serif; font-weight: 600;
+    color: var(--text-main); background-color: #f8fafc;
+}
+.input-prioridade:focus { outline: none; border-color: var(--primary); background-color: white; }
+
+/* --- STATUS & BADGES --- */
+.custom-select-wrapper { position: relative; width: 100%; }
+.status-badge {
+    width: 100%; padding: 8px 0; border-radius: 99px; font-size: 12px;
+    font-weight: 600; font-family: 'Poppins', sans-serif; text-align: center;
+    cursor: pointer; user-select: none; transition: opacity 0.2s;
+}
+.status-badge:hover { opacity: 0.85; }
+
+.dropdown-options {
+    display: none; position: absolute; top: 110%; left: 0; width: 100%;
+    background: white; border-radius: 12px; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+    padding: 6px; z-index: 101; border: 1px solid #f1f5f9; animation: fadeIn 0.15s ease-out;
+}
+.dropdown-options.show { display: block; }
+.dropdown-item {
+    padding: 8px 12px; border-radius: 8px; font-size: 12px; font-weight: 500;
+    cursor: pointer; transition: background 0.1s; text-align: center; margin-bottom: 2px;
+}
+.dropdown-item:hover { background-color: #f1f5f9; }
+
+.bg-pendente { background-color: #ababab; color: white; }
+.bg-em-andamento { background-color: #e0e7ff; color: #4338ca; }
+.bg-aguardando-terceiro { background-color: #ffedd5; color: #c2410c; }
+.bg-concluida { background-color: #d1fae5; color: #047857; }
+
+/* Links */
+.tarefa-link {
+    font-size: 13px; color: var(--primary); text-decoration: none; display: flex;
+    align-items: center; gap: 4px; font-weight: 500; padding: 5px 10px;
+    border-radius: 6px; background: #eef2ff; transition: background 0.2s;
+}
+.tarefa-link:hover { background: #e0e7ff; }
+.link-placeholder { color: #cbd5e1; font-size: 18px; }
+
+/* Botão Flutuante (+ Nova Tarefa) */
+.add-container {
+    display: flex; justify-content: center; position: sticky;
+    bottom: 30px; pointer-events: none; z-index: 40;
+}
+.btn-new {
+    pointer-events: auto; background-color: var(--primary); color: white;
+    border: none; padding: 14px 32px; border-radius: 99px; cursor: pointer;
+    font-family: 'Poppins', sans-serif; font-weight: 600; font-size: 15px;
+    box-shadow: 0 10px 25px rgba(79, 70, 229, 0.4); transition: transform 0.2s;
+    display: flex; align-items: center; gap: 8px;
+}
+.btn-new:hover { transform: translateY(-4px) scale(1.02); }
+
+
+/* =========================================
+   ESTILOS DOS LEMBRETES (CORRIGIDO)
+   ========================================= */
+
+.lembrete-form-card {
+    background: white;
+    padding: 24px;
+    border-radius: 16px;
+    margin-bottom: 30px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+}
+
+/* GRID CORRIGIDO: 
+   Define colunas rígidas para não encavalar.
+   1fr (Título) | 90px (Num) | 130px (Unidade) | auto (Botão)
+*/
+#form-lembrete {
+    display: grid;
+    grid-template-columns: 1fr 90px 130px auto;
+    gap: 16px;
+    align-items: end; /* Alinha tudo pela parte de baixo */
+}
+
+.form-group-simple {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.lbl-simple {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-left: 2px;
+}
+
+.input-simple {
+    width: 100%;
+    padding: 12px;
+    border: 2px solid #e2e8f0;
+    border-radius: 10px;
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+    color: var(--text-main);
+    background-color: #f8fafc;
+    transition: all 0.2s;
+    box-sizing: border-box; /* Garante que padding não estoure o tamanho */
+}
+
+.input-simple:focus {
     border-color: var(--primary);
     background-color: white;
     outline: none;
 }
 
-/* NOVA CLASSE: Para o asterisco de obrigatório */
-.required-mark {
-    color: #ef4444;
-    margin-left: 4px;
-    font-weight: bold;
-}
-
-.modal-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 12px;
-    margin-top: 32px;
-}
-
-.btn-action {
-    padding: 12px 24px;
-    border-radius: 12px;
-    cursor: pointer;
-    font-weight: 600;
-    font-family: 'Inter', sans-serif;
-    border: none;
-}
-
-.btn-secondary {
-    background: #f1f5f9;
-    color: var(--text-muted);
-}
-
-.btn-primary {
-    background: var(--primary);
+.btn-add-lembrete {
+    height: 46px; /* Altura fixa para alinhar visualmente com inputs */
+    padding: 0 24px;
+    background-color: var(--primary);
     color: white;
+    border: none;
+    border-radius: 10px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
 }
 
-.btn-danger {
-    background: #fee2e2;
-    color: #ef4444;
-    margin-right: auto;
+.btn-add-lembrete:hover {
+    background-color: var(--primary-hover);
 }
 
-#status-footer {
-    text-align: center;
-    font-size: 13px;
-    color: #94a3b8;
-    margin-top: 40px;
-    font-weight: 500;
+/* Card da Lista de Lembretes */
+.lembrete-card {
+    background: white;
+    padding: 16px 20px;
+    border-radius: 12px;
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-left: 4px solid var(--primary);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+    transition: transform 0.2s;
+}
+
+.lembrete-card:hover { transform: translateY(-2px); }
+
+.lembrete-info h4 { margin: 0 0 4px 0; font-size: 15px; color: var(--text-main); }
+.lembrete-info p { margin: 0; color: var(--text-muted); font-size: 13px; }
+
+.btn-icon-danger {
+    color: #ef4444; background: #fee2e2; border: none;
+    width: 36px; height: 36px; border-radius: 10px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.2s;
+}
+.btn-icon-danger:hover { background: #fecaca; }
+
+
+/* --- MODAL (Fixo) --- */
+#modal-overlay {
+    display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(4px);
+    z-index: 1000; justify-content: center; align-items: center;
+}
+
+#modal-box {
+    background: white; width: 90%; max-width: 480px; padding: 32px;
+    border-radius: 24px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.8); position: relative;
+}
+
+#modal-title { font-family: 'Poppins', sans-serif; margin-top: 0; margin-bottom: 24px; color: var(--text-main); font-size: 22px; }
+
+.form-group { margin-bottom: 20px; }
+.form-group label { display: block; margin-bottom: 8px; font-weight: 600; font-size: 13px; color: var(--text-muted); text-transform: uppercase; }
+.form-group input, .form-group textarea, .form-group select {
+    width: 100%; padding: 14px; border: 2px solid #e2e8f0; border-radius: 12px;
+    font-size: 15px; font-family: 'Inter', sans-serif; box-sizing: border-box;
+    background-color: #f3f4f6; color: var(--text-main); transition: all 0.2s;
+}
+.form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+    border-color: var(--primary); background-color: white; outline: none;
+}
+.required-mark { color: #ef4444; margin-left: 4px; font-weight: bold; }
+
+.modal-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 32px; }
+.btn-action { padding: 12px 24px; border-radius: 12px; cursor: pointer; font-weight: 600; font-family: 'Inter', sans-serif; border: none; }
+.btn-secondary { background: #f1f5f9; color: var(--text-muted); }
+.btn-primary { background: var(--primary); color: white; }
+.btn-danger { background: #fee2e2; color: #ef4444; margin-right: auto; }
+
+#status-footer { text-align: center; font-size: 13px; color: #94a3b8; margin-top: 40px; font-weight: 500; }
+
+/* Botão Sobre (Sidebar) */
+.btn-about-icon {
+    background: white; width: 100%; padding: 10px 0; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    color: var(--text-muted); text-decoration: none; font-size: 14px;
+    font-weight: 600; border: 1px solid #e2e8f0; transition: all 0.2s; cursor: pointer;
+}
+.btn-about-icon:hover {
+    color: var(--primary); border-color: var(--primary); background-color: #f8fafc;
+}
+
+/* --- RESPONSIVIDADE --- */
+@media (max-width: 768px) {
+    /* Stack da Sidebar e Conteúdo */
+    .main-layout { flex-direction: column; gap: 20px; }
+    aside { width: 100%; position: relative; top: 0; min-height: auto; box-sizing: border-box; }
+    main { width: 100%; }
+
+    /* Ajuste do Grid do Lembrete para Celular */
+    #form-lembrete {
+        grid-template-columns: 1fr; /* Vira uma coluna única */
+    }
+    .btn-add-lembrete { width: 100%; margin-top: 5px; }
+    
+    .btn-new { width: 100%; justify-content: center; }
 }

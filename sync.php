@@ -1,63 +1,107 @@
 <?php
-header('Content-Type: application/json');
 require 'db_connect.php';
+
+header('Content-Type: application/json');
+ini_set('display_errors', 0);
+
+if (!$pdo) {
+    http_response_code(500);
+    echo json_encode(['status' => 'error', 'message' => 'Banco inacessível']);
+    exit;
+}
 
 $json = file_get_contents('php://input');
 $dados = json_decode($json, true);
 
 if (!$dados) {
-    echo json_encode(['status' => 'empty']);
+    echo json_encode(['status' => 'error', 'message' => 'Nenhum dado recebido']);
     exit;
+}
+
+function formatarData($data)
+{
+    if (empty($data))
+        return null;
+    return str_replace('T', ' ', $data);
 }
 
 try {
     $pdo->beginTransaction();
 
-    // 1. DELEÇÕES
-    if (!empty($dados['deletadas'])) {
-        $ids = implode(',', array_map('intval', $dados['deletadas']));
-        $pdo->exec("DELETE FROM tarefas WHERE id IN ($ids)");
-    }
+    // Array para guardar o mapeamento: ID Temporário -> ID Real
+    $novosIds = [];
 
-    // 2. INSERÇÕES (Novas)
+    // 1. INSERIR NOVAS TAREFAS
     if (!empty($dados['novas'])) {
-        $sqlInsert = "INSERT INTO tarefas (titulo, descricao, link, status, prioridade) VALUES (:titulo, :descricao, :link, :status, :prioridade)";
-        $stmt = $pdo->prepare($sqlInsert);
+        $sqlInsert = "INSERT INTO tarefas (titulo, status, prioridade, descricao, link, data_prazo) 
+                      VALUES (:titulo, :status, :prioridade, :descricao, :link, :data_prazo)";
+        $stmtInsert = $pdo->prepare($sqlInsert);
 
         foreach ($dados['novas'] as $t) {
-            if (!empty($t['titulo'])) {
-                $stmt->bindValue(':titulo', $t['titulo']);
-                $stmt->bindValue(':descricao', $t['descricao'] ?? '');
-                $stmt->bindValue(':link', $t['link'] ?? '');
-                $stmt->bindValue(':status', $t['status'] ?? 'Pendente');
-                $stmt->bindValue(':prioridade', $t['prioridade'] ?? 1); // Padrão 1
-                $stmt->execute();
+            $stmtInsert->execute([
+                ':titulo' => $t['titulo'],
+                ':status' => $t['status'],
+                ':prioridade' => $t['prioridade'],
+                ':descricao' => $t['descricao'] ?? '',
+                ':link' => $t['link'] ?? '',
+                ':data_prazo' => formatarData($t['data_prazo'] ?? null)
+            ]);
+
+            // MÁGICA AQUI: Pega o ID que o banco acabou de criar
+            $idGerado = $pdo->lastInsertId();
+
+            // Se a tarefa tinha um ID temporário (vinda do JS), salva o par
+            if (isset($t['idTemp'])) {
+                $novosIds[] = [
+                    'temp' => $t['idTemp'],
+                    'real' => $idGerado
+                ];
             }
         }
     }
 
-    // 3. EDIÇÕES (Updates)
+    // 2. ATUALIZAR
     if (!empty($dados['editadas'])) {
-        // Adicionado prioridade na query
-        $sqlUpdate = "UPDATE tarefas SET titulo = :titulo, descricao = :descricao, link = :link, status = :status, prioridade = :prioridade WHERE id = :id";
-        $stmt = $pdo->prepare($sqlUpdate);
+        $sqlUpdate = "UPDATE tarefas SET 
+                      titulo = :titulo, status = :status, prioridade = :prioridade, 
+                      descricao = :descricao, link = :link, data_prazo = :data_prazo 
+                      WHERE id = :id";
+        $stmtUpdate = $pdo->prepare($sqlUpdate);
 
         foreach ($dados['editadas'] as $t) {
-            $stmt->bindValue(':titulo', $t['titulo']);
-            $stmt->bindValue(':descricao', $t['descricao'] ?? '');
-            $stmt->bindValue(':link', $t['link'] ?? '');
-            $stmt->bindValue(':status', $t['status']);
-            $stmt->bindValue(':prioridade', $t['prioridade']);
-            $stmt->bindValue(':id', $t['id']);
-            $stmt->execute();
+            if (!empty($t['id'])) {
+                $stmtUpdate->execute([
+                    ':titulo' => $t['titulo'],
+                    ':status' => $t['status'],
+                    ':prioridade' => $t['prioridade'],
+                    ':descricao' => $t['descricao'] ?? '',
+                    ':link' => $t['link'] ?? '',
+                    ':data_prazo' => formatarData($t['data_prazo'] ?? null),
+                    ':id' => $t['id']
+                ]);
+            }
+        }
+    }
+
+    // 3. DELETAR
+    if (!empty($dados['deletadas'])) {
+        $ids = array_filter($dados['deletadas'], 'is_numeric');
+        if (!empty($ids)) {
+            $placeholders = implode(',', array_fill(0, count($ids), '?'));
+            $sqlDelete = "DELETE FROM tarefas WHERE id IN ($placeholders)";
+            $stmtDelete = $pdo->prepare($sqlDelete);
+            $stmtDelete->execute(array_values($ids));
         }
     }
 
     $pdo->commit();
-    echo json_encode(['status' => 'success']);
+
+    // Retorna sucesso E a lista de novos IDs
+    echo json_encode(['status' => 'success', 'novos_ids' => $novosIds]);
 
 } catch (Exception $e) {
-    $pdo->rollBack();
+    if (isset($pdo) && $pdo->inTransaction())
+        $pdo->rollBack();
     http_response_code(500);
     echo json_encode(['status' => 'error', 'message' => $e->getMessage()]);
 }
