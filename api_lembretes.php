@@ -1,7 +1,7 @@
 <?php
 require 'db_connect.php';
 
-session_start();
+require 'session_config.php';
 
 header('Content-Type: application/json');
 

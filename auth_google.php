@@ -1,5 +1,5 @@
 <?php
-session_start();
+require 'session_config.php';
 require 'db_connect.php';
 require 'config_google.php';
 

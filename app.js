@@ -680,7 +680,13 @@ async function sincronizar() {
                 deletadas: snapshotDeletadas
             })
         });
-
+        
+        if (res.status === 401) {
+            alert("Sua sessão expirou. Por favor, faça login novamente.");
+            window.location.href = 'login.php';
+            return;
+        }
+        
         const textoResposta = await res.text();
         let result;
         try {

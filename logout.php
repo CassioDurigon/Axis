@@ -1,5 +1,5 @@
 <?php
-session_start();
+require 'session_config.php';
 // Limpa todas as variáveis de sessão
 $_SESSION = array();
 
