@@ -1,24 +1,32 @@
 <?php
 require 'db_connect.php';
 
+session_start();
+
+if (!isset($_SESSION['user_id'])) {
+    header('Location: login.php');
+    exit;
+}
+
+$usuario_id = $_SESSION['user_id'];
 $tarefasDoBanco = [];
 
-// Só tenta buscar no banco se a conexão ($pdo) existir
 if ($pdo) {
     try {
-        // Ordenação segura por ID
-        $sql = "SELECT * FROM tarefas ORDER BY prioridade ASC, id DESC";
-        $stmt = $pdo->query($sql);
+        $sql = "SELECT * FROM tarefas WHERE usuario_id = ? ORDER BY prioridade ASC, id DESC";
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute([$usuario_id]);
         $tarefasDoBanco = $stmt->fetchAll(PDO::FETCH_ASSOC);
     } catch (Exception $e) {
         $tarefasDoBanco = [];
     }
-} else {
-    // Opcional: Você pode descomentar a linha abaixo se quiser ver o erro na tela para debug
-    // echo "";
 }
-?>
 
+// Prepara dados para exibição inicial (Evita flash de conteúdo)
+$userNome = $_SESSION['user_nome'] ?? 'Usuário';
+$userFoto = $_SESSION['user_foto'] ?? null;
+$userInicial = strtoupper(substr($userNome, 0, 1));
+?>
 <!DOCTYPE html>
 <html lang="pt-BR">
 
@@ -26,7 +34,6 @@ if ($pdo) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Axis</title>
-
     <link rel="icon" href="/assets/img/logo.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -36,74 +43,125 @@ if ($pdo) {
     <link rel="stylesheet" href="style.css">
 </head>
 
-<body>
+<body class="sidebar-closed">
 
-    <div class="main-layout">
+    <header class="top-header">
+        <div class="brand-wrapper">
+            <img src="/assets/img/logo.png" class="logo-icon-header" alt="Logo">
+            <a href="index.php" class="brand-name">Axis</a>
+        </div>
 
-        <aside>
-            <div class="logo-wrapper" style="margin-bottom: 30px; padding-left: 10px;">
-                <img src="/assets/img/logo.png" class="logo-icon" alt="Logo">
-                <h1>Axis</h1>
-            </div>
+        <div class="header-actions">
+            <a href="sobre.php" class="btn-header-rounded">
+                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                <span>Sobre</span>
+            </a>
 
-            <nav>
-                <div class="nav-item active" onclick="trocarAba('tarefas')">
-                    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2">
-                        </path>
+            <div class="profile-container" onclick="toggleProfileMenu(event)">
+                <div class="profile-trigger">
+                    <div class="avatar-circle" id="header-avatar"
+                        style="<?php echo $userFoto ? 'background:transparent;' : ''; ?>">
+                        <?php if ($userFoto): ?>
+                            <img src="<?php echo $userFoto; ?>" alt="Avatar" class="avatar-img">
+                        <?php else: ?>
+                            <?php echo $userInicial; ?>
+                        <?php endif; ?>
+                    </div>
+
+                    <span class="profile-name" id="header-nome"><?php echo htmlspecialchars($userNome); ?></span>
+
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                        style="margin-left: 4px; opacity: 0.8;">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
                     </svg>
-                    Tarefas
                 </div>
-                <div class="nav-item" onclick="trocarAba('lembretes')">
-                    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                    </svg>
-                    Lembretes Recorrentes
+                <div id="profile-dropdown" class="profile-dropdown-menu">
+                    <div class="profile-item" onclick="window.location.href='perfil.php'">
+                        <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
+                        </svg>
+                        Meu Perfil
+                    </div>
+                    <div class="profile-divider"></div>
+                    <div class="profile-item" style="color: #ef4444;" onclick="window.location.href='logout.php'">
+                        <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1">
+                            </path>
+                        </svg>
+                        Sair
+                    </div>
                 </div>
-            </nav>
-
-            <div style="margin-top: auto; padding-top: 40px; text-align: center;">
-                <a href="sobre.php" class="btn-about-icon" style="width: 100%; justify-content: center;">Sobre</a>
             </div>
-        </aside>
+        </div>
+    </header>
 
-        <main>
+    <aside id="sidebar" class="closed">
+        <nav>
+            <div class="nav-item active" onclick="trocarAba('tarefas')" title="Tarefas">
+                <svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2">
+                    </path>
+                </svg>
+                <span class="nav-text">Tarefas</span>
+            </div>
+            <div class="nav-item" onclick="trocarAba('lembretes')" title="Lembretes">
+                <svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                <span class="nav-text">Lembretes</span>
+            </div>
+        </nav>
+        <div class="sidebar-toggle-btn" onclick="toggleSidebar()">
+            <svg id="toggle-icon" width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7">
+                </path>
+            </svg>
+            <span class="nav-text">Recolher</span>
+        </div>
+    </aside>
 
-            <section id="view-tarefas" class="view-section active">
-                <header>
-                    <h2>Minhas Tarefas</h2>
-
-                    <div class="filter-btn-wrapper">
-                        <div class="btn-filter-icon" onclick="toggleFilterMenu(event)">
-                            <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z">
-                                </path>
-                            </svg>
+    <main>
+        <section id="view-tarefas" class="view-section active">
+            <header style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px;">
+                <h2>Minhas Tarefas</h2>
+                <div class="filter-btn-wrapper">
+                    <div class="btn-filter-icon" onclick="toggleFilterMenu(event)">
+                        <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z">
+                            </path>
+                        </svg>
+                    </div>
+                    <div id="filter-menu" class="filter-popover">
+                        <div
+                            style="font-size:11px; font-weight:700; color:#94a3b8; margin-bottom:10px; text-transform:uppercase;">
+                            Status</div>
+                        <div class="filter-option active" onclick="toggleFilter('Pendente', this)"><span>Pendente</span>
+                            <div class="check-circle"></div>
                         </div>
-                        <div id="filter-menu" class="filter-popover">
-                            <div class="filter-title">Exibir Status</div>
-                            <div class="filter-option active" onclick="toggleFilter('Pendente', this)">
-                                <span>Pendente</span>
-                                <div class="check-circle"></div>
-                            </div>
-                            <div class="filter-option active" onclick="toggleFilter('Em andamento', this)"><span>Em
-                                    andamento</span>
-                                <div class="check-circle"></div>
-                            </div>
-                            <div class="filter-option active" onclick="toggleFilter('Aguardando terceiro', this)">
-                                <span>Aguardando</span>
-                                <div class="check-circle"></div>
-                            </div>
-                            <div class="filter-option" onclick="toggleFilter('Concluída', this)"><span>Concluída</span>
-                                <div class="check-circle"></div>
-                            </div>
+                        <div class="filter-option active" onclick="toggleFilter('Em andamento', this)"><span>Em
+                                andamento</span>
+                            <div class="check-circle"></div>
+                        </div>
+                        <div class="filter-option active" onclick="toggleFilter('Aguardando terceiro', this)">
+                            <span>Aguardando</span>
+                            <div class="check-circle"></div>
+                        </div>
+                        <div class="filter-option" onclick="toggleFilter('Concluída', this)"><span>Concluída</span>
+                            <div class="check-circle"></div>
                         </div>
                     </div>
-                </header>
+                </div>
+            </header>
 
+            <div class="main-content-card">
                 <div class="grid-row table-header">
                     <div class="col-prioridade sortable" onclick="alterarOrdenacao('prioridade')"
                         id="header-prioridade">Prioridade <span class="sort-icon">▲</span></div>
@@ -113,71 +171,55 @@ if ($pdo) {
                     <div class="col-link">Link</div>
                     <div class="col-status">Status</div>
                 </div>
-
                 <ul id="lista-tarefas"></ul>
+            </div>
 
-                <div class="add-container">
-                    <button class="btn-new" onclick="abrirModalCriacao()"><span>+</span> Nova Tarefa</button>
-                </div>
+            <div class="add-container">
+                <button class="btn-new" onclick="abrirModalCriacao()"><span>+</span> Nova Tarefa</button>
+            </div>
+            <div id="status-footer">Sincronizado</div>
+        </section>
 
-                <div id="status-footer">Sincronizado</div>
-            </section>
+        <section id="view-lembretes" class="view-section">
+            <header style="margin-bottom: 25px;">
+                <h2>Lembretes Recorrentes</h2>
+            </header>
 
-
-            <section id="view-lembretes" class="view-section">
-                <header>
-                    <h2>Lembretes Recorrentes</h2>
-                </header>
-
-                <div
-                    style="background: #fff; padding: 20px; border-radius: 16px; margin-bottom: 30px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                    <div class="lembrete-form-card">
-                        <form id="form-lembrete">
-
-                            <div class="form-group-simple">
-                                <label class="lbl-simple">O que lembrar?</label>
-                                <input type="text" id="l-titulo" class="input-simple" placeholder="Ex: Beber água"
-                                    required>
-                            </div>
-
-                            <div class="form-group-simple">
-                                <label class="lbl-simple">A cada</label>
-                                <input type="number" id="l-valor" class="input-simple" value="30" min="1" required>
-                            </div>
-
-                            <div class="form-group-simple">
-                                <label class="lbl-simple">Unidade</label>
-                                <select id="l-tipo" class="input-simple">
-                                    <option value="minutos">Minutos</option>
-                                    <option value="horas">Horas</option>
-                                    <option value="dias">Dias</option>
-                                </select>
-                            </div>
-
-                            <button type="submit" class="btn-add-lembrete">Adicionar</button>
-                        </form>
+            <div class="lembrete-form-card">
+                <form id="form-lembrete">
+                    <div class="form-group-simple" style="grid-column: span 2;">
+                        <label class="lbl-simple">O que lembrar?</label>
+                        <input type="text" id="l-titulo" placeholder="Ex: Beber água, Alongar..." required>
                     </div>
-                </div>
+                    <div class="form-group-simple">
+                        <label class="lbl-simple">A cada</label>
+                        <input type="number" id="l-valor" value="30" min="1" required>
+                    </div>
+                    <div class="form-group-simple">
+                        <label class="lbl-simple">Unidade</label>
+                        <select id="l-tipo">
+                            <option value="minutos">Minutos</option>
+                            <option value="horas">Horas</option>
+                            <option value="dias">Dias</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn-add-lembrete">Adicionar Lembrete</button>
+                </form>
+            </div>
 
-                <div id="lista-lembretes">
-                </div>
-            </section>
-
-        </main>
-    </div>
+            <div id="lista-lembretes" class="lembrete-list-container"></div>
+        </section>
+    </main>
 
     <div id="modal-overlay" onclick="if(event.target === this) fecharModal()">
         <div id="modal-box">
-            <h2 id="modal-title">Nova Tarefa</h2>
-
+            <h2 id="modal-title" style="margin-top:0;">Nova Tarefa</h2>
             <form id="modal-form">
                 <input type="hidden" id="task-id">
-
                 <div class="form-group">
-                    <label>Título <span class="required-mark">*</span></label>
+                    <label>Título</label>
                     <input type="text" id="task-titulo" required placeholder="O que precisa ser feito?">
                 </div>
-
                 <div style="display: flex; gap: 15px;">
                     <div class="form-group" style="flex: 1;">
                         <label>Prioridade</label>
@@ -193,29 +235,23 @@ if ($pdo) {
                         </select>
                     </div>
                 </div>
-
                 <div class="form-group">
                     <label>Prazo</label>
                     <input type="datetime-local" id="task-data">
                 </div>
-
                 <div class="form-group">
                     <label>Link / URL</label>
                     <input type="url" id="task-link" placeholder="https://...">
                 </div>
-
                 <div class="form-group">
                     <label>Descrição</label>
                     <textarea id="task-descricao" rows="3"></textarea>
                 </div>
-
                 <div class="modal-actions">
                     <button type="button" id="btn-delete" class="btn-action btn-danger" onclick="deletarTarefaAtual()"
                         style="display: none;">Excluir</button>
                     <button type="button" class="btn-action btn-secondary" onclick="fecharModal()">Cancelar</button>
-
                     <button type="submit" id="btn-save" class="btn-action btn-primary">Salvar</button>
-
                     <button type="button" id="btn-enable-edit" class="btn-action btn-primary"
                         onclick="ativarModoEdicao()" style="display: none;">Editar</button>
                 </div>
@@ -223,11 +259,8 @@ if ($pdo) {
         </div>
     </div>
 
-    <script>
-        window.tarefasIniciais = <?php echo json_encode($tarefasDoBanco); ?>;
-    </script>
+    <script>window.tarefasIniciais = <?php echo json_encode($tarefasDoBanco); ?>;</script>
     <script src="app.js"></script>
-
 </body>
 
 </html>

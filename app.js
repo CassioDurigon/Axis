@@ -1,9 +1,11 @@
-// --- INICIALIZAÇÃO ---
+// ==========================================
+// 1. INICIALIZAÇÃO E PERMISSÕES
+// ==========================================
 if ("Notification" in window && Notification.permission !== "granted") {
     Notification.requestPermission();
 }
 
-// Carrega tarefas iniciais e garante tipos corretos
+// Carrega tarefas iniciais (vindas do PHP) e garante tipos corretos
 let tarefas = (window.tarefasIniciais || []).map(t => ({
     ...t,
     id: parseInt(t.id),
@@ -13,6 +15,7 @@ let tarefas = (window.tarefasIniciais || []).map(t => ({
     data_prazo: t.data_prazo || ''
 }));
 
+// Filas de Sincronização (Local Storage)
 let filaNovas = JSON.parse(localStorage.getItem('filaNovas')) || [];
 let filaEditadas = JSON.parse(localStorage.getItem('filaEditadas')) || [];
 let filaDeletadas = JSON.parse(localStorage.getItem('filaDeletadas')) || [];
@@ -30,20 +33,319 @@ const modalOverlay = document.getElementById('modal-overlay');
 const statusFooter = document.getElementById('status-footer');
 const filterMenu = document.getElementById('filter-menu');
 
+// Inicializa a interface principal
 renderizarLista();
 verificarSync();
 atualizarIconesOrdenacao();
 iniciarVerificacaoDePrazos();
 
-// --- SISTEMA DE NOTIFICAÇÃO ---
+// ==========================================
+// 2. LAYOUT E NAVEGAÇÃO
+// ==========================================
+
+// Configuração global do usuário (Agora suporta múltiplos horários)
+let configUsuario = {
+    nome: 'Usuário',
+    horarios: [] // Array de objetos { dia_semana, horario_inicio, horario_fim }
+};
+
+// A. Alternar Sidebar (Recolher/Expandir)
+function toggleSidebar() {
+    const sidebar = document.getElementById('sidebar');
+    const body = document.body;
+    const icon = document.getElementById('toggle-icon');
+
+    if (!sidebar) return;
+
+    sidebar.classList.toggle('closed');
+    body.classList.toggle('sidebar-closed');
+
+    if (sidebar.classList.contains('closed')) {
+        icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"></path>';
+    } else {
+        icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"></path>';
+    }
+}
+
+// B. Menu Dropdown do Perfil
+function toggleProfileMenu(e) {
+    e.stopPropagation();
+    const dropdown = document.getElementById('profile-dropdown');
+    if (dropdown) dropdown.classList.toggle('show');
+}
+
+// C. Navegação entre Abas (Tarefas / Lembretes)
+function trocarAba(aba) {
+    const itens = document.querySelectorAll('.nav-item');
+    itens.forEach(el => el.classList.remove('active'));
+
+    if (aba === 'tarefas' && itens[0]) itens[0].classList.add('active');
+    else if (aba === 'lembretes' && itens[1]) itens[1].classList.add('active');
+
+    document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
+    const viewAlvo = document.getElementById(`view-${aba}`);
+    if (viewAlvo) viewAlvo.classList.add('active');
+}
+
+// D. Carregar Dados do Perfil (Nome e Horários Complexos)
+function carregarPerfil() {
+    fetch('api_perfil.php')
+        .then(r => r.json())
+        .then(data => {
+            if (data) {
+                configUsuario.nome = data.nome || 'Usuário';
+                configUsuario.horarios = data.horarios || [];
+
+                // Atualiza Header
+                const headerNome = document.getElementById('header-nome');
+                const headerAvatar = document.getElementById('header-avatar');
+
+                if (headerNome) headerNome.textContent = configUsuario.nome;
+
+                if (headerAvatar) {
+                    // Se a API retornar uma foto, usa ela
+                    if (data.foto) {
+                        headerAvatar.innerHTML = `<img src="${data.foto}" alt="Avatar" class="avatar-img">`;
+                        headerAvatar.style.background = 'transparent';
+                    } else {
+                        // Se não, usa a inicial (apenas se já não tiver imagem carregada via PHP)
+                        // Verificamos se tem img dentro para não sobrescrever
+                        if (!headerAvatar.querySelector('img')) {
+                            headerAvatar.textContent = configUsuario.nome.charAt(0).toUpperCase();
+                            headerAvatar.style.background = 'white';
+                        }
+                    }
+                }
+            }
+        });
+}
+
+// Fecha menus ao clicar fora
+window.addEventListener('click', () => {
+    document.getElementById('profile-dropdown')?.classList.remove('show');
+    document.querySelectorAll('.dropdown-options').forEach(el => el.classList.remove('show'));
+    document.querySelectorAll('.tarefa-row').forEach(el => el.classList.remove('z-active'));
+    filterMenu?.classList.remove('show');
+});
+
+
+// ==========================================
+// 3. SISTEMA DE LEMBRETES (OTIMIZADO)
+// ==========================================
+let lembretes = [];
+
+function carregarLembretes() {
+    fetch('api_lembretes.php')
+        .then(r => r.json())
+        .then(data => {
+            lembretes = data;
+            renderizarLembretes();
+        });
+}
+
+function renderizarLembretes() {
+    const container = document.getElementById('lista-lembretes');
+    if (!container) return;
+
+    container.innerHTML = '';
+    const listaOrdenada = [...lembretes].sort((a, b) => b.id - a.id);
+
+    if (listaOrdenada.length === 0) {
+        container.style.display = 'block';
+        container.innerHTML = '<div style="text-align:center; color:#94a3b8; padding: 40px; background: #fff; border-radius: 16px; border: 1px dashed #e2e8f0;">Você ainda não tem lembretes ativos.</div>';
+        return;
+    }
+
+    container.style.display = 'grid';
+
+    listaOrdenada.forEach(l => {
+        const div = document.createElement('div');
+        div.className = 'lembrete-item';
+        const idRef = l.idTemp ? l.idTemp : l.id;
+        const style = l.idTemp ? 'opacity: 0.7;' : '';
+
+        div.style.cssText = style;
+        div.innerHTML = `
+            <div class="lembrete-content">
+                <div class="lembrete-icon-wrapper">
+                    <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                </div>
+                <div class="lembrete-details">
+                    <h4>${l.titulo}</h4>
+                    <p>Repete a cada <strong>${l.frequencia_valor} ${l.frequencia_tipo}</strong></p>
+                </div>
+            </div>
+            <button class="btn-icon-danger" title="Excluir" onclick="deletarLembrete(${idRef}, ${!!l.idTemp})">
+                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+            </button>
+        `;
+        container.appendChild(div);
+    });
+}
+
+document.getElementById('form-lembrete')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const titulo = document.getElementById('l-titulo').value;
+    const valor = document.getElementById('l-valor').value;
+    const tipo = document.getElementById('l-tipo').value;
+
+    const tempId = Date.now();
+
+    // Gera ISO local para exibição imediata
+    const nowLocal = new Date();
+    const localISO = new Date(nowLocal.getTime() - (nowLocal.getTimezoneOffset() * 60000)).toISOString().slice(0, 19).replace('T', ' ');
+
+    const novoLembrete = {
+        id: tempId, idTemp: tempId, titulo, frequencia_valor: valor, frequencia_tipo: tipo,
+        ultimo_disparo: localISO, ativo: 1
+    };
+
+    lembretes.unshift(novoLembrete);
+    renderizarLembretes();
+    document.getElementById('form-lembrete').reset();
+
+    fetch('api_lembretes.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'create', titulo, valor, tipo })
+    })
+        .then(r => r.json())
+        .then(res => {
+            if (res.status === 'success') {
+                const item = lembretes.find(l => l.idTemp === tempId);
+                if (item) {
+                    item.id = res.id;
+                    delete item.idTemp;
+                    renderizarLembretes();
+                }
+            } else {
+                lembretes = lembretes.filter(l => l.idTemp !== tempId);
+                renderizarLembretes();
+                alert("Erro ao salvar.");
+            }
+        });
+});
+
+window.deletarLembrete = function (id, isTemp) {
+    if (!confirm('Parar este lembrete?')) return;
+    const snapshotBackup = [...lembretes];
+
+    if (isTemp) {
+        lembretes = lembretes.filter(l => l.idTemp != id);
+    } else {
+        lembretes = lembretes.filter(l => l.id != id);
+    }
+    renderizarLembretes();
+
+    if (isTemp) return;
+
+    fetch('api_lembretes.php', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'delete', id: id })
+    })
+        .then(r => r.json())
+        .catch(() => {
+            lembretes = snapshotBackup;
+            renderizarLembretes();
+            alert("Erro de conexão.");
+        });
+}
+
+// ==========================================
+// 4. NOTIFICAÇÕES E HORÁRIO DE TRABALHO
+// ==========================================
+
+// Verifica se o usuário está em horário de trabalho com base na tabela de horários
+function dentroDoHorarioDeTrabalho() {
+    if (!configUsuario.horarios || configUsuario.horarios.length === 0) return false;
+
+    const agora = new Date();
+    const diaSemana = agora.getDay(); // 0 (Domingo) a 6 (Sábado)
+
+    // Converte hora atual para minutos totais do dia (Ex: 13:30 = 810)
+    const minutosAtuais = agora.getHours() * 60 + agora.getMinutes();
+
+    // Filtra regras para o dia de hoje
+    const regrasHoje = configUsuario.horarios.filter(h => parseInt(h.dia_semana) === diaSemana);
+
+    if (regrasHoje.length === 0) return false;
+
+    // Verifica se bate com algum dos intervalos do dia
+    return regrasHoje.some(regra => {
+        const [hIni, mIni] = regra.horario_inicio.split(':').map(Number);
+        const [hFim, mFim] = regra.horario_fim.split(':').map(Number);
+
+        const inicioMins = hIni * 60 + mIni;
+        const fimMins = hFim * 60 + mFim;
+
+        return minutosAtuais >= inicioMins && minutosAtuais < fimMins;
+    });
+}
+
+// Loop de Lembretes (30s)
+setInterval(() => {
+    if (!dentroDoHorarioDeTrabalho()) return;
+
+    const agora = new Date();
+
+    lembretes.forEach(l => {
+        if (!l.ultimo_disparo) return;
+
+        // CORREÇÃO: replace(' ', 'T') para garantir que ISO string funcione em todos navegadores
+        // e respeite a data que veio do banco (que agora está em UTC-3)
+        const ultimo = new Date(l.ultimo_disparo.replace(' ', 'T'));
+
+        let proximo = new Date(ultimo);
+
+        if (l.frequencia_tipo === 'minutos') proximo.setMinutes(proximo.getMinutes() + parseInt(l.frequencia_valor));
+        if (l.frequencia_tipo === 'horas') proximo.setHours(proximo.getHours() + parseInt(l.frequencia_valor));
+        if (l.frequencia_tipo === 'dias') proximo.setDate(proximo.getDate() + parseInt(l.frequencia_valor));
+
+        if (agora >= proximo) dispararNotificacaoLembrete(l);
+    });
+}, 30000);
+
+function dispararNotificacaoLembrete(lembrete) {
+    if (Notification.permission === "granted") {
+        new Notification("Lembrete Axis", {
+            body: lembrete.titulo,
+            icon: '/assets/img/logo.png',
+            tag: 'axis-lembrete-' + lembrete.id,
+            requireInteraction: true
+        });
+    }
+
+    fetch('api_lembretes.php', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'update_time', id: lembrete.id })
+    }).then(() => {
+        const idx = lembretes.findIndex(x => x.id == lembrete.id);
+        if (idx !== -1) {
+            // Atualiza visualmente para evitar disparos duplos até o próximo refresh
+            const nowISO = new Date();
+            const localISO = new Date(nowISO.getTime() - (nowISO.getTimezoneOffset() * 60000)).toISOString().slice(0, 19).replace('T', ' ');
+            lembretes[idx].ultimo_disparo = localISO;
+        }
+    });
+}
+
+// ==========================================
+// 5. SISTEMA DE TAREFAS
+// ==========================================
+
+// Loop de Prazos de Tarefas
 function iniciarVerificacaoDePrazos() {
     setInterval(() => {
         const agora = new Date();
         todasTarefas.forEach(t => {
+            // Verifica se tem prazo, se não está concluída e se já não foi notificada
             if (t.data_prazo && t.status !== 'Concluída' && !notificacoesEnviadas.includes(t.id || t.idTemp)) {
+
                 const dataPrazo = new Date(t.data_prazo.replace(' ', 'T'));
+
                 const diff = dataPrazo - agora;
-                if (diff <= 0 && diff > -60000) {
+
+                if (diff <= 0 && diff > -120000) {
                     enviarNotificacaoWindows(t);
                     notificacoesEnviadas.push(t.id || t.idTemp);
                 }
@@ -54,20 +356,19 @@ function iniciarVerificacaoDePrazos() {
 
 function enviarNotificacaoWindows(tarefa) {
     if (Notification.permission === "granted") {
-        new Notification("Axis - Lembrete de Tarefa", {
-            body: `A tarefa "${tarefa.titulo}" venceu agora!`,
+        new Notification("Axis - Prazo de Tarefa", {
+            body: `A tarefa "${tarefa.titulo}" venceu (ou vence agora)!`,
             icon: '/assets/img/logo.png',
             requireInteraction: true
         });
     }
 }
 
-// --- FILTROS & ORDENAÇÃO ---
+// Filtros
 function toggleFilterMenu(e) {
     e.stopPropagation();
     filterMenu.classList.toggle('show');
     document.querySelectorAll('.dropdown-options').forEach(el => el.classList.remove('show'));
-    document.querySelectorAll('.tarefa-row').forEach(el => el.classList.remove('z-active'));
 }
 
 function toggleFilter(status, elemento) {
@@ -81,6 +382,7 @@ function toggleFilter(status, elemento) {
     renderizarLista();
 }
 
+// Ordenação
 window.alterarOrdenacao = function (coluna) {
     if (colOrdenacao === coluna) {
         ordemAsc = !ordemAsc;
@@ -121,7 +423,7 @@ function ordenarTarefas(lista) {
     });
 }
 
-// --- RENDERIZAÇÃO ---
+// Renderização de Tarefas
 function renderizarLista() {
     listaEl.innerHTML = '';
 
@@ -194,7 +496,7 @@ function renderizarLista() {
     });
 }
 
-// --- LÓGICA DE DADOS ---
+// Manipulação de Tarefas
 window.atualizarPrioridade = function (id, isTemp, novaPrioridade) {
     novaPrioridade = parseInt(novaPrioridade);
     const t = todasTarefas.find(item => (isTemp ? item.idTemp == id : item.id == id));
@@ -228,37 +530,35 @@ function salvarAlteracao(tarefa, isTemp) {
     agendarSync();
 }
 
-// --- UI HELPERS ---
 function toggleDropdown(event, dropdownId, rowId) {
     event.stopPropagation();
     const dropdown = document.getElementById(dropdownId);
     const row = document.getElementById(rowId);
+
+    document.querySelectorAll('.dropdown-options').forEach(el => {
+        if (el.id !== dropdownId) el.classList.remove('show');
+    });
+    document.querySelectorAll('.tarefa-row').forEach(el => {
+        if (el.id !== rowId) el.classList.remove('z-active');
+    });
+
     const estaAberto = dropdown.classList.contains('show');
-    document.querySelectorAll('.dropdown-options').forEach(el => el.classList.remove('show'));
-    document.querySelectorAll('.tarefa-row').forEach(el => el.classList.remove('z-active'));
-    filterMenu.classList.remove('show');
+
     if (!estaAberto) {
         dropdown.classList.add('show');
         if (row) row.classList.add('z-active');
+    } else {
+        dropdown.classList.remove('show');
+        if (row) row.classList.remove('z-active');
     }
 }
 
-window.addEventListener('click', () => {
-    document.querySelectorAll('.dropdown-options').forEach(el => el.classList.remove('show'));
-    document.querySelectorAll('.tarefa-row').forEach(el => el.classList.remove('z-active'));
-    filterMenu.classList.remove('show');
-});
-
-// --- MODAIS ---
+// Modais Tarefas
 window.abrirModalCriacao = function () {
     document.getElementById('modal-title').textContent = 'Nova Tarefa';
     document.getElementById('modal-form').reset();
     document.getElementById('task-id').value = '';
     document.getElementById('task-prioridade').value = '1';
-    const hoje = new Date();
-    const ano = hoje.getFullYear();
-    const mes = String(hoje.getMonth() + 1).padStart(2, '0');
-    const dia = String(hoje.getDate()).padStart(2, '0');
     document.getElementById('task-data').value = '';
     alternarCamposBloqueados(false);
     document.getElementById('btn-delete').style.display = 'none';
@@ -349,6 +649,7 @@ function salvarStorage() {
     localStorage.setItem('filaDeletadas', JSON.stringify(filaDeletadas));
 }
 
+// Sincronização
 function agendarSync() {
     statusFooter.textContent = "Sincronizando...";
     if (timerSync) clearTimeout(timerSync);
@@ -391,7 +692,6 @@ async function sincronizar() {
         }
 
         if (result.status === 'success') {
-            // Limpa as filas de pendências
             const idsNovasEnviadas = snapshotNovas.map(t => t.idTemp);
             filaNovas = filaNovas.filter(t => !idsNovasEnviadas.includes(t.idTemp));
 
@@ -400,28 +700,23 @@ async function sincronizar() {
             const idsEditadasEnviadas = snapshotEditadas.map(t => t.id);
             filaEditadas = filaEditadas.filter(t => !idsEditadasEnviadas.includes(t.id));
 
-            // --- A MÁGICA SEM RELOAD ---
-            // Atualiza os IDs temporários para reais na memória do usuário
             if (result.novos_ids && result.novos_ids.length > 0) {
                 result.novos_ids.forEach(map => {
                     const task = todasTarefas.find(t => t.idTemp == map.temp);
                     if (task) {
                         task.id = parseInt(map.real);
-                        delete task.idTemp; // Remove o flag de temporário
+                        delete task.idTemp;
                     }
                 });
-                renderizarLista(); // Atualiza o HTML para usar os novos IDs
+                renderizarLista();
             }
-            // ---------------------------
 
             salvarStorage();
             statusFooter.textContent = "Sincronizado";
 
-            // Se ainda tiver coisa na fila, sincroniza de novo
             if (filaNovas.length > 0 || filaEditadas.length > 0 || filaDeletadas.length > 0) {
                 agendarSync();
             }
-            // FIM: removemos o window.location.reload()
         } else {
             console.error("Erro do servidor:", result);
             statusFooter.textContent = "Erro ao salvar";
@@ -432,132 +727,6 @@ async function sincronizar() {
     }
 }
 
-// ==========================================
-// MÓDULO DE NAVEGAÇÃO E LEMBRETES (NOVO)
-// ==========================================
-
-// 1. Navegação Lateral
-function trocarAba(aba) {
-    // Atualiza Menu
-    document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
-    // Encontra o item clicado baseando-se no texto ou índice (simplificado aqui para pegar pelo onclick)
-    const itens = document.querySelectorAll('.nav-item');
-    if (aba === 'tarefas') itens[0].classList.add('active');
-    else itens[1].classList.add('active');
-
-    // Atualiza Views
-    document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
-    document.getElementById(`view-${aba}`).classList.add('active');
-}
-
-// 2. Gerenciamento de Lembretes
-let lembretes = [];
-
-function carregarLembretes() {
-    fetch('api_lembretes.php')
-        .then(r => r.json())
-        .then(data => {
-            lembretes = data;
-            renderizarLembretes();
-        });
-}
-
-function renderizarLembretes() {
-    const container = document.getElementById('lista-lembretes');
-    container.innerHTML = '';
-
-    lembretes.forEach(l => {
-        const div = document.createElement('div');
-        div.className = 'lembrete-card';
-        div.innerHTML = `
-            <div class="lembrete-info">
-                <h4>${l.titulo}</h4>
-                <p>Repete a cada <strong>${l.frequencia_valor} ${l.frequencia_tipo}</strong></p>
-            </div>
-            <button class="btn-icon-danger" onclick="deletarLembrete(${l.id})">🗑️</button>
-        `;
-        container.appendChild(div);
-    });
-}
-
-document.getElementById('form-lembrete')?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const dados = {
-        action: 'create',
-        titulo: document.getElementById('l-titulo').value,
-        valor: document.getElementById('l-valor').value,
-        tipo: document.getElementById('l-tipo').value
-    };
-
-    fetch('api_lembretes.php', {
-        method: 'POST',
-        body: JSON.stringify(dados)
-    })
-        .then(r => r.json())
-        .then(res => {
-            if (res.status === 'success') {
-                document.getElementById('form-lembrete').reset();
-                carregarLembretes(); // Recarrega lista
-            }
-        });
-});
-
-window.deletarLembrete = function (id) {
-    if (!confirm('Parar este lembrete?')) return;
-    fetch('api_lembretes.php', {
-        method: 'POST',
-        body: JSON.stringify({ action: 'delete', id: id })
-    }).then(() => carregarLembretes());
-}
-
-// 3. Motor de Verificação de Tempo (Roda a cada 30s)
-setInterval(() => {
-    const agora = new Date();
-
-    lembretes.forEach(l => {
-        if (!l.ultimo_disparo) return;
-
-        // Converter string SQL para Objeto Date
-        // Formato SQL esperado: YYYY-MM-DD HH:MM:SS
-        const ultimo = new Date(l.ultimo_disparo.replace(' ', 'T'));
-
-        let proximo = new Date(ultimo);
-
-        // Adiciona o tempo
-        if (l.frequencia_tipo === 'minutos') proximo.setMinutes(proximo.getMinutes() + parseInt(l.frequencia_valor));
-        if (l.frequencia_tipo === 'horas') proximo.setHours(proximo.getHours() + parseInt(l.frequencia_valor));
-        if (l.frequencia_tipo === 'dias') proximo.setDate(proximo.getDate() + parseInt(l.frequencia_valor));
-
-        if (agora >= proximo) {
-            dispararNotificacaoLembrete(l);
-        }
-    });
-}, 30000); // Checa a cada 30 segundos
-
-function dispararNotificacaoLembrete(lembrete) {
-    // 1. Envia notificação visual do Windows/Browser
-    if (Notification.permission === "granted") {
-        new Notification("Lembrete Axis", {
-            body: lembrete.titulo,
-            icon: '/assets/img/logo.png',
-            requireInteraction: true
-        });
-    } else if (Notification.permission !== "denied") {
-        Notification.requestPermission();
-    }
-
-    // 2. Atualiza no banco que já foi disparado (para resetar o contador)
-    fetch('api_lembretes.php', {
-        method: 'POST',
-        body: JSON.stringify({ action: 'update_time', id: lembrete.id })
-    }).then(() => {
-        // Atualiza localmente para não disparar de novo imediatamente
-        const idx = lembretes.findIndex(x => x.id == lembrete.id);
-        if (idx !== -1) {
-            lembretes[idx].ultimo_disparo = new Date().toISOString().slice(0, 19).replace('T', ' ');
-        }
-    });
-}
-
-// Inicializa
+// Inicializa módulos adicionais
+carregarPerfil();
 carregarLembretes();
