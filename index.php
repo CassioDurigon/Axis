@@ -1,6 +1,5 @@
 <?php
 require 'db_connect.php';
-
 require 'session_config.php';
 
 if (!isset($_SESSION['user_id'])) {
@@ -22,7 +21,6 @@ if ($pdo) {
     }
 }
 
-// Prepara dados para exibição inicial (Evita flash de conteúdo)
 $userNome = $_SESSION['user_nome'] ?? 'Usuário';
 $userFoto = $_SESSION['user_foto'] ?? null;
 $userInicial = strtoupper(substr($userNome, 0, 1));
@@ -34,26 +32,24 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Axis</title>
-    <link rel="icon" href="/assets/img/logo.png">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="icon" href="/assets/img/logo.svg">
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600;700&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=<?php echo time(); ?>">
 </head>
 
 <body class="sidebar-closed">
 
     <header class="top-header">
         <div class="brand-wrapper">
-            <img src="/assets/img/logo.png" class="logo-icon-header" alt="Logo">
+            <img src="/assets/img/logo.svg" width="32" height="32" alt="Logo">
             <a href="index.php" class="brand-name">Axis</a>
         </div>
 
         <div class="header-actions">
-            <a href="sobre.php" class="btn-header-rounded">
-                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <a href="sobre.php" class="btn-header-rounded" title="Sobre o Sistema">
+                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                         d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                 </svg>
@@ -62,10 +58,10 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
 
             <div class="profile-container" onclick="toggleProfileMenu(event)">
                 <div class="profile-trigger">
-                    <div class="avatar-circle" id="header-avatar"
-                        style="<?php echo $userFoto ? 'background:transparent;' : ''; ?>">
+                    <div class="avatar-circle" id="header-avatar">
                         <?php if ($userFoto): ?>
-                            <img src="<?php echo $userFoto; ?>" alt="Avatar" class="avatar-img">
+                            <img src="<?php echo $userFoto; ?>" alt="Avatar" class="avatar-img"
+                                referrerpolicy="no-referrer">
                         <?php else: ?>
                             <?php echo $userInicial; ?>
                         <?php endif; ?>
@@ -73,11 +69,14 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
 
                     <span class="profile-name" id="header-nome"><?php echo htmlspecialchars($userNome); ?></span>
 
+                    <span id="status-indicator" style="margin-left: 8px; cursor: help; font-size: 16px;"></span>
+
                     <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                        style="margin-left: 4px; opacity: 0.8;">
+                        style="margin-left: 4px; opacity: 0.6;">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
                     </svg>
                 </div>
+
                 <div id="profile-dropdown" class="profile-dropdown-menu">
                     <div class="profile-item" onclick="window.location.href='perfil.php'">
                         <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -129,7 +128,7 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
 
     <main>
         <section id="view-tarefas" class="view-section active">
-            <header style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px;">
+            <header class="flex-between mb-25">
                 <h2>Minhas Tarefas</h2>
                 <div class="filter-btn-wrapper">
                     <div class="btn-filter-icon" onclick="toggleFilterMenu(event)">
@@ -181,7 +180,7 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
         </section>
 
         <section id="view-lembretes" class="view-section">
-            <header style="margin-bottom: 25px;">
+            <header class="mb-25">
                 <h2>Lembretes Recorrentes</h2>
             </header>
 
@@ -211,16 +210,25 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
         </section>
     </main>
 
-    <div id="modal-overlay" onclick="if(event.target === this) fecharModal()">
+    <div id="modal-overlay">
         <div id="modal-box">
-            <h2 id="modal-title" style="margin-top:0;">Nova Tarefa</h2>
+            <div class="flex-between mb-25">
+                <h2 id="modal-title" style="margin:0;">Nova Tarefa</h2>
+                <button type="button" onclick="fecharModal()" class="btn-close-modal">
+                    <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12">
+                        </path>
+                    </svg>
+                </button>
+            </div>
+
             <form id="modal-form">
                 <input type="hidden" id="task-id">
-                <div class="form-group">
+                <div class="form-group mb-15">
                     <label>Título</label>
                     <input type="text" id="task-titulo" required placeholder="O que precisa ser feito?">
                 </div>
-                <div style="display: flex; gap: 15px;">
+                <div style="display: flex; gap: 15px;" class="mb-15">
                     <div class="form-group" style="flex: 1;">
                         <label>Prioridade</label>
                         <input type="number" id="task-prioridade" value="1">
@@ -235,15 +243,15 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                         </select>
                     </div>
                 </div>
-                <div class="form-group">
+                <div class="form-group mb-15">
                     <label>Prazo</label>
                     <input type="datetime-local" id="task-data">
                 </div>
-                <div class="form-group">
+                <div class="form-group mb-15">
                     <label>Link / URL</label>
                     <input type="url" id="task-link" placeholder="https://...">
                 </div>
-                <div class="form-group">
+                <div class="form-group mb-15">
                     <label>Descrição</label>
                     <textarea id="task-descricao" rows="3"></textarea>
                 </div>

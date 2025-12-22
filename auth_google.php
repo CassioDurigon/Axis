@@ -1,5 +1,5 @@
 <?php
-require 'session_config.php';
+require 'session_config.php'; // Sessão segura
 require 'db_connect.php';
 require 'config_google.php';
 
@@ -23,7 +23,7 @@ if (isset($_GET['code'])) {
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
     $response = curl_exec($ch);
     curl_close($ch);
-    
+
     $tokenData = json_decode($response, true);
 
     if (!isset($tokenData['access_token'])) {
@@ -44,26 +44,27 @@ if (isset($_GET['code'])) {
     $stmt->execute([$googleId]);
     $user = $stmt->fetch();
 
+    $isNewUser = false; // Flag de controle
+
     if (!$user) {
-        // Verifica se já existe por e-mail para não duplicar
         $stmtEmail = $pdo->prepare("SELECT * FROM usuarios WHERE email = ?");
         $stmtEmail->execute([$email]);
         $userEmail = $stmtEmail->fetch();
 
         if ($userEmail) {
-            // Atualiza usuário existente com o ID do Google
+            // Atualiza (não é novo de verdade, só vinculou conta)
             $stmtUpdate = $pdo->prepare("UPDATE usuarios SET google_id = ?, foto_url = ? WHERE id = ?");
             $stmtUpdate->execute([$googleId, $foto, $userEmail['id']]);
             $userId = $userEmail['id'];
         } else {
-            // Cria novo usuário
+            // CRIOU NOVO: Aqui ativamos o Onboarding
             $stmtInsert = $pdo->prepare("INSERT INTO usuarios (nome, email, google_id, foto_url) VALUES (?, ?, ?, ?)");
             $stmtInsert->execute([$nome, $email, $googleId, $foto]);
             $userId = $pdo->lastInsertId();
+            $isNewUser = true;
         }
     } else {
         $userId = $user['id'];
-        // Opcional: Atualizar foto sempre que logar
         $pdo->prepare("UPDATE usuarios SET foto_url = ? WHERE id = ?")->execute([$foto, $userId]);
     }
 
@@ -72,10 +73,14 @@ if (isset($_GET['code'])) {
     $_SESSION['user_nome'] = $nome;
     $_SESSION['user_foto'] = $foto;
 
-    header('Location: index.php');
+    // 5. Redirecionamento Inteligente
+    if ($isNewUser) {
+        header('Location: onboarding.php');
+    } else {
+        header('Location: index.php');
+    }
     exit;
 } else {
-    // Se tentarem acessar direto sem código
     header('Location: login.php');
     exit;
 }

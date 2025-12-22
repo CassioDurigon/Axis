@@ -116,6 +116,7 @@ function carregarPerfil() {
                         }
                     }
                 }
+                atualizarStatusUI();
             }
         });
 }
@@ -284,6 +285,7 @@ function dentroDoHorarioDeTrabalho() {
 
 // Loop de Lembretes (30s)
 setInterval(() => {
+    atualizarStatusUI();
     if (!dentroDoHorarioDeTrabalho()) return;
 
     const agora = new Date();
@@ -309,7 +311,7 @@ function dispararNotificacaoLembrete(lembrete) {
     if (Notification.permission === "granted") {
         new Notification("Lembrete Axis", {
             body: lembrete.titulo,
-            icon: '/assets/img/logo.png',
+            icon: '/assets/img/logo.svg',
             tag: 'axis-lembrete-' + lembrete.id,
             requireInteraction: true
         });
@@ -358,7 +360,7 @@ function enviarNotificacaoWindows(tarefa) {
     if (Notification.permission === "granted") {
         new Notification("Axis - Prazo de Tarefa", {
             body: `A tarefa "${tarefa.titulo}" venceu (ou vence agora)!`,
-            icon: '/assets/img/logo.png',
+            icon: '/assets/img/logo.svg',
             requireInteraction: true
         });
     }
@@ -680,13 +682,13 @@ async function sincronizar() {
                 deletadas: snapshotDeletadas
             })
         });
-        
+
         if (res.status === 401) {
             alert("Sua sessão expirou. Por favor, faça login novamente.");
             window.location.href = 'login.php';
             return;
         }
-        
+
         const textoResposta = await res.text();
         let result;
         try {
@@ -730,6 +732,22 @@ async function sincronizar() {
     } catch (e) {
         console.error("Erro de conexão:", e);
         statusFooter.textContent = "Offline";
+    }
+}
+
+function atualizarStatusUI() {
+    const indicador = document.getElementById('status-indicator');
+    if (!indicador) return;
+
+    const trabalhando = dentroDoHorarioDeTrabalho();
+
+    if (trabalhando) {
+        indicador.textContent = '💼';
+        indicador.title = 'Em horário de expediente: Notificações de lembretes ativas.';
+    } else {
+        // Fora do expediente: Lua + Tooltip explicativo
+        indicador.textContent = '💤';
+        indicador.title = 'Fora do expediente: Notificações de lembretes pausadas.';
     }
 }
 
