@@ -11,7 +11,8 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600;700&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="global.css?v=<?php echo time(); ?>">
+    <link rel="stylesheet" href="app.css?v=<?php echo time(); ?>">
 </head>
 
 <body class="no-sidebar">
@@ -45,7 +46,7 @@
             <hr style="border:0; border-top:1px solid #e2e8f0; margin: 30px 0;">
 
             <h3 style="font-size:18px; color:#1e293b; margin-bottom:10px;">Versão</h3>
-            <p class="about-text">1.0.3 (Beta)</p>
+            <p class="about-text">1.0.4 (Beta)</p>
 
             <h3 style="font-size:18px; color:#1e293b; margin-bottom:10px;">Desenvolvedor</h3>
             <p class="about-text">Cássio Durigon &copy; <?php echo date('Y'); ?></p>
