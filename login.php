@@ -10,9 +10,10 @@ if (isset($_SESSION['user_id'])) {
 $loginUrl = 'https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query([
     'client_id' => GOOGLE_CLIENT_ID,
     'redirect_uri' => GOOGLE_REDIRECT_URL,
-    'response_type' => 'code',
-    'scope' => 'email profile',
-    'access_type' => 'online'
+    'response_type' => 'code',  
+    'scope' => 'email profile https://www.googleapis.com/auth/calendar.readonly',
+    'access_type' => 'offline',
+    'prompt' => 'consent'
 ]);
 ?>
 <!DOCTYPE html>

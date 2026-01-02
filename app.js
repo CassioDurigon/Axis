@@ -82,12 +82,23 @@ function trocarAba(aba) {
     const itens = document.querySelectorAll('.nav-item');
     itens.forEach(el => el.classList.remove('active'));
 
+    // Lógica visual dos botões
     if (aba === 'tarefas' && itens[0]) itens[0].classList.add('active');
     else if (aba === 'lembretes' && itens[1]) itens[1].classList.add('active');
+    else if (aba === 'agenda' && itens[2]) itens[2].classList.add('active');
 
+    // Troca a tela
     document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
     const viewAlvo = document.getElementById(`view-${aba}`);
     if (viewAlvo) viewAlvo.classList.add('active');
+
+    // --- CORREÇÃO: Dispara o carregamento ao entrar na aba Agenda ---
+    if (aba === 'agenda') {
+        // Pequeno delay para garantir que a animação de troca de aba terminou
+        setTimeout(() => {
+            carregarAgendaVisual();
+        }, 50);
+    }
 }
 
 function carregarPerfil() {
@@ -207,21 +218,21 @@ document.getElementById('form-lembrete')?.addEventListener('submit', (e) => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'create', titulo, valor, tipo })
     })
-    .then(r => r.json())
-    .then(res => {
-        if (res.status === 'success') {
-            const item = lembretes.find(l => l.idTemp === tempId);
-            if (item) {
-                item.id = res.id;
-                delete item.idTemp;
+        .then(r => r.json())
+        .then(res => {
+            if (res.status === 'success') {
+                const item = lembretes.find(l => l.idTemp === tempId);
+                if (item) {
+                    item.id = res.id;
+                    delete item.idTemp;
+                    renderizarLembretes();
+                }
+            } else {
+                lembretes = lembretes.filter(l => l.idTemp !== tempId);
                 renderizarLembretes();
+                alert("Erro ao salvar.");
             }
-        } else {
-            lembretes = lembretes.filter(l => l.idTemp !== tempId);
-            renderizarLembretes();
-            alert("Erro ao salvar.");
-        }
-    });
+        });
 });
 
 window.deletarLembrete = function (id, isTemp) {
@@ -241,12 +252,12 @@ window.deletarLembrete = function (id, isTemp) {
         method: 'POST',
         body: JSON.stringify({ action: 'delete', id: id })
     })
-    .then(r => r.json())
-    .catch(() => {
-        lembretes = snapshotBackup;
-        renderizarLembretes();
-        alert("Erro de conexão.");
-    });
+        .then(r => r.json())
+        .catch(() => {
+            lembretes = snapshotBackup;
+            renderizarLembretes();
+            alert("Erro de conexão.");
+        });
 }
 
 // ==========================================
@@ -893,3 +904,144 @@ window.removerParticipante = function (id) {
 
 carregarPerfil();
 carregarLembretes();
+
+// ==========================================
+// 7. INTEGRAÇÃO GOOGLE CALENDAR (FINAL)
+// ==========================================
+let eventosNotificados = [];
+
+// Garante permissão ao carregar
+if ("Notification" in window && Notification.permission === "default") {
+    Notification.requestPermission();
+}
+
+function enviarNotificacaoNativa(titulo, corpo) {
+    if (!("Notification" in window)) return;
+
+    if (Notification.permission === "granted") {
+        const notif = new Notification(titulo, {
+            body: corpo,
+            icon: '/assets/img/logo.svg',
+            requireInteraction: true // Obriga o usuário a fechar (garante que veja)
+        });
+        notif.onclick = () => window.focus();
+    } else if (Notification.permission !== "denied") {
+        Notification.requestPermission().then(permission => {
+            if (permission === "granted") {
+                enviarNotificacaoNativa(titulo, corpo);
+            }
+        });
+    }
+}
+
+// 1. Verificação em Segundo Plano (Notificações)
+function checarAgendaGoogle() {
+    // Se quiser respeitar horário de trabalho, descomente abaixo:
+    // if (!dentroDoHorarioDeTrabalho()) return;
+
+    fetch('api_agenda.php')
+        .then(r => r.json())
+        .then(eventos => {
+            if (eventos.error || !Array.isArray(eventos)) return;
+
+            eventos.forEach(ev => {
+                // Notificar APENAS entre 5 minutos e 1 minuto antes
+                if (ev.minutos_restantes > 0 && ev.minutos_restantes <= 5) {
+
+                    const eventoKey = `${ev.id}_5min`;
+
+                    if (!eventosNotificados.includes(eventoKey)) {
+                        // --- AJUSTE AQUI: Título com nome do evento e Corpo limpo ---
+                        enviarNotificacaoNativa(
+                            `⏰ ${ev.titulo} começa em ${ev.minutos_restantes} min!`,
+                            `Horário: ${ev.inicio}`
+                        );
+
+                        eventosNotificados.push(eventoKey);
+                    }
+                }
+            });
+        })
+        .catch(() => { });
+}
+
+// 2. Verificação Visual (Aba Agenda)
+function carregarAgendaVisual() {
+    const container = document.getElementById('lista-agenda');
+    if (!container) return;
+
+    container.innerHTML = `
+        <div class="text-center" style="padding:40px; color:#64748b;">
+            <div style="margin-bottom:10px; font-size:24px; animation: spin 1s linear infinite; display:inline-block;">⏳</div>
+            <p>Buscando compromissos...</p>
+        </div>`;
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+    fetch('api_agenda.php', { signal: controller.signal })
+        .then(r => r.json())
+        .then(eventos => {
+            clearTimeout(timeoutId);
+            container.innerHTML = '';
+
+            if (eventos.error) {
+                let msg = "Erro ao conectar.";
+                if (eventos.error === 'token_expired' || eventos.error === 'no_token' || eventos.error === 'refresh_failed') {
+                    msg = `Sessão expirada. <a href="logout.php" style="color:#ef4444; text-decoration:underline;">Relogar no Google</a>.`;
+                }
+                container.innerHTML = `<div style="text-align:center; padding: 20px; color: #ef4444; background: #fee2e2; border-radius: 12px;">${msg}</div>`;
+                return;
+            }
+
+            if (!Array.isArray(eventos) || eventos.length === 0) {
+                container.innerHTML = `
+                    <div style="text-align:center; padding: 40px; background:white; border-radius:16px;">
+                        <i class="fa-regular fa-calendar-check" style="font-size: 32px; color: #cbd5e1; margin-bottom: 15px;"></i>
+                        <p style="color: #64748b;">Sem compromissos agendados.</p>
+                        <p style="font-size:12px; color:#94a3b8;">Eventos de "Dia Todo" estão ocultos.</p>
+                    </div>`;
+                return;
+            }
+
+            eventos.forEach(ev => {
+                let badgeClass = ev.minutos_restantes <= 30 ? 'status-breve' : 'status-futuro';
+                let badgeText = ev.minutos_restantes <= 0 ? 'Acontecendo agora' : `Em ${ev.minutos_restantes} min`;
+
+                let colorDot = `<span style="display:inline-block; width:10px; height:10px; border-radius:50%; background:${ev.cor || '#4f46e5'}; margin-right:6px;"></span>`;
+
+                const div = document.createElement('div');
+                div.className = 'evento-card';
+                div.title = `Agenda: ${ev.origem}`;
+                div.style.cursor = 'pointer';
+                div.onclick = () => window.open(ev.link, '_blank');
+
+                div.innerHTML = `
+                    <div class="evento-info">
+                        <span class="evento-hora">${ev.inicio}</span>
+                        <span class="evento-titulo">${ev.titulo}</span>
+                        <span style="font-size:11px; color:#94a3b8; display:flex; align-items:center; margin-top:2px;">
+                            ${colorDot} ${ev.origem}
+                        </span>
+                    </div>
+                    <div class="evento-status ${badgeClass}">
+                        ${badgeText}
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+            agendaCarregada = true;
+        })
+        .catch(err => {
+            if (err.name !== 'AbortError') {
+                container.innerHTML = '<div class="text-center" style="color:#ef4444; padding:20px;">Não foi possível carregar a agenda.</div>';
+            }
+        });
+}
+
+setInterval(checarAgendaGoogle, 60000);
+setTimeout(checarAgendaGoogle, 2000);
+
+const styleSheet = document.createElement("style");
+styleSheet.innerText = `@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`;
+document.head.appendChild(styleSheet);

@@ -1399,3 +1399,73 @@ label,
         width: 100%;
     }
 }
+
+/* =========================================
+   11. ABA AGENDA
+   ========================================= */
+.agenda-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    max-width: 800px;
+}
+
+.evento-card {
+    background: white;
+    border-radius: 16px;
+    padding: 20px;
+    border-left: 5px solid var(--primary);
+    /* Borda roxa indicando evento */
+    box-shadow: var(--shadow-sm);
+    border: 1px solid #e2e8f0;
+    border-left-width: 5px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    transition: transform 0.2s;
+}
+
+.evento-card:hover {
+    transform: translateX(5px);
+    border-color: var(--primary);
+}
+
+.evento-info {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.evento-hora {
+    font-weight: 700;
+    color: var(--primary);
+    font-size: 18px;
+    font-family: 'Poppins', sans-serif;
+}
+
+.evento-titulo {
+    font-weight: 600;
+    color: var(--text-main);
+    font-size: 16px;
+}
+
+.evento-status {
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-weight: 600;
+}
+
+/* Status do evento */
+.status-breve {
+    background: #fee2e2;
+    color: #ef4444;
+}
+
+/* Começa em breve (< 30min) */
+.status-futuro {
+    background: #eef2ff;
+    color: #6366f1;
+}
+
+/* Futuro */

@@ -58,6 +58,7 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600;700&display=swap"
         rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">    
     <link rel="stylesheet" href="global.css?v=<?php echo time(); ?>">
     <link rel="stylesheet" href="app.css?v=<?php echo time(); ?>">
 </head>
@@ -135,6 +136,10 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                         d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                 </svg>
                 <span class="nav-text">Lembretes</span>
+            </div>
+            <div class="nav-item" onclick="trocarAba('agenda')" title="Agenda Google">
+                <i class="fa-regular fa-calendar" style="font-size: 20px;"></i>
+                <span class="nav-text">Agenda</span>
             </div>
         </nav>
         <div class="sidebar-toggle-btn" onclick="toggleSidebar()">
@@ -229,6 +234,27 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
             </div>
 
             <div id="lista-lembretes" class="lembrete-list-container"></div>
+        </section>
+        <section id="view-agenda" class="view-section">
+            <header class="flex-between mb-25">
+                <div>
+                    <h2>Minha Agenda</h2>
+                    <p style="color: var(--text-muted); font-size: 14px; margin-top: 5px;">
+                        Eventos sincronizados do Google Calendar (Leitura)
+                    </p>
+                </div>
+                <a href="https://calendar.google.com" target="_blank" class="btn-primary"
+                    style="text-decoration: none; display: inline-flex; align-items: center; gap: 8px;">
+                    <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                    Abrir Google Agenda
+                </a>
+            </header>
+
+            <div id="lista-agenda" class="agenda-grid">
+                <div class="text-center" style="padding: 40px; color: var(--text-muted);">
+                    Carregando eventos...
+                </div>
+            </div>
         </section>
     </main>
 
