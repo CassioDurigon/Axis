@@ -1,6 +1,5 @@
 <?php
 require 'db_connect.php';
-
 require 'session_config.php';
 
 if (!isset($_SESSION['user_id'])) {
@@ -29,16 +28,40 @@ if (!$dados) {
 
 function formatarData($data)
 {
-    if (empty($data)) return null;
+    if (empty($data))
+        return null;
     return str_replace('T', ' ', $data);
 }
+
+// --- NOVO: Função para salvar participantes ---
+function atualizarParticipantes($pdo, $tarefaId, $participantes)
+{
+    // 1. Limpa participantes antigos dessa tarefa
+    $stmtDel = $pdo->prepare("DELETE FROM tarefa_participantes WHERE tarefa_id = ?");
+    $stmtDel->execute([$tarefaId]);
+
+    // 2. Insere os novos (se houver)
+    if (!empty($participantes) && is_array($participantes)) {
+        $stmtIns = $pdo->prepare("INSERT INTO tarefa_participantes (tarefa_id, usuario_id) VALUES (?, ?)");
+        foreach ($participantes as $pId) {
+            // pId pode ser um objeto ou um ID direto, dependendo de como o JS manda.
+            // Vamos assumir que o JS manda o ID (int).
+            if (is_numeric($pId)) {
+                $stmtIns->execute([$tarefaId, $pId]);
+            } elseif (isset($pId['id'])) {
+                $stmtIns->execute([$tarefaId, $pId['id']]);
+            }
+        }
+    }
+}
+// ---------------------------------------------
 
 try {
     $pdo->beginTransaction();
 
     $novosIds = [];
 
-    // 1. INSERIR (Adicionado usuario_id)
+    // 1. INSERIR
     if (!empty($dados['novas'])) {
         $sqlInsert = "INSERT INTO tarefas (usuario_id, titulo, status, prioridade, descricao, link, data_prazo) 
                       VALUES (:uid, :titulo, :status, :prioridade, :descricao, :link, :data_prazo)";
@@ -46,7 +69,7 @@ try {
 
         foreach ($dados['novas'] as $t) {
             $stmtInsert->execute([
-                ':uid' => $usuario_id, // Vincula ao usuário logado
+                ':uid' => $usuario_id,
                 ':titulo' => $t['titulo'],
                 ':status' => $t['status'],
                 ':prioridade' => $t['prioridade'],
@@ -57,13 +80,18 @@ try {
 
             $idGerado = $pdo->lastInsertId();
 
+            // Salva participantes se houver
+            if (isset($t['participantes'])) {
+                atualizarParticipantes($pdo, $idGerado, $t['participantes']);
+            }
+
             if (isset($t['idTemp'])) {
                 $novosIds[] = ['temp' => $t['idTemp'], 'real' => $idGerado];
             }
         }
     }
 
-    // 2. ATUALIZAR (Adicionado WHERE usuario_id para segurança)
+    // 2. ATUALIZAR
     if (!empty($dados['editadas'])) {
         $sqlUpdate = "UPDATE tarefas SET 
                       titulo = :titulo, status = :status, prioridade = :prioridade, 
@@ -81,36 +109,36 @@ try {
                     ':link' => $t['link'] ?? '',
                     ':data_prazo' => formatarData($t['data_prazo'] ?? null),
                     ':id' => $t['id'],
-                    ':uid' => $usuario_id // Garante que só edita as próprias
+                    ':uid' => $usuario_id
                 ]);
+
+                // Atualiza participantes se o campo foi enviado
+                if (isset($t['participantes'])) {
+                    atualizarParticipantes($pdo, $t['id'], $t['participantes']);
+                }
             }
         }
     }
 
-    // 3. DELETAR (Adicionado verificação de dono)
+    // 3. DELETAR
     if (!empty($dados['deletadas'])) {
         $ids = array_filter($dados['deletadas'], 'is_numeric');
         if (!empty($ids)) {
-            // Cria placeholders ?,?,?
             $placeholders = implode(',', array_fill(0, count($ids), '?'));
-            
-            // Adiciona o ID do usuário como último parâmetro
             $sqlDelete = "DELETE FROM tarefas WHERE id IN ($placeholders) AND usuario_id = ?";
-            
             $params = array_values($ids);
-            $params[] = $usuario_id; // Adiciona o UID no final do array de params
-
+            $params[] = $usuario_id;
             $stmtDelete = $pdo->prepare($sqlDelete);
             $stmtDelete->execute($params);
         }
     }
 
     $pdo->commit();
-
     echo json_encode(['status' => 'success', 'novos_ids' => $novosIds]);
 
 } catch (Exception $e) {
-    if (isset($pdo) && $pdo->inTransaction()) $pdo->rollBack();
+    if (isset($pdo) && $pdo->inTransaction())
+        $pdo->rollBack();
     http_response_code(500);
     echo json_encode(['status' => 'error', 'message' => $e->getMessage()]);
 }

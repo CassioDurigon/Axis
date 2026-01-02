@@ -12,10 +12,28 @@ $tarefasDoBanco = [];
 
 if ($pdo) {
     try {
-        $sql = "SELECT * FROM tarefas WHERE usuario_id = ? ORDER BY prioridade ASC, id DESC";
+        $sql = "
+            SELECT t.*, 
+                   u.nome AS dono_nome, 
+                   u.foto_url AS dono_foto,
+                   (t.usuario_id = ?) AS sou_dono
+            FROM tarefas t
+            JOIN usuarios u ON t.usuario_id = u.id
+            LEFT JOIN tarefa_participantes tp ON t.id = tp.tarefa_id
+            WHERE t.usuario_id = ? OR tp.usuario_id = ?
+            GROUP BY t.id
+            ORDER BY t.prioridade ASC, t.id DESC
+        ";
         $stmt = $pdo->prepare($sql);
-        $stmt->execute([$usuario_id]);
+        $stmt->execute([$usuario_id, $usuario_id, $usuario_id]);
         $tarefasDoBanco = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        foreach ($tarefasDoBanco as &$tarefa) {
+            $stmtPart = $pdo->prepare("SELECT u.id, u.nome, u.foto_url FROM tarefa_participantes tp JOIN usuarios u ON tp.usuario_id = u.id WHERE tp.tarefa_id = ?");
+            $stmtPart->execute([$tarefa['id']]);
+            $tarefa['participantes'] = $stmtPart->fetchAll(PDO::FETCH_ASSOC);
+        }
+
     } catch (Exception $e) {
         $tarefasDoBanco = [];
     }
@@ -25,6 +43,10 @@ $userNome = $_SESSION['user_nome'] ?? 'Usuário';
 $userFoto = $_SESSION['user_foto'] ?? null;
 $userInicial = strtoupper(substr($userNome, 0, 1));
 ?>
+<script>
+    window.tarefasIniciais = <?php echo json_encode($tarefasDoBanco); ?>;
+    window.currentUserId = <?php echo $_SESSION['user_id']; ?>; 
+</script>
 <!DOCTYPE html>
 <html lang="pt-BR">
 
@@ -66,11 +88,8 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                             <?php echo $userInicial; ?>
                         <?php endif; ?>
                     </div>
-
                     <span class="profile-name" id="header-nome"><?php echo htmlspecialchars($userNome); ?></span>
-
                     <span id="status-indicator" style="margin-left: 8px; cursor: help; font-size: 16px;"></span>
-
                     <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"
                         style="margin-left: 4px; opacity: 0.6;">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
@@ -89,7 +108,7 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                     <div class="profile-item" style="color: #ef4444;" onclick="window.location.href='logout.php'">
                         <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1">
+                                d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1">
                             </path>
                         </svg>
                         Sair
@@ -166,6 +185,7 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                         id="header-prioridade">Prioridade <span class="sort-icon">▲</span></div>
                     <div class="col-nome sortable" onclick="alterarOrdenacao('titulo')" id="header-titulo">Nome <span
                             class="sort-icon">⇅</span></div>
+                    <div class="col-participantes">Equipe</div>
                     <div class="col-prazo">Prazo</div>
                     <div class="col-link">Link</div>
                     <div class="col-status">Status</div>
@@ -175,8 +195,9 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
 
             <div class="add-container">
                 <button class="btn-new" onclick="abrirModalCriacao()"><span>+</span> Nova Tarefa</button>
+                <div id="status-footer">Sincronizado</div>
             </div>
-            <div id="status-footer">Sincronizado</div>
+
         </section>
 
         <section id="view-lembretes" class="view-section">
@@ -254,6 +275,19 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                 <div class="form-group mb-15">
                     <label>Descrição</label>
                     <textarea id="task-descricao" rows="3"></textarea>
+                </div>
+                <div class="form-group mb-15">
+                    <label>Colaboradores (Organização)</label>
+                    <div style="display:flex; gap:10px; margin-bottom:10px;">
+                        <input type="text" id="busca-colab" placeholder="Digite o nome para buscar..."
+                            onkeyup="buscarColaboradores(this.value)">
+                    </div>
+
+                    <div id="lista-sugestoes"
+                        style="border:1px solid #e2e8f0; border-radius:8px; display:none; max-height:150px; overflow-y:auto; margin-bottom:10px;">
+                    </div>
+
+                    <div id="lista-participantes" style="display:flex; gap:5px; flex-wrap:wrap;"></div>
                 </div>
                 <div class="modal-actions">
                     <button type="button" id="btn-delete" class="btn-action btn-danger" onclick="deletarTarefaAtual()"

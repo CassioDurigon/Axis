@@ -45,7 +45,7 @@
             <hr style="border:0; border-top:1px solid #e2e8f0; margin: 30px 0;">
 
             <h3 style="font-size:18px; color:#1e293b; margin-bottom:10px;">Versão</h3>
-            <p class="about-text">1.0.2 (Beta)</p>
+            <p class="about-text">1.0.3 (Beta)</p>
 
             <h3 style="font-size:18px; color:#1e293b; margin-bottom:10px;">Desenvolvedor</h3>
             <p class="about-text">Cássio Durigon &copy; <?php echo date('Y'); ?></p>

@@ -1,5 +1,5 @@
 <?php
-require 'session_config.php'; // Sessão segura
+require 'session_config.php';
 require 'db_connect.php';
 require 'config_google.php';
 
@@ -39,12 +39,22 @@ if (isset($_GET['code'])) {
     $nome = $userInfo['name'];
     $foto = $userInfo['picture'];
 
+    // --- NOVO: Lógica de Organização ---
+    $parts = explode('@', $email);
+    $dominio = end($parts);
+    // Lista de provedores que NÃO são organizações
+    $provedoresPublicos = ['gmail.com', 'outlook.com', 'hotmail.com', 'yahoo.com', 'yahoo.com.br', 'live.com', 'icloud.com'];
+
+    // Se não for público, salvamos o domínio. Se for público, fica NULL.
+    $orgDomain = in_array(strtolower($dominio), $provedoresPublicos) ? null : strtolower($dominio);
+    // ----------------------------------
+
     // 3. Verifica ou Cria no Banco
     $stmt = $pdo->prepare("SELECT * FROM usuarios WHERE google_id = ?");
     $stmt->execute([$googleId]);
     $user = $stmt->fetch();
 
-    $isNewUser = false; // Flag de controle
+    $isNewUser = false;
 
     if (!$user) {
         $stmtEmail = $pdo->prepare("SELECT * FROM usuarios WHERE email = ?");
@@ -52,20 +62,23 @@ if (isset($_GET['code'])) {
         $userEmail = $stmtEmail->fetch();
 
         if ($userEmail) {
-            // Atualiza (não é novo de verdade, só vinculou conta)
-            $stmtUpdate = $pdo->prepare("UPDATE usuarios SET google_id = ?, foto_url = ? WHERE id = ?");
-            $stmtUpdate->execute([$googleId, $foto, $userEmail['id']]);
+            // Atualiza (Vínculo de conta existente)
+            // --- ATUALIZADO: Salva dominio_org ---
+            $stmtUpdate = $pdo->prepare("UPDATE usuarios SET google_id = ?, foto_url = ?, dominio_org = ? WHERE id = ?");
+            $stmtUpdate->execute([$googleId, $foto, $orgDomain, $userEmail['id']]);
             $userId = $userEmail['id'];
         } else {
-            // CRIOU NOVO: Aqui ativamos o Onboarding
-            $stmtInsert = $pdo->prepare("INSERT INTO usuarios (nome, email, google_id, foto_url) VALUES (?, ?, ?, ?)");
-            $stmtInsert->execute([$nome, $email, $googleId, $foto]);
+            // CRIOU NOVO
+            // --- ATUALIZADO: Insere dominio_org ---
+            $stmtInsert = $pdo->prepare("INSERT INTO usuarios (nome, email, google_id, foto_url, dominio_org) VALUES (?, ?, ?, ?, ?)");
+            $stmtInsert->execute([$nome, $email, $googleId, $foto, $orgDomain]);
             $userId = $pdo->lastInsertId();
             $isNewUser = true;
         }
     } else {
         $userId = $user['id'];
-        $pdo->prepare("UPDATE usuarios SET foto_url = ? WHERE id = ?")->execute([$foto, $userId]);
+        // --- ATUALIZADO: Garante que o domínio esteja atualizado no login ---
+        $pdo->prepare("UPDATE usuarios SET foto_url = ?, dominio_org = ? WHERE id = ?")->execute([$foto, $orgDomain, $userId]);
     }
 
     // 4. Salva Sessão
@@ -73,7 +86,7 @@ if (isset($_GET['code'])) {
     $_SESSION['user_nome'] = $nome;
     $_SESSION['user_foto'] = $foto;
 
-    // 5. Redirecionamento Inteligente
+    // 5. Redirecionamento
     if ($isNewUser) {
         header('Location: onboarding.php');
     } else {

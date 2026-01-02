@@ -12,7 +12,8 @@ let tarefas = (window.tarefasIniciais || []).map(t => ({
     prioridade: parseInt(t.prioridade || 99),
     descricao: t.descricao || '',
     link: t.link || '',
-    data_prazo: t.data_prazo || ''
+    data_prazo: t.data_prazo || '',
+    participantes: t.participantes || []
 }));
 
 // Filas de Sincronização (Local Storage)
@@ -22,6 +23,10 @@ let filaDeletadas = JSON.parse(localStorage.getItem('filaDeletadas')) || [];
 
 let todasTarefas = [...tarefas, ...filaNovas];
 let timerSync = null;
+
+// Controle de Colaboradores
+let participantesSelecionados = [];
+let modoEdicaoAtivo = false;
 
 let notificacoesEnviadas = [];
 let filtrosAtivos = ['Pendente', 'Em andamento', 'Aguardando terceiro'];
@@ -43,13 +48,13 @@ iniciarVerificacaoDePrazos();
 // 2. LAYOUT E NAVEGAÇÃO
 // ==========================================
 
-// Configuração global do usuário (Agora suporta múltiplos horários)
+// Configuração global do usuário
 let configUsuario = {
     nome: 'Usuário',
-    horarios: [] // Array de objetos { dia_semana, horario_inicio, horario_fim }
+    foto: '', // Armazena a foto para uso imediato
+    horarios: []
 };
 
-// A. Alternar Sidebar (Recolher/Expandir)
 function toggleSidebar() {
     const sidebar = document.getElementById('sidebar');
     const body = document.body;
@@ -67,14 +72,12 @@ function toggleSidebar() {
     }
 }
 
-// B. Menu Dropdown do Perfil
 function toggleProfileMenu(e) {
     e.stopPropagation();
     const dropdown = document.getElementById('profile-dropdown');
     if (dropdown) dropdown.classList.toggle('show');
 }
 
-// C. Navegação entre Abas (Tarefas / Lembretes)
 function trocarAba(aba) {
     const itens = document.querySelectorAll('.nav-item');
     itens.forEach(el => el.classList.remove('active'));
@@ -87,29 +90,25 @@ function trocarAba(aba) {
     if (viewAlvo) viewAlvo.classList.add('active');
 }
 
-// D. Carregar Dados do Perfil (Nome e Horários Complexos)
 function carregarPerfil() {
     fetch('api_perfil.php')
         .then(r => r.json())
         .then(data => {
             if (data) {
                 configUsuario.nome = data.nome || 'Usuário';
+                configUsuario.foto = data.foto || ''; // Salva foto globalmente
                 configUsuario.horarios = data.horarios || [];
 
-                // Atualiza Header
                 const headerNome = document.getElementById('header-nome');
                 const headerAvatar = document.getElementById('header-avatar');
 
                 if (headerNome) headerNome.textContent = configUsuario.nome;
 
                 if (headerAvatar) {
-                    // Se a API retornar uma foto, usa ela
                     if (data.foto) {
                         headerAvatar.innerHTML = `<img src="${data.foto}" alt="Avatar" class="avatar-img">`;
                         headerAvatar.style.background = 'transparent';
                     } else {
-                        // Se não, usa a inicial (apenas se já não tiver imagem carregada via PHP)
-                        // Verificamos se tem img dentro para não sobrescrever
                         if (!headerAvatar.querySelector('img')) {
                             headerAvatar.textContent = configUsuario.nome.charAt(0).toUpperCase();
                             headerAvatar.style.background = 'white';
@@ -121,17 +120,18 @@ function carregarPerfil() {
         });
 }
 
-// Fecha menus ao clicar fora
 window.addEventListener('click', () => {
     document.getElementById('profile-dropdown')?.classList.remove('show');
     document.querySelectorAll('.dropdown-options').forEach(el => el.classList.remove('show'));
     document.querySelectorAll('.tarefa-row').forEach(el => el.classList.remove('z-active'));
     filterMenu?.classList.remove('show');
+
+    const listaSugestoes = document.getElementById('lista-sugestoes');
+    if (listaSugestoes) listaSugestoes.style.display = 'none';
 });
 
-
 // ==========================================
-// 3. SISTEMA DE LEMBRETES (OTIMIZADO)
+// 3. SISTEMA DE LEMBRETES
 // ==========================================
 let lembretes = [];
 
@@ -189,10 +189,7 @@ document.getElementById('form-lembrete')?.addEventListener('submit', (e) => {
     const titulo = document.getElementById('l-titulo').value;
     const valor = document.getElementById('l-valor').value;
     const tipo = document.getElementById('l-tipo').value;
-
     const tempId = Date.now();
-
-    // Gera ISO local para exibição imediata
     const nowLocal = new Date();
     const localISO = new Date(nowLocal.getTime() - (nowLocal.getTimezoneOffset() * 60000)).toISOString().slice(0, 19).replace('T', ' ');
 
@@ -210,21 +207,21 @@ document.getElementById('form-lembrete')?.addEventListener('submit', (e) => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'create', titulo, valor, tipo })
     })
-        .then(r => r.json())
-        .then(res => {
-            if (res.status === 'success') {
-                const item = lembretes.find(l => l.idTemp === tempId);
-                if (item) {
-                    item.id = res.id;
-                    delete item.idTemp;
-                    renderizarLembretes();
-                }
-            } else {
-                lembretes = lembretes.filter(l => l.idTemp !== tempId);
+    .then(r => r.json())
+    .then(res => {
+        if (res.status === 'success') {
+            const item = lembretes.find(l => l.idTemp === tempId);
+            if (item) {
+                item.id = res.id;
+                delete item.idTemp;
                 renderizarLembretes();
-                alert("Erro ao salvar.");
             }
-        });
+        } else {
+            lembretes = lembretes.filter(l => l.idTemp !== tempId);
+            renderizarLembretes();
+            alert("Erro ao salvar.");
+        }
+    });
 });
 
 window.deletarLembrete = function (id, isTemp) {
@@ -244,46 +241,36 @@ window.deletarLembrete = function (id, isTemp) {
         method: 'POST',
         body: JSON.stringify({ action: 'delete', id: id })
     })
-        .then(r => r.json())
-        .catch(() => {
-            lembretes = snapshotBackup;
-            renderizarLembretes();
-            alert("Erro de conexão.");
-        });
+    .then(r => r.json())
+    .catch(() => {
+        lembretes = snapshotBackup;
+        renderizarLembretes();
+        alert("Erro de conexão.");
+    });
 }
 
 // ==========================================
 // 4. NOTIFICAÇÕES E HORÁRIO DE TRABALHO
 // ==========================================
-
-// Verifica se o usuário está em horário de trabalho com base na tabela de horários
 function dentroDoHorarioDeTrabalho() {
     if (!configUsuario.horarios || configUsuario.horarios.length === 0) return false;
 
     const agora = new Date();
-    const diaSemana = agora.getDay(); // 0 (Domingo) a 6 (Sábado)
-
-    // Converte hora atual para minutos totais do dia (Ex: 13:30 = 810)
+    const diaSemana = agora.getDay();
     const minutosAtuais = agora.getHours() * 60 + agora.getMinutes();
-
-    // Filtra regras para o dia de hoje
     const regrasHoje = configUsuario.horarios.filter(h => parseInt(h.dia_semana) === diaSemana);
 
     if (regrasHoje.length === 0) return false;
 
-    // Verifica se bate com algum dos intervalos do dia
     return regrasHoje.some(regra => {
         const [hIni, mIni] = regra.horario_inicio.split(':').map(Number);
         const [hFim, mFim] = regra.horario_fim.split(':').map(Number);
-
         const inicioMins = hIni * 60 + mIni;
         const fimMins = hFim * 60 + mFim;
-
         return minutosAtuais >= inicioMins && minutosAtuais < fimMins;
     });
 }
 
-// Loop de Lembretes (30s)
 setInterval(() => {
     atualizarStatusUI();
     if (!dentroDoHorarioDeTrabalho()) return;
@@ -292,11 +279,7 @@ setInterval(() => {
 
     lembretes.forEach(l => {
         if (!l.ultimo_disparo) return;
-
-        // CORREÇÃO: replace(' ', 'T') para garantir que ISO string funcione em todos navegadores
-        // e respeite a data que veio do banco (que agora está em UTC-3)
         const ultimo = new Date(l.ultimo_disparo.replace(' ', 'T'));
-
         let proximo = new Date(ultimo);
 
         if (l.frequencia_tipo === 'minutos') proximo.setMinutes(proximo.getMinutes() + parseInt(l.frequencia_valor));
@@ -323,7 +306,6 @@ function dispararNotificacaoLembrete(lembrete) {
     }).then(() => {
         const idx = lembretes.findIndex(x => x.id == lembrete.id);
         if (idx !== -1) {
-            // Atualiza visualmente para evitar disparos duplos até o próximo refresh
             const nowISO = new Date();
             const localISO = new Date(nowISO.getTime() - (nowISO.getTimezoneOffset() * 60000)).toISOString().slice(0, 19).replace('T', ' ');
             lembretes[idx].ultimo_disparo = localISO;
@@ -335,18 +317,13 @@ function dispararNotificacaoLembrete(lembrete) {
 // 5. SISTEMA DE TAREFAS
 // ==========================================
 
-// Loop de Prazos de Tarefas
 function iniciarVerificacaoDePrazos() {
     setInterval(() => {
         const agora = new Date();
         todasTarefas.forEach(t => {
-            // Verifica se tem prazo, se não está concluída e se já não foi notificada
             if (t.data_prazo && t.status !== 'Concluída' && !notificacoesEnviadas.includes(t.id || t.idTemp)) {
-
                 const dataPrazo = new Date(t.data_prazo.replace(' ', 'T'));
-
                 const diff = dataPrazo - agora;
-
                 if (diff <= 0 && diff > -120000) {
                     enviarNotificacaoWindows(t);
                     notificacoesEnviadas.push(t.id || t.idTemp);
@@ -366,7 +343,6 @@ function enviarNotificacaoWindows(tarefa) {
     }
 }
 
-// Filtros
 function toggleFilterMenu(e) {
     e.stopPropagation();
     filterMenu.classList.toggle('show');
@@ -384,7 +360,6 @@ function toggleFilter(status, elemento) {
     renderizarLista();
 }
 
-// Ordenação
 window.alterarOrdenacao = function (coluna) {
     if (colOrdenacao === coluna) {
         ordemAsc = !ordemAsc;
@@ -425,7 +400,6 @@ function ordenarTarefas(lista) {
     });
 }
 
-// Renderização de Tarefas
 function renderizarLista() {
     listaEl.innerHTML = '';
 
@@ -467,6 +441,38 @@ function renderizarLista() {
             }
         }
 
+        // --- EQUIPE (DONO + COLABORADORES) ---
+        let equipe = [];
+        if (t.dono_nome) {
+            equipe.push({ id: parseInt(t.usuario_id), nome: t.dono_nome, foto_url: t.dono_foto, papel: 'Dono' });
+        }
+        if (t.participantes && t.participantes.length > 0) {
+            t.participantes.forEach(p => {
+                if (parseInt(p.id) !== parseInt(t.usuario_id)) {
+                    equipe.push({ ...p, papel: 'Colaborador' });
+                }
+            });
+        }
+
+        let htmlEquipe = '<div class="avatar-stack">';
+        equipe.forEach(pessoa => {
+            const isMe = parseInt(pessoa.id) === window.currentUserId;
+            const nomeDisplay = isMe ? 'Você' : pessoa.nome;
+            const borda = isMe ? 'border-color: #4f46e5;' : '';
+
+            // Renderiza Imagem com Fallback
+            if (pessoa.foto_url && pessoa.foto_url.trim() !== '') {
+                htmlEquipe += `<img src="${pessoa.foto_url}" title="${nomeDisplay} (${pessoa.papel})" style="${borda}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex'">`;
+                const inicial = pessoa.nome ? pessoa.nome.charAt(0).toUpperCase() : '?';
+                htmlEquipe += `<div class="avatar-placeholder" title="${nomeDisplay} (${pessoa.papel})" style="${borda}; display:none;">${inicial}</div>`;
+            } else {
+                const inicial = pessoa.nome ? pessoa.nome.charAt(0).toUpperCase() : '?';
+                htmlEquipe += `<div class="avatar-placeholder" title="${nomeDisplay} (${pessoa.papel})" style="${borda}">${inicial}</div>`;
+            }
+        });
+        htmlEquipe += '</div>';
+        // ----------------------------------
+
         li.setAttribute('onclick', `abrirModalVisualizacao('${idRef}', ${isTemp})`);
 
         li.innerHTML = `
@@ -475,7 +481,15 @@ function renderizarLista() {
                        onclick="event.stopPropagation()" 
                        onchange="atualizarPrioridade('${idRef}', ${isTemp}, this.value)">
             </div>
-            <div class="col-nome tarefa-titulo">${t.titulo}</div>
+            
+            <div class="col-nome tarefa-titulo">
+                ${t.titulo}
+            </div>
+
+            <div class="col-participantes">
+                ${htmlEquipe}
+            </div>
+
             <div class="col-prazo ${classeVencido}">${htmlPrazo}</div>
             <div class="col-link">
                 ${t.link ? `<a href="${t.link}" class="tarefa-link" target="_blank" onclick="event.stopPropagation()">Link ↗</a>` : '<span class="link-placeholder">-</span>'}
@@ -498,7 +512,6 @@ function renderizarLista() {
     });
 }
 
-// Manipulação de Tarefas
 window.atualizarPrioridade = function (id, isTemp, novaPrioridade) {
     novaPrioridade = parseInt(novaPrioridade);
     const t = todasTarefas.find(item => (isTemp ? item.idTemp == id : item.id == id));
@@ -555,14 +568,62 @@ function toggleDropdown(event, dropdownId, rowId) {
     }
 }
 
-// Modais Tarefas
+// ==========================================
+// 6. MODAIS, EDIÇÃO E COLABORADORES
+// ==========================================
+
+function renderizarParticipantesModal() {
+    const container = document.getElementById('lista-participantes');
+    if (!container) return;
+
+    container.innerHTML = '';
+    participantesSelecionados.forEach(u => {
+        const tag = document.createElement('div');
+        tag.className = 'collaborator-badge'; // CLASSE ATUALIZADA (CSS NOVO)
+
+        const btnRemover = modoEdicaoAtivo
+            ? `<span onclick="removerParticipante(${u.id})" style="cursor:pointer; margin-left:5px; font-weight:bold; color:#ef4444; font-size:16px; line-height:1;">&times;</span>`
+            : '';
+
+        let imgHtml = '';
+        if (u.foto_url && u.foto_url.trim() !== '') {
+            imgHtml = `<img src="${u.foto_url}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+                       <div class="colab-placeholder" style="display:none;">${u.nome.charAt(0)}</div>`;
+        } else {
+            imgHtml = `<div class="colab-placeholder">${u.nome.charAt(0)}</div>`;
+        }
+
+        tag.innerHTML = `${imgHtml} ${u.nome.split(' ')[0]} ${btnRemover}`;
+        container.appendChild(tag);
+    });
+}
+
+function alternarCamposBloqueados(bloquear) {
+    const campos = document.querySelectorAll('#modal-form input, #modal-form textarea, #modal-form select');
+    modoEdicaoAtivo = !bloquear;
+    campos.forEach(c => {
+        if (c.id !== 'task-id' && c.id !== 'busca-colab') c.disabled = bloquear;
+    });
+
+    // Controla input de busca de colaboradores
+    const divBusca = document.getElementById('busca-colab');
+    if (divBusca) {
+        divBusca.disabled = bloquear;
+        divBusca.style.display = bloquear ? 'none' : 'block';
+        if (bloquear) { divBusca.value = ''; document.getElementById('lista-sugestoes').style.display = 'none'; }
+    }
+    renderizarParticipantesModal();
+}
+
 window.abrirModalCriacao = function () {
     document.getElementById('modal-title').textContent = 'Nova Tarefa';
     document.getElementById('modal-form').reset();
     document.getElementById('task-id').value = '';
     document.getElementById('task-prioridade').value = '1';
-    document.getElementById('task-data').value = '';
+    modoEdicaoAtivo = true;
     alternarCamposBloqueados(false);
+    participantesSelecionados = [];
+    renderizarParticipantesModal();
     document.getElementById('btn-delete').style.display = 'none';
     document.getElementById('btn-save').style.display = 'block';
     document.getElementById('btn-enable-edit').style.display = 'none';
@@ -572,6 +633,7 @@ window.abrirModalCriacao = function () {
 window.abrirModalVisualizacao = function (id, isTemp) {
     preencherModal(id, isTemp);
     document.getElementById('modal-title').textContent = 'Detalhes';
+    modoEdicaoAtivo = false;
     alternarCamposBloqueados(true);
     document.getElementById('btn-delete').style.display = 'none';
     document.getElementById('btn-save').style.display = 'none';
@@ -581,6 +643,7 @@ window.abrirModalVisualizacao = function (id, isTemp) {
 
 window.ativarModoEdicao = function () {
     document.getElementById('modal-title').textContent = 'Editar Tarefa';
+    modoEdicaoAtivo = true;
     alternarCamposBloqueados(false);
     document.getElementById('btn-delete').style.display = 'block';
     document.getElementById('btn-save').style.display = 'block';
@@ -598,11 +661,8 @@ function preencherModal(id, isTemp) {
     document.getElementById('task-link').value = t.link;
     if (t.data_prazo) document.getElementById('task-data').value = t.data_prazo.replace(' ', 'T');
     else document.getElementById('task-data').value = '';
-}
-
-function alternarCamposBloqueados(bloquear) {
-    const campos = document.querySelectorAll('#modal-form input, #modal-form textarea, #modal-form select');
-    campos.forEach(c => { if (c.id !== 'task-id') c.disabled = bloquear; });
+    participantesSelecionados = t.participantes || [];
+    renderizarParticipantesModal();
 }
 
 window.fecharModal = function () { modalOverlay.style.display = 'none'; }
@@ -610,16 +670,35 @@ window.fecharModal = function () { modalOverlay.style.display = 'none'; }
 document.getElementById('modal-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const idValue = document.getElementById('task-id').value;
+    const participantesIds = participantesSelecionados.map(u => u.id);
+
     const dados = {
         titulo: document.getElementById('task-titulo').value,
         status: document.getElementById('task-status').value,
         prioridade: parseInt(document.getElementById('task-prioridade').value || 1),
         descricao: document.getElementById('task-descricao').value,
         link: document.getElementById('task-link').value,
-        data_prazo: document.getElementById('task-data').value
+        data_prazo: document.getElementById('task-data').value,
+        participantes: participantesIds
     };
+
+    const dadosCompletosParaUI = { ...dados, participantes: participantesSelecionados };
+
     if (!idValue) {
-        const nova = { ...dados, idTemp: Date.now() };
+        // --- NOVO: PEGA DADOS DO USUÁRIO LOGADO IMEDIATAMENTE ---
+        const nomeDono = configUsuario.nome || 'Eu';
+        const fotoDono = configUsuario.foto || '';
+
+        const nova = {
+            ...dadosCompletosParaUI,
+            idTemp: Date.now(),
+            usuario_id: window.currentUserId,
+            dono_nome: nomeDono,
+            dono_foto: fotoDono,
+            sou_dono: true
+        };
+        // ---------------------------------------------------------
+
         todasTarefas.push(nova); filaNovas.push(nova);
         salvarStorage(); agendarSync();
     } else {
@@ -627,7 +706,7 @@ document.getElementById('modal-form').addEventListener('submit', (e) => {
         let realId = isTemp ? parseInt(idValue.replace('TEMP_', '')) : parseInt(idValue);
         const index = todasTarefas.findIndex(t => (isTemp ? t.idTemp == realId : t.id == realId));
         if (index !== -1) {
-            todasTarefas[index] = { ...todasTarefas[index], ...dados };
+            todasTarefas[index] = { ...todasTarefas[index], ...dadosCompletosParaUI };
             salvarAlteracao(todasTarefas[index], isTemp);
         }
     }
@@ -635,10 +714,20 @@ document.getElementById('modal-form').addEventListener('submit', (e) => {
 });
 
 window.deletarTarefaAtual = function () {
-    if (!confirm("Excluir tarefa?")) return;
     const idValue = document.getElementById('task-id').value;
     let isTemp = idValue.startsWith('TEMP_');
     let realId = isTemp ? parseInt(idValue.replace('TEMP_', '')) : parseInt(idValue);
+
+    // --- NOVO: TRAVA DE EXCLUSÃO ---
+    const t = todasTarefas.find(item => (isTemp ? item.idTemp == realId : item.id == realId));
+    if (!isTemp && t && t.usuario_id && parseInt(t.usuario_id) !== window.currentUserId) {
+        alert("Essa tarefa pertence a outro usuário, não é possível excluir. Você pode editá-la e remover os colaboradores!");
+        return;
+    }
+    // -------------------------------
+
+    if (!confirm("Excluir tarefa?")) return;
+
     todasTarefas = todasTarefas.filter(t => (isTemp ? t.idTemp != realId : t.id != realId));
     if (isTemp) filaNovas = filaNovas.filter(t => t.idTemp != realId);
     else if (!filaDeletadas.includes(realId)) filaDeletadas.push(realId);
@@ -651,7 +740,6 @@ function salvarStorage() {
     localStorage.setItem('filaDeletadas', JSON.stringify(filaDeletadas));
 }
 
-// Sincronização
 function agendarSync() {
     statusFooter.textContent = "Sincronizando...";
     if (timerSync) clearTimeout(timerSync);
@@ -745,12 +833,63 @@ function atualizarStatusUI() {
         indicador.textContent = '💼';
         indicador.title = 'Em horário de expediente: Notificações de lembretes ativas.';
     } else {
-        // Fora do expediente: Lua + Tooltip explicativo
         indicador.textContent = '💤';
         indicador.title = 'Fora do expediente: Notificações de lembretes pausadas.';
     }
 }
 
-// Inicializa módulos adicionais
+window.buscarColaboradores = function (termo) {
+    const lista = document.getElementById('lista-sugestoes');
+    if (!lista) return;
+
+    if (termo.length < 2) {
+        lista.style.display = 'none';
+        return;
+    }
+
+    fetch(`api_colaboradores.php?q=${termo}`)
+        .then(r => r.json())
+        .then(users => {
+            lista.innerHTML = '';
+            if (users.length > 0) {
+                lista.style.display = 'block';
+                users.forEach(u => {
+                    if (participantesSelecionados.find(p => p.id == u.id)) return;
+
+                    const div = document.createElement('div');
+                    div.style.cssText = 'padding:8px; cursor:pointer; border-bottom:1px solid #eee; display:flex; align-items:center; gap:8px;';
+
+                    let imgHtml = '';
+                    if (u.foto_url) {
+                        imgHtml = `<img src="${u.foto_url}" style="width:24px; height:24px; border-radius:50%" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+                                   <div style="width:24px; height:24px; border-radius:50%; background:#ccc; display:none; align-items:center; justify-content:center; font-size:10px;">${u.nome.charAt(0)}</div>`;
+                    } else {
+                        imgHtml = `<div style="width:24px; height:24px; border-radius:50%; background:#ccc; display:flex; align-items:center; justify-content:center; font-size:10px;">${u.nome.charAt(0)}</div>`;
+                    }
+
+                    div.innerHTML = `${imgHtml} <span>${u.nome}</span>`;
+                    div.onclick = () => adicionarParticipante(u);
+                    lista.appendChild(div);
+                });
+            } else {
+                lista.style.display = 'none';
+            }
+        });
+}
+
+function adicionarParticipante(user) {
+    participantesSelecionados.push(user);
+    renderizarParticipantesModal();
+    const inputBusca = document.getElementById('busca-colab');
+    const listaSugestoes = document.getElementById('lista-sugestoes');
+    if (inputBusca) inputBusca.value = '';
+    if (listaSugestoes) listaSugestoes.style.display = 'none';
+}
+
+window.removerParticipante = function (id) {
+    participantesSelecionados = participantesSelecionados.filter(u => u.id != id);
+    renderizarParticipantesModal();
+}
+
 carregarPerfil();
 carregarLembretes();
