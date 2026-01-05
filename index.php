@@ -58,7 +58,7 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600;700&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="global.css?v=<?php echo time(); ?>">
     <link rel="stylesheet" href="app.css?v=<?php echo time(); ?>">
 </head>
@@ -191,6 +191,7 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                         id="header-prioridade">Prioridade <span class="sort-icon">▲</span></div>
                     <div class="col-nome sortable" onclick="alterarOrdenacao('titulo')" id="header-titulo">Nome <span
                             class="sort-icon">⇅</span></div>
+                    <div class="col-timer" style="text-align:center;">Tempo</div>
                     <div class="col-participantes">Equipe</div>
                     <div class="col-prazo">Prazo</div>
                     <div class="col-link">Link</div>
@@ -302,6 +303,10 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                 <div class="form-group mb-15">
                     <label>Descrição</label>
                     <textarea id="task-descricao" rows="3"></textarea>
+                </div>
+                <div class="form-group mb-15" id="container-timer-modal" style="display:none;">
+                    <label>Tempo Investido</label>
+                    <div id="modal-timer-badge" class="modal-timer-badge" style="margin-top:0;">⏱ 00:00:00</div>
                 </div>
                 <div class="form-group mb-15">
                     <label>Colaboradores (Organização)</label>

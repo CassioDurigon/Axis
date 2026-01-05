@@ -10,6 +10,11 @@ let tarefas = (window.tarefasIniciais || []).map(t => ({
     ...t,
     id: parseInt(t.id),
     prioridade: parseInt(t.prioridade || 99),
+    // Novos campos
+    tempo_total: parseInt(t.tempo_total || 0),
+    timer_status: t.timer_status || 'stopped',
+    timer_last_start: t.timer_last_start || null,
+    // ... resto igual
     descricao: t.descricao || '',
     link: t.link || '',
     data_prazo: t.data_prazo || '',
@@ -27,6 +32,7 @@ let timerSync = null;
 // Controle de Colaboradores
 let participantesSelecionados = [];
 let modoEdicaoAtivo = false;
+let tarefaEmEdicaoDono = null; // Armazena quem é o dono da tarefa aberta no modal
 
 let notificacoesEnviadas = [];
 let filtrosAtivos = ['Pendente', 'Em andamento', 'Aguardando terceiro'];
@@ -414,10 +420,12 @@ function ordenarTarefas(lista) {
 function renderizarLista() {
     listaEl.innerHTML = '';
 
+    // Filtros e Ordenação
     let ativas = todasTarefas.filter(t => !filaDeletadas.includes(t.id) && !filaDeletadas.includes(t.idTemp));
     ativas = ativas.filter(t => filtrosAtivos.includes(t.status));
     ativas = ordenarTarefas(ativas);
 
+    // Estado Vazio
     if (ativas.length === 0) {
         listaEl.innerHTML = '<li style="text-align:center; padding:60px 20px; color:#64748b; font-weight:500;">Nenhuma tarefa encontrada.</li>';
         return;
@@ -428,13 +436,40 @@ function renderizarLista() {
     ativas.forEach(t => {
         const li = document.createElement('li');
         li.className = 'grid-row tarefa-row';
-        const domId = `row-${t.id || t.idTemp}`;
-        li.id = domId;
-
         const idRef = t.id || t.idTemp;
         const isTemp = !!t.idTemp;
-        const classeCor = `bg-${t.status.toLowerCase().replace(/ /g, '-').replace('ç', 'c').replace('í', 'i').replace('ã', 'a')}`;
+        const domId = `row-${idRef}`;
+        li.id = domId;
 
+        // --- LÓGICA DO TIMER (CORRIGIDA) ---
+        const isRunning = t.timer_status === 'running';
+
+        // Ícones Play/Pause
+        const btnIcon = isRunning
+            ? '<svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z"></path></svg>'
+            : '<svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"></path></svg>';
+
+        const btnClass = isRunning ? 'btn-timer active' : 'btn-timer';
+        const displayClass = isRunning ? 'timer-display running' : 'timer-display';
+
+        // CORREÇÃO: Garante que lemos um número válido, senão assume 0
+        let segundosExibicao = parseInt(t.tempo_total);
+        if (isNaN(segundosExibicao)) segundosExibicao = 0;
+
+        // Se estiver rodando, soma o tempo decorrido desde o último start
+        if (isRunning && t.timer_last_start) {
+            const start = new Date(t.timer_last_start.replace(' ', 'T'));
+            const diff = Math.floor((new Date() - start) / 1000);
+
+            if (!isNaN(diff)) {
+                segundosExibicao += diff;
+            }
+        }
+        const tempoFormatado = formatarSegundos(segundosExibicao);
+        // ------------------------------------
+
+        // Cores e Prazos
+        const classeCor = `bg-${t.status.toLowerCase().replace(/ /g, '-').replace('ç', 'c').replace('í', 'i').replace('ã', 'a')}`;
         let htmlPrazo = '<span class="link-placeholder">-</span>';
         let classeVencido = '';
 
@@ -452,64 +487,49 @@ function renderizarLista() {
             }
         }
 
-        // --- EQUIPE (DONO + COLABORADORES) ---
+        // Equipe
         let equipe = [];
-        if (t.dono_nome) {
-            equipe.push({ id: parseInt(t.usuario_id), nome: t.dono_nome, foto_url: t.dono_foto, papel: 'Dono' });
-        }
-        if (t.participantes && t.participantes.length > 0) {
-            t.participantes.forEach(p => {
-                if (parseInt(p.id) !== parseInt(t.usuario_id)) {
-                    equipe.push({ ...p, papel: 'Colaborador' });
-                }
-            });
-        }
+        if (t.dono_nome) equipe.push({ id: parseInt(t.usuario_id), nome: t.dono_nome, foto_url: t.dono_foto, papel: 'Dono' });
+        if (t.participantes) t.participantes.forEach(p => { if (parseInt(p.id) !== parseInt(t.usuario_id)) equipe.push({ ...p, papel: 'Colaborador' }); });
 
         let htmlEquipe = '<div class="avatar-stack">';
-        equipe.forEach(pessoa => {
-            const isMe = parseInt(pessoa.id) === window.currentUserId;
-            const nomeDisplay = isMe ? 'Você' : pessoa.nome;
-            const borda = isMe ? 'border-color: #4f46e5;' : '';
-
-            // Renderiza Imagem com Fallback
-            if (pessoa.foto_url && pessoa.foto_url.trim() !== '') {
-                htmlEquipe += `<img src="${pessoa.foto_url}" title="${nomeDisplay} (${pessoa.papel})" style="${borda}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex'">`;
-                const inicial = pessoa.nome ? pessoa.nome.charAt(0).toUpperCase() : '?';
-                htmlEquipe += `<div class="avatar-placeholder" title="${nomeDisplay} (${pessoa.papel})" style="${borda}; display:none;">${inicial}</div>`;
-            } else {
-                const inicial = pessoa.nome ? pessoa.nome.charAt(0).toUpperCase() : '?';
-                htmlEquipe += `<div class="avatar-placeholder" title="${nomeDisplay} (${pessoa.papel})" style="${borda}">${inicial}</div>`;
-            }
+        equipe.forEach(p => {
+            const isMe = parseInt(p.id) === window.currentUserId;
+            const style = isMe ? 'border-color:#4f46e5' : '';
+            let img = p.foto_url
+                ? `<img src="${p.foto_url}" style="${style}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+                   <div class="avatar-placeholder" style="display:none; ${style}">${p.nome.charAt(0)}</div>`
+                : `<div class="avatar-placeholder" style="${style}">${p.nome.charAt(0)}</div>`;
+            htmlEquipe += img;
         });
         htmlEquipe += '</div>';
-        // ----------------------------------
 
+        // Ação de clique na linha (abre modal)
         li.setAttribute('onclick', `abrirModalVisualizacao('${idRef}', ${isTemp})`);
 
+        // HTML Interno da Linha
         li.innerHTML = `
             <div class="col-prioridade">
-                <input type="number" class="input-prioridade" value="${t.prioridade}" 
-                       onclick="event.stopPropagation()" 
-                       onchange="atualizarPrioridade('${idRef}', ${isTemp}, this.value)">
+                <input type="number" class="input-prioridade" value="${t.prioridade}" onclick="event.stopPropagation()" onchange="atualizarPrioridade('${idRef}', ${isTemp}, this.value)">
             </div>
             
-            <div class="col-nome tarefa-titulo">
-                ${t.titulo}
+            <div class="col-nome tarefa-titulo">${t.titulo}</div>
+
+            <div class="col-timer" onclick="event.stopPropagation()">
+                <div class="timer-display ${displayClass}" id="timer-txt-${idRef}">${tempoFormatado}</div>
+                <button class="${btnClass}" onclick="toggleTimer('${idRef}', ${isTemp})">
+                    ${btnIcon}
+                </button>
             </div>
 
-            <div class="col-participantes">
-                ${htmlEquipe}
-            </div>
-
+            <div class="col-participantes">${htmlEquipe}</div>
             <div class="col-prazo ${classeVencido}">${htmlPrazo}</div>
             <div class="col-link">
                 ${t.link ? `<a href="${t.link}" class="tarefa-link" target="_blank" onclick="event.stopPropagation()">Link ↗</a>` : '<span class="link-placeholder">-</span>'}
             </div>
             <div class="col-status">
                 <div class="custom-select-wrapper">
-                    <div class="status-badge ${classeCor}" onclick="toggleDropdown(event, 'dd-${idRef}', '${domId}')">
-                        ${t.status}
-                    </div>
+                    <div class="status-badge ${classeCor}" onclick="toggleDropdown(event, 'dd-${idRef}', '${domId}')">${t.status}</div>
                     <div id="dd-${idRef}" class="dropdown-options">
                         <div class="dropdown-item" onclick="event.stopPropagation(); selecionarStatus('${idRef}', ${isTemp}, 'Pendente')">Pendente</div>
                         <div class="dropdown-item" onclick="event.stopPropagation(); selecionarStatus('${idRef}', ${isTemp}, 'Em andamento')">Em andamento</div>
@@ -588,9 +608,35 @@ function renderizarParticipantesModal() {
     if (!container) return;
 
     container.innerHTML = '';
+
+    // 1. Renderiza o DONO (Ajustado com parênteses)
+    if (tarefaEmEdicaoDono) {
+        const divDono = document.createElement('div');
+        divDono.className = 'collaborator-badge is-owner';
+
+        // Define imagem ou placeholder
+        let imgHtml = '';
+        if (tarefaEmEdicaoDono.foto && tarefaEmEdicaoDono.foto.trim() !== '') {
+            imgHtml = `<img src="${tarefaEmEdicaoDono.foto}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+                       <div class="colab-placeholder" style="display:none;">${tarefaEmEdicaoDono.nome.charAt(0)}</div>`;
+        } else {
+            imgHtml = `<div class="colab-placeholder">${tarefaEmEdicaoDono.nome.charAt(0)}</div>`;
+        }
+
+        const textoNome = tarefaEmEdicaoDono.sou_dono ? 'Você' : tarefaEmEdicaoDono.nome.split(' ')[0];
+
+        // MUDANÇA AQUI: (Dono) entre parênteses e sem background cinza forte
+        divDono.innerHTML = `${imgHtml} ${textoNome} <span style="font-weight:400; opacity:0.7; margin-left:2px;">(Dono)</span>`;
+
+        container.appendChild(divDono);
+    }
+
+    // 2. Renderiza os OUTROS PARTICIPANTES
     participantesSelecionados.forEach(u => {
+        if (tarefaEmEdicaoDono && parseInt(u.id) === parseInt(tarefaEmEdicaoDono.id)) return;
+
         const tag = document.createElement('div');
-        tag.className = 'collaborator-badge'; // CLASSE ATUALIZADA (CSS NOVO)
+        tag.className = 'collaborator-badge';
 
         const btnRemover = modoEdicaoAtivo
             ? `<span onclick="removerParticipante(${u.id})" style="cursor:pointer; margin-left:5px; font-weight:bold; color:#ef4444; font-size:16px; line-height:1;">&times;</span>`
@@ -631,10 +677,26 @@ window.abrirModalCriacao = function () {
     document.getElementById('modal-form').reset();
     document.getElementById('task-id').value = '';
     document.getElementById('task-prioridade').value = '1';
+
+    // 1. ESCONDE O TIMER NA CRIAÇÃO (Pois não tem tempo ainda)
+    const containerTimer = document.getElementById('container-timer-modal');
+    if (containerTimer) containerTimer.style.display = 'none';
+
+    // 2. DEFINE O DONO COMO O USUÁRIO LOGADO
+    tarefaEmEdicaoDono = {
+        id: window.currentUserId,
+        nome: configUsuario.nome || 'Eu',
+        foto: configUsuario.foto,
+        sou_dono: true
+    };
+
     modoEdicaoAtivo = true;
     alternarCamposBloqueados(false);
     participantesSelecionados = [];
+
+    // Isso vai desenhar o badge "Você (Dono)" imediatamente
     renderizarParticipantesModal();
+
     document.getElementById('btn-delete').style.display = 'none';
     document.getElementById('btn-save').style.display = 'block';
     document.getElementById('btn-enable-edit').style.display = 'none';
@@ -664,6 +726,41 @@ window.ativarModoEdicao = function () {
 function preencherModal(id, isTemp) {
     const t = todasTarefas.find(item => (isTemp ? item.idTemp == id : item.id == id));
     if (!t) return;
+
+    // --- Lógica do Dono ---
+    tarefaEmEdicaoDono = {
+        id: t.usuario_id,
+        nome: t.dono_nome || 'Usuário',
+        foto: t.dono_foto,
+        sou_dono: (parseInt(t.usuario_id) === window.currentUserId) || t.sou_dono
+    };
+
+    // --- Lógica do Timer no Modal ---
+    const timerBadge = document.getElementById('modal-timer-badge');
+    const containerTimer = document.getElementById('container-timer-modal'); // Novo container
+
+    if (timerBadge && containerTimer) {
+        // Mostra o campo inteiro
+        containerTimer.style.display = 'block';
+        timerBadge.style.display = 'inline-block';
+
+        let segs = parseInt(t.tempo_total);
+        if (isNaN(segs)) segs = 0;
+
+        if (t.timer_status === 'running' && t.timer_last_start) {
+            timerBadge.classList.add('running');
+            const start = new Date(t.timer_last_start.replace(' ', 'T'));
+            const diff = Math.floor((new Date() - start) / 1000);
+            if (!isNaN(diff)) segs += diff;
+        } else {
+            timerBadge.classList.remove('running');
+        }
+        timerBadge.textContent = '⏱ ' + formatarSegundos(segs);
+        timerBadge.dataset.taskId = isTemp ? t.idTemp : t.id;
+        timerBadge.dataset.isTemp = isTemp;
+    }
+
+    // Preenchimento normal dos campos
     document.getElementById('task-id').value = isTemp ? 'TEMP_' + id : id;
     document.getElementById('task-titulo').value = t.titulo;
     document.getElementById('task-status').value = t.status;
@@ -672,6 +769,7 @@ function preencherModal(id, isTemp) {
     document.getElementById('task-link').value = t.link;
     if (t.data_prazo) document.getElementById('task-data').value = t.data_prazo.replace(' ', 'T');
     else document.getElementById('task-data').value = '';
+
     participantesSelecionados = t.participantes || [];
     renderizarParticipantesModal();
 }
@@ -1045,3 +1143,99 @@ setTimeout(checarAgendaGoogle, 2000);
 const styleSheet = document.createElement("style");
 styleSheet.innerText = `@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`;
 document.head.appendChild(styleSheet);
+
+function formatarSegundos(totalSegundos) {
+    // PROTEÇÃO: Se vier vazio, nulo ou texto inválido, vira zero
+    totalSegundos = parseInt(totalSegundos);
+    if (isNaN(totalSegundos)) totalSegundos = 0;
+
+    const h = Math.floor(totalSegundos / 3600);
+    const m = Math.floor((totalSegundos % 3600) / 60);
+    const s = Math.floor(totalSegundos % 60);
+    return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+}
+
+window.toggleTimer = function (id, isTemp) {
+    const t = todasTarefas.find(item => (isTemp ? item.idTemp == id : item.id == id));
+    if (!t) return;
+
+    const agora = new Date();
+
+    if (t.timer_status === 'running') {
+        // PAUSAR
+        // Calcula o tempo decorrido desde o último start e adiciona ao total
+        if (t.timer_last_start) {
+            const start = new Date(t.timer_last_start.replace(' ', 'T'));
+            const diffSegundos = Math.floor((agora - start) / 1000);
+            t.tempo_total += diffSegundos;
+        }
+        t.timer_status = 'stopped';
+        t.timer_last_start = null;
+    } else {
+        // INICIAR
+        // Se houver outro timer rodando, pausa ele (opcional, estilo Toggl)
+        todasTarefas.forEach(other => {
+            if (other !== t && other.timer_status === 'running') {
+                // Pausa o outro
+                if (other.timer_last_start) {
+                    const oStart = new Date(other.timer_last_start.replace(' ', 'T'));
+                    other.tempo_total += Math.floor((agora - oStart) / 1000);
+                }
+                other.timer_status = 'stopped';
+                other.timer_last_start = null;
+                salvarAlteracao(other, !!other.idTemp);
+            }
+        });
+
+        // Inicia o atual
+        t.timer_status = 'running';
+        // Ajusta para fuso local ISO string para o banco
+        const localISO = new Date(agora.getTime() - (agora.getTimezoneOffset() * 60000)).toISOString().slice(0, 19).replace('T', ' ');
+        t.timer_last_start = localISO;
+    }
+
+    salvarAlteracao(t, isTemp);
+    renderizarLista();
+};
+
+// Loop Visual: Atualiza apenas os números na tela a cada segundo (sem salvar no banco)
+setInterval(() => {
+    const agora = new Date();
+
+    // 1. Atualiza lista
+    todasTarefas.forEach(t => {
+        if (t.timer_status === 'running' && t.timer_last_start) {
+            const idRef = t.id || t.idTemp;
+            const el = document.getElementById(`timer-txt-${idRef}`);
+            if (el) {
+                const start = new Date(t.timer_last_start.replace(' ', 'T'));
+                let diff = Math.floor((agora - start) / 1000);
+                if (isNaN(diff)) diff = 0;
+
+                let total = parseInt(t.tempo_total);
+                if (isNaN(total)) total = 0;
+
+                el.textContent = formatarSegundos(total + diff);
+            }
+        }
+    });
+
+    // 2. Atualiza Modal (se estiver aberto com timer rodando)
+    const modalTimer = document.getElementById('modal-timer-badge');
+    if (modalTimer && modalTimer.style.display !== 'none' && modalTimer.classList.contains('running')) {
+        const idAlvo = modalTimer.dataset.taskId;
+        const isTemp = modalTimer.dataset.isTemp === 'true';
+
+        const t = todasTarefas.find(item => (isTemp ? item.idTemp == idAlvo : item.id == idAlvo));
+        if (t && t.timer_status === 'running') {
+            const start = new Date(t.timer_last_start.replace(' ', 'T'));
+            let diff = Math.floor((agora - start) / 1000);
+            if (isNaN(diff)) diff = 0;
+
+            let total = parseInt(t.tempo_total);
+            if (isNaN(total)) total = 0;
+
+            modalTimer.textContent = '⏱ ' + formatarSegundos(total + diff);
+        }
+    }
+}, 1000);

@@ -1468,4 +1468,138 @@ label,
     color: #6366f1;
 }
 
-/* Futuro */
+/* =========================================
+   12. TIMER DE TAREFAS (Estilo Toggl)
+   ========================================= */
+.col-timer {
+    width: 140px;
+    /* Largura fixa para o timer */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.timer-display {
+    font-family: 'Courier New', Courier, monospace;
+    /* Fonte monoespaçada para números */
+    font-weight: 700;
+    color: var(--text-muted);
+    font-size: 14px;
+    letter-spacing: -0.5px;
+    min-width: 65px;
+    text-align: right;
+    transition: color 0.2s;
+}
+
+.timer-display.running {
+    color: var(--primary);
+    /* Roxo quando rodando */
+}
+
+.btn-timer {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1px solid #e2e8f0;
+    background: white;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.btn-timer:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+    background: var(--primary-light-bg);
+    transform: scale(1.1);
+}
+
+.btn-timer.active {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.2);
+}
+
+/* Ajuste na Grid para caber a nova coluna */
+.table-header, .grid-row, .tarefa-row {
+    /* Aumentei o gap de 15px para 25px (separa mais as colunas) */
+    gap: 25px !important; 
+    
+    /* Aumentei a primeira coluna de 80px para 100px para afastar o Nome */
+    grid-template-columns: 100px 1fr 140px 90px 100px 60px 140px !important; 
+    /* Ordem: Prio (100px) | Nome (flex) | Timer | Equipe | Prazo | Link | Status */
+    
+    align-items: center;
+}
+
+/* Ajuste fino para centralizar o input de prioridade na nova largura */
+.col-prioridade {
+    justify-content: center;
+    display: flex;
+}
+/* Esconde no mobile para não quebrar layout */
+@media (max-width: 768px) {
+    .col-timer {
+        display: none;
+    }
+}
+
+/* Timer dentro do Modal */
+.modal-timer-badge {
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--primary);
+    background: var(--primary-light-bg);
+    padding: 4px 10px;
+    border-radius: 8px;
+    margin-top: 5px;
+    display: inline-block;
+    border: 1px solid #c7d2fe;
+}
+
+.modal-timer-badge.running {
+    background: #dcfce7;
+    /* Verde claro se estiver rodando */
+    color: #166534;
+    border-color: #86efac;
+    animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+    0% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0.7;
+    }
+
+    100% {
+        opacity: 1;
+    }
+}
+
+/* Estilo para o Dono na lista de colaboradores do Modal */
+.collaborator-badge.is-owner {
+    background-color: #f1f5f9;
+    color: #334155;
+    border-color: #cbd5e1;
+    padding-right: 12px;
+    /* Mais espaço pois não tem botão de remover */
+}
+
+.owner-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    background: #cbd5e1;
+    color: white;
+    padding: 2px 4px;
+    border-radius: 4px;
+    margin-left: 6px;
+}

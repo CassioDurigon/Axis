@@ -93,9 +93,11 @@ try {
 
     // 2. ATUALIZAR
     if (!empty($dados['editadas'])) {
+        // ATUALIZADO: Inclui campos do Timer
         $sqlUpdate = "UPDATE tarefas SET 
                       titulo = :titulo, status = :status, prioridade = :prioridade, 
-                      descricao = :descricao, link = :link, data_prazo = :data_prazo 
+                      descricao = :descricao, link = :link, data_prazo = :data_prazo,
+                      tempo_total = :tempo_total, timer_status = :timer_status, timer_last_start = :timer_last_start
                       WHERE id = :id AND usuario_id = :uid";
         $stmtUpdate = $pdo->prepare($sqlUpdate);
 
@@ -108,11 +110,14 @@ try {
                     ':descricao' => $t['descricao'] ?? '',
                     ':link' => $t['link'] ?? '',
                     ':data_prazo' => formatarData($t['data_prazo'] ?? null),
+                    // Novos campos do Timer:
+                    ':tempo_total' => $t['tempo_total'] ?? 0,
+                    ':timer_status' => $t['timer_status'] ?? 'stopped',
+                    ':timer_last_start' => formatarData($t['timer_last_start'] ?? null),
                     ':id' => $t['id'],
                     ':uid' => $usuario_id
                 ]);
 
-                // Atualiza participantes se o campo foi enviado
                 if (isset($t['participantes'])) {
                     atualizarParticipantes($pdo, $t['id'], $t['participantes']);
                 }
