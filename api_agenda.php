@@ -1,5 +1,5 @@
 <?php
-// api_agenda.php - Versão Focada (Sem eventos de dia todo)
+// api_agenda.php - Com verificação de término de evento
 ini_set('display_errors', 0);
 header('Content-Type: application/json');
 set_time_limit(45);
@@ -143,16 +143,26 @@ foreach ($curlHandles as $item) {
                 if (isset($event['status']) && $event['status'] === 'cancelled')
                     continue;
 
-                // --- MUDANÇA PRINCIPAL: Ignora se não tiver hora definida (dia todo) ---
+                // Ignora se for dia todo (sem hora definida)
                 if (!isset($event['start']['dateTime']))
                     continue;
-                // ----------------------------------------------------------------------
 
                 $inicio = strtotime($event['start']['dateTime']);
-                $horaFormatada = date('H:i', $inicio);
+                // Captura o fim para saber se já acabou
+                $fim = isset($event['end']['dateTime']) ? strtotime($event['end']['dateTime']) : ($inicio + 3600);
 
+                $horaFormatada = date('H:i', $inicio);
                 $agora = time();
+
                 $diffMinutos = ($inicio - $agora) / 60;
+
+                // Lógica de Estado
+                $estado = 'futuro';
+                if ($agora > $fim) {
+                    $estado = 'encerrado';
+                } elseif ($agora >= $inicio && $agora <= $fim) {
+                    $estado = 'ocorrendo';
+                }
 
                 $eventosCombinados[] = [
                     'id' => $event['id'],
@@ -160,6 +170,7 @@ foreach ($curlHandles as $item) {
                     'inicio' => $horaFormatada,
                     'timestamp' => $inicio,
                     'minutos_restantes' => floor($diffMinutos),
+                    'estado' => $estado, // Novo campo
                     'link' => $event['htmlLink'] ?? '#',
                     'origem' => $calMeta['summary'],
                     'cor' => $calMeta['color']

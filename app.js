@@ -1103,29 +1103,45 @@ function carregarAgendaVisual() {
             }
 
             eventos.forEach(ev => {
-                let badgeClass = ev.minutos_restantes <= 30 ? 'status-breve' : 'status-futuro';
-                let badgeText = ev.minutos_restantes <= 0 ? 'Acontecendo agora' : `Em ${ev.minutos_restantes} min`;
+                let badgeClass = '';
+                let badgeText = '';
+
+                // Lógica atualizada baseada no estado retornado pelo PHP
+                if (ev.estado === 'encerrado') {
+                    badgeClass = 'status-passado';
+                    badgeText = 'Encerrado';
+                } else if (ev.estado === 'ocorrendo') {
+                    badgeClass = 'status-breve'; // Vermelho/Laranja alerta
+                    badgeText = 'Acontecendo agora';
+                } else {
+                    // Futuro
+                    badgeClass = 'status-futuro';
+                    badgeText = `Em ${ev.minutos_restantes} min`;
+                }
 
                 let colorDot = `<span style="display:inline-block; width:10px; height:10px; border-radius:50%; background:${ev.cor || '#4f46e5'}; margin-right:6px;"></span>`;
+
+                // Se estiver encerrado, podemos deixar o card um pouco mais transparente (opcional)
+                const opacityStyle = ev.estado === 'encerrado' ? 'opacity: 0.6;' : '';
 
                 const div = document.createElement('div');
                 div.className = 'evento-card';
                 div.title = `Agenda: ${ev.origem}`;
-                div.style.cursor = 'pointer';
+                div.style.cssText = `cursor:pointer; ${opacityStyle}`;
                 div.onclick = () => window.open(ev.link, '_blank');
 
                 div.innerHTML = `
-                    <div class="evento-info">
-                        <span class="evento-hora">${ev.inicio}</span>
-                        <span class="evento-titulo">${ev.titulo}</span>
-                        <span style="font-size:11px; color:#94a3b8; display:flex; align-items:center; margin-top:2px;">
-                            ${colorDot} ${ev.origem}
-                        </span>
-                    </div>
-                    <div class="evento-status ${badgeClass}">
-                        ${badgeText}
-                    </div>
-                `;
+        <div class="evento-info">
+            <span class="evento-hora">${ev.inicio}</span>
+            <span class="evento-titulo">${ev.titulo}</span>
+            <span style="font-size:11px; color:#94a3b8; display:flex; align-items:center; margin-top:2px;">
+                ${colorDot} ${ev.origem}
+            </span>
+        </div>
+        <div class="evento-status ${badgeClass}">
+            ${badgeText}
+        </div>
+    `;
                 container.appendChild(div);
             });
             agendaCarregada = true;
@@ -1239,3 +1255,58 @@ setInterval(() => {
         }
     }
 }, 1000);
+
+// ==========================================
+// 8. GUARDIÃO DE SESSÃO (Heartbeat)
+// ==========================================
+function verificarSessaoAtiva() {
+    // Faz uma requisição leve apenas para checar se retorna 401
+    fetch('api_perfil.php', { method: 'HEAD' })
+        .then(res => {
+            if (res.status === 401) {
+                bloquearTelaSessaoExpirada();
+            }
+        })
+        .catch(() => {
+            // Ignora erros de rede (offline), foca apenas em 401
+        });
+}
+
+function bloquearTelaSessaoExpirada() {
+    // Evita criar múltiplos overlays se a função for chamada várias vezes
+    if (document.getElementById('session-lock-overlay')) return;
+
+    // Pausa timers visuais imediatamente
+    todasTarefas.forEach(t => t.timer_status = 'stopped');
+
+    const overlay = document.createElement('div');
+    overlay.id = 'session-lock-overlay';
+    
+    overlay.innerHTML = `
+        <div class="session-lock-card">
+            <div class="lock-icon-wrapper">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+                </svg>
+            </div>
+            
+            <h2 class="session-lock-title">Sessão Expirada</h2>
+            <p class="session-lock-text">
+                Por segurança, sua conexão foi encerrada. <br>
+                Clique abaixo para reconectar e continuar.
+            </p>
+            
+            <button onclick="location.reload()" class="btn-primary btn-reconnect">
+                Reconectar
+            </button>
+        </div>
+    `;
+
+    document.body.appendChild(overlay);
+}
+
+// Verifica a cada 5 minutos
+setInterval(verificarSessaoAtiva, 300000);
+
+// Verifica também sempre que a janela ganhar foco (o usuário voltou pra aba)
+window.addEventListener('focus', verificarSessaoAtiva);
