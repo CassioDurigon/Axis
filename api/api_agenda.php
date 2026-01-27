@@ -4,9 +4,9 @@ ini_set('display_errors', 0);
 header('Content-Type: application/json');
 set_time_limit(45);
 
-require 'db_connect.php';
-require 'session_config.php';
-require 'config_google.php';
+require '../config/db_connect.php';
+require '../config/session_config.php';
+require '../config/config_google.php';
 
 if (!isset($_SESSION['user_id'])) {
     echo json_encode([]);
@@ -170,7 +170,7 @@ foreach ($curlHandles as $item) {
                     'inicio' => $horaFormatada,
                     'timestamp' => $inicio,
                     'minutos_restantes' => floor($diffMinutos),
-                    'estado' => $estado, // Novo campo
+                    'estado' => $estado,
                     'link' => $event['htmlLink'] ?? '#',
                     'origem' => $calMeta['summary'],
                     'cor' => $calMeta['color']

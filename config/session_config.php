@@ -7,7 +7,7 @@ $segundos = $dias * 24 * 60 * 60;
 
 // 1. DEFINE UM CAMINHO PRIVADO PARA AS SESSÕES
 // Isso evita que o "lixeiro" padrão do servidor apague sua sessão a cada 24min.
-$sessPath = __DIR__ . '/sessions';
+$sessPath = dirname(__DIR__) . '/sessions';
 if (!is_dir($sessPath)) {
     mkdir($sessPath, 0777, true);
 }

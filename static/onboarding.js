@@ -39,7 +39,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 novosHorarios.push({ dia_semana: dia, horario_inicio: almocoFim, horario_fim: fim });
             });
 
-            fetch('api_perfil.php', {
+            fetch('../api/api_perfil.php', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ horarios: novosHorarios })
@@ -47,7 +47,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 .then(r => r.json())
                 .then(res => {
                     if (res.status === 'success') {
-                        window.location.href = 'index.php';
+                        window.location.href = '../views/index.php';
                     } else {
                         alert('Erro: ' + (res.message || 'Desconhecido'));
                         btn.innerHTML = originalText;

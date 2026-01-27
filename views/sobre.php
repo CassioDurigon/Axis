@@ -1,3 +1,7 @@
+<?php
+// 1. Adicione esta linha no topo absoluto do arquivo
+require_once '../config/version.php';
+?>
 <!DOCTYPE html>
 <html lang="pt-BR">
 
@@ -5,14 +9,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sobre - Axis</title>
-    <link rel="icon" href="/assets/img/logo.svg">
+    <link rel="icon" href="../assets/img/logo.svg">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600;700&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="global.css?v=<?php echo time(); ?>">
-    <link rel="stylesheet" href="app.css?v=<?php echo time(); ?>">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <link rel="stylesheet" href="../static/global.css?v=<?= AXIS_VERSION ?>">
+    <link rel="stylesheet" href="../static/app.css?v=<?= AXIS_VERSION ?>">
 </head>
 
 <body class="no-sidebar">
@@ -21,15 +27,12 @@
 
     <header class="top-header">
         <div class="brand-wrapper">
-            <img src="/assets/img/logo.svg" width="32" height="32" alt="Logo">
+            <img src="../assets/img/logo.svg" width="32" height="32" alt="Logo">
             <a href="index.php" class="brand-name">Axis</a>
         </div>
         <div class="header-actions">
             <a href="index.php" class="btn-header-rounded">
-                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
-                </svg>
+                <i class="fa-solid fa-arrow-left"></i>
                 Voltar ao Início
             </a>
         </div>
@@ -46,7 +49,8 @@
             <hr style="border:0; border-top:1px solid #e2e8f0; margin: 30px 0;">
 
             <h3 style="font-size:18px; color:#1e293b; margin-bottom:10px;">Versão</h3>
-            <p class="about-text">1.3.7 (Beta)</p>
+
+            <p class="about-text"><?= AXIS_VERSION ?></p>
 
             <h3 style="font-size:18px; color:#1e293b; margin-bottom:10px;">Desenvolvedor</h3>
             <p class="about-text">Cássio Durigon &copy; <?php echo date('Y'); ?></p>

@@ -1,8 +1,8 @@
 <?php
 /* auth_google.php - ATUALIZADO */
-require 'session_config.php';
-require 'db_connect.php';
-require 'config_google.php';
+require '../config/session_config.php';
+require '../config/db_connect.php';
+require '../config/config_google.php';
 
 if (isset($_GET['code'])) {
     $code = $_GET['code'];
@@ -107,13 +107,13 @@ if (isset($_GET['code'])) {
     $_SESSION['user_foto'] = $foto;
 
     if ($isNewUser) {
-        header('Location: onboarding.php');
+        header('Location: ../views/onboarding.php');
     } else {
-        header('Location: index.php');
+        header('Location: ../views/index.php');
     }
     exit;
 } else {
-    header('Location: login.php');
+    header('Location: ../auth/login.php');
     exit;
 }
 ?>

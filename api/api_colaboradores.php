@@ -1,6 +1,6 @@
 <?php
-require 'db_connect.php';
-require 'session_config.php';
+require '../config/db_connect.php';
+require '../config/session_config.php';
 
 header('Content-Type: application/json');
 

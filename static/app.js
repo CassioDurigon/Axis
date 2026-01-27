@@ -1,6 +1,19 @@
 // ==========================================
 // 1. INICIALIZAÇÃO E PERMISSÕES
 // ==========================================
+
+// --- SEGURANÇA: Função para prevenir XSS ---
+const escapeHtml = (unsafe) => {
+    if (typeof unsafe !== 'string') return unsafe;
+    return unsafe
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+};
+// -------------------------------------------
+
 if ("Notification" in window && Notification.permission !== "granted") {
     Notification.requestPermission();
 }
@@ -71,10 +84,11 @@ function toggleSidebar() {
     sidebar.classList.toggle('closed');
     body.classList.toggle('sidebar-closed');
 
+    // Lógica Font Awesome:
     if (sidebar.classList.contains('closed')) {
-        icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"></path>';
+        icon.className = 'fa-solid fa-angles-right';
     } else {
-        icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"></path>';
+        icon.className = 'fa-solid fa-angles-left';
     }
 }
 
@@ -108,7 +122,7 @@ function trocarAba(aba) {
 }
 
 function carregarPerfil() {
-    fetch('api_perfil.php')
+    fetch('../api/api_perfil.php')
         .then(r => r.json())
         .then(data => {
             if (data) {
@@ -153,7 +167,7 @@ window.addEventListener('click', () => {
 let lembretes = [];
 
 function carregarLembretes() {
-    fetch('api_lembretes.php')
+    fetch('../api/api_lembretes.php')
         .then(r => r.json())
         .then(data => {
             lembretes = data;
@@ -182,19 +196,20 @@ function renderizarLembretes() {
         const idRef = l.idTemp ? l.idTemp : l.id;
         const style = l.idTemp ? 'opacity: 0.7;' : '';
 
+        // --- SEGURANÇA: Aplica escapeHtml no título ---
         div.style.cssText = style;
         div.innerHTML = `
             <div class="lembrete-content">
                 <div class="lembrete-icon-wrapper">
-                    <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    <i class="fa-regular fa-clock icon-lembrete-lg"></i>
                 </div>
                 <div class="lembrete-details">
-                    <h4>${l.titulo}</h4>
+                    <h4>${escapeHtml(l.titulo)}</h4> 
                     <p>Repete a cada <strong>${l.frequencia_valor} ${l.frequencia_tipo}</strong></p>
                 </div>
             </div>
             <button class="btn-icon-danger" title="Excluir" onclick="deletarLembrete(${idRef}, ${!!l.idTemp})">
-                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                <i class="fa-regular fa-trash-can icon-trash"></i>
             </button>
         `;
         container.appendChild(div);
@@ -219,7 +234,7 @@ document.getElementById('form-lembrete')?.addEventListener('submit', (e) => {
     renderizarLembretes();
     document.getElementById('form-lembrete').reset();
 
-    fetch('api_lembretes.php', {
+    fetch('../api/api_lembretes.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'create', titulo, valor, tipo })
@@ -254,7 +269,7 @@ window.deletarLembrete = function (id, isTemp) {
 
     if (isTemp) return;
 
-    fetch('api_lembretes.php', {
+    fetch('../api/api_lembretes.php', {
         method: 'POST',
         body: JSON.stringify({ action: 'delete', id: id })
     })
@@ -317,7 +332,7 @@ function dispararNotificacaoLembrete(lembrete) {
         });
     }
 
-    fetch('api_lembretes.php', {
+    fetch('../api/api_lembretes.php', {
         method: 'POST',
         body: JSON.stringify({ action: 'update_time', id: lembrete.id })
     }).then(() => {
@@ -446,8 +461,8 @@ function renderizarLista() {
 
         // Ícones Play/Pause
         const btnIcon = isRunning
-            ? '<svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z"></path></svg>'
-            : '<svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"></path></svg>';
+            ? '<i class="fa-solid fa-pause"></i>'
+            : '<i class="fa-solid fa-play icon-timer-play"></i>';
 
         const btnClass = isRunning ? 'btn-timer active' : 'btn-timer';
         const displayClass = isRunning ? 'timer-display running' : 'timer-display';
@@ -508,12 +523,13 @@ function renderizarLista() {
         li.setAttribute('onclick', `abrirModalVisualizacao('${idRef}', ${isTemp})`);
 
         // HTML Interno da Linha
+        // --- SEGURANÇA: Aplica escapeHtml no título e link ---
         li.innerHTML = `
             <div class="col-prioridade">
                 <input type="number" class="input-prioridade" value="${t.prioridade}" onclick="event.stopPropagation()" onchange="atualizarPrioridade('${idRef}', ${isTemp}, this.value)">
             </div>
             
-            <div class="col-nome tarefa-titulo">${t.titulo}</div>
+            <div class="col-nome tarefa-titulo">${escapeHtml(t.titulo)}</div>
 
             <div class="col-timer" onclick="event.stopPropagation()">
                 <div class="timer-display ${displayClass}" id="timer-txt-${idRef}">${tempoFormatado}</div>
@@ -525,7 +541,7 @@ function renderizarLista() {
             <div class="col-participantes">${htmlEquipe}</div>
             <div class="col-prazo ${classeVencido}">${htmlPrazo}</div>
             <div class="col-link">
-                ${t.link ? `<a href="${t.link}" class="tarefa-link" target="_blank" onclick="event.stopPropagation()">Link ↗</a>` : '<span class="link-placeholder">-</span>'}
+                ${t.link ? `<a href="${escapeHtml(t.link)}" class="tarefa-link" target="_blank" onclick="event.stopPropagation()">Link ↗</a>` : '<span class="link-placeholder">-</span>'}
             </div>
             <div class="col-status">
                 <div class="custom-select-wrapper">
@@ -670,6 +686,12 @@ function alternarCamposBloqueados(bloquear) {
         if (bloquear) { divBusca.value = ''; document.getElementById('lista-sugestoes').style.display = 'none'; }
     }
     renderizarParticipantesModal();
+    const inputTempo = document.getElementById('task-tempo-manual');
+    if (inputTempo) {
+        inputTempo.disabled = bloquear;
+        // Se estiver bloqueado, aplicamos uma cor mais suave
+        inputTempo.style.background = bloquear ? '#e2e8f0' : '#fff';
+    }
 }
 
 window.abrirModalCriacao = function () {
@@ -738,6 +760,23 @@ function preencherModal(id, isTemp) {
     // --- Lógica do Timer no Modal ---
     const timerBadge = document.getElementById('modal-timer-badge');
     const containerTimer = document.getElementById('container-timer-modal'); // Novo container
+    const inputTempo = document.getElementById('task-tempo-manual');
+    if (inputTempo) {
+        // Usa o valor do banco convertendo para HH:MM
+        inputTempo.value = segundosParaHHMM(parseInt(t.tempo_total || 0));
+    }
+
+    // 2. Lógica do Badge (Visual para quando está rodando)
+    if (timerBadge) {
+        if (t.timer_status === 'running') {
+            timerBadge.style.display = 'inline-block';
+            timerBadge.className = 'status-badge bg-em-andamento'; // Reaproveita estilo
+            timerBadge.textContent = 'Rodando...';
+            // O loop do timer vai atualizar o texto deste badge se quiser
+        } else {
+            timerBadge.style.display = 'none';
+        }
+    }
 
     if (timerBadge && containerTimer) {
         // Mostra o campo inteiro
@@ -778,7 +817,34 @@ window.fecharModal = function () { modalOverlay.style.display = 'none'; }
 
 document.getElementById('modal-form').addEventListener('submit', (e) => {
     e.preventDefault();
+
+    // 1. Identifica qual tarefa estamos mexendo
     const idValue = document.getElementById('task-id').value;
+
+    // Precisamos encontrar a tarefa original na memória para ter um "backup" dos dados
+    let isTemp = idValue.startsWith('TEMP_');
+    let realId = isTemp ? parseInt(idValue.replace('TEMP_', '')) : parseInt(idValue);
+
+    // Busca a tarefa original na lista (Memória)
+    const tarefaOriginal = todasTarefas.find(t => (isTemp ? t.idTemp == realId : t.id == realId));
+
+    // ============================================================
+    // LÓGICA DE PROTEÇÃO DO TIMER (O ajuste que evita zerar)
+    // ============================================================
+    const inputTempoVal = document.getElementById('task-tempo-manual').value;
+    let novosSegundos = 0;
+
+    if (inputTempoVal && inputTempoVal.includes(':')) {
+        // Cenário A: Usuário digitou algo válido (ex: "01:30")
+        novosSegundos = HHMMpoParaSegundos(inputTempoVal);
+    } else {
+        // Cenário B: Campo vazio, inválido ou apagado sem querer
+        // AÇÃO: Resgata o valor que já estava no banco (Fallback)
+        novosSegundos = tarefaOriginal ? parseInt(tarefaOriginal.tempo_total || 0) : 0;
+    }
+    // ============================================================
+
+    // Monta o objeto para salvar
     const participantesIds = participantesSelecionados.map(u => u.id);
 
     const dados = {
@@ -788,38 +854,51 @@ document.getElementById('modal-form').addEventListener('submit', (e) => {
         descricao: document.getElementById('task-descricao').value,
         link: document.getElementById('task-link').value,
         data_prazo: document.getElementById('task-data').value,
+
+        // Novos campos vitais:
+        tempo_total: novosSegundos,
+        // Mantém o estado do timer (se estava rodando, continua rodando)
+        timer_status: tarefaOriginal ? tarefaOriginal.timer_status : 'stopped',
+        timer_last_start: tarefaOriginal ? tarefaOriginal.timer_last_start : null,
+
         participantes: participantesIds
     };
 
     const dadosCompletosParaUI = { ...dados, participantes: participantesSelecionados };
 
+    // Lógica de Salvar (Novo ou Edição)
     if (!idValue) {
-        // --- NOVO: PEGA DADOS DO USUÁRIO LOGADO IMEDIATAMENTE ---
+        // --- CRIAÇÃO DE NOVA TAREFA ---
         const nomeDono = configUsuario.nome || 'Eu';
         const fotoDono = configUsuario.foto || '';
 
         const nova = {
             ...dadosCompletosParaUI,
             idTemp: Date.now(),
-            usuario_id: window.currentUserId,
+            usuario_id: window.currentUserId, // Pode precisar ajustar se usar variável global
             dono_nome: nomeDono,
             dono_foto: fotoDono,
             sou_dono: true
         };
-        // ---------------------------------------------------------
 
-        todasTarefas.push(nova); filaNovas.push(nova);
-        salvarStorage(); agendarSync();
+        todasTarefas.push(nova);
+        filaNovas.push(nova);
+        salvarStorage();
+        agendarSync();
+
     } else {
-        let isTemp = idValue.startsWith('TEMP_');
-        let realId = isTemp ? parseInt(idValue.replace('TEMP_', '')) : parseInt(idValue);
+        // --- EDIÇÃO DE TAREFA EXISTENTE ---
         const index = todasTarefas.findIndex(t => (isTemp ? t.idTemp == realId : t.id == realId));
+
         if (index !== -1) {
+            // Atualiza mantendo propriedades que não mudaram (como ID original)
             todasTarefas[index] = { ...todasTarefas[index], ...dadosCompletosParaUI };
             salvarAlteracao(todasTarefas[index], isTemp);
         }
     }
-    renderizarLista(); fecharModal();
+
+    renderizarLista();
+    fecharModal();
 });
 
 window.deletarTarefaAtual = function () {
@@ -870,7 +949,7 @@ async function sincronizar() {
     const snapshotDeletadas = [...filaDeletadas];
 
     try {
-        const res = await fetch('sync.php', {
+        const res = await fetch('../core/sync.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -882,7 +961,7 @@ async function sincronizar() {
 
         if (res.status === 401) {
             alert("Sua sessão expirou. Por favor, faça login novamente.");
-            window.location.href = 'login.php';
+            window.location.href = '../auth/login.php';
             return;
         }
 
@@ -956,7 +1035,7 @@ window.buscarColaboradores = function (termo) {
         return;
     }
 
-    fetch(`api_colaboradores.php?q=${termo}`)
+    fetch(`../api/api_colaboradores.php?q=${termo}`)
         .then(r => r.json())
         .then(users => {
             lista.innerHTML = '';
@@ -1037,7 +1116,7 @@ function checarAgendaGoogle() {
     // Se quiser respeitar horário de trabalho, descomente abaixo:
     // if (!dentroDoHorarioDeTrabalho()) return;
 
-    fetch('api_agenda.php')
+    fetch('../api/api_agenda.php')
         .then(r => r.json())
         .then(eventos => {
             if (eventos.error || !Array.isArray(eventos)) return;
@@ -1077,7 +1156,7 @@ function carregarAgendaVisual() {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 15000);
 
-    fetch('api_agenda.php', { signal: controller.signal })
+    fetch('../api/api_agenda.php', { signal: controller.signal })
         .then(r => r.json())
         .then(eventos => {
             clearTimeout(timeoutId);
@@ -1261,7 +1340,7 @@ setInterval(() => {
 // ==========================================
 function verificarSessaoAtiva() {
     // Faz uma requisição leve apenas para checar se retorna 401
-    fetch('api_perfil.php', { method: 'HEAD' })
+    fetch('../api/api_perfil.php', { method: 'HEAD' })
         .then(res => {
             if (res.status === 401) {
                 bloquearTelaSessaoExpirada();
@@ -1281,13 +1360,11 @@ function bloquearTelaSessaoExpirada() {
 
     const overlay = document.createElement('div');
     overlay.id = 'session-lock-overlay';
-    
+
     overlay.innerHTML = `
         <div class="session-lock-card">
             <div class="lock-icon-wrapper">
-                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
-                </svg>
+                <i class="fa-solid fa-lock" style="font-size: 40px;"></i>
             </div>
             
             <h2 class="session-lock-title">Sessão Expirada</h2>
@@ -1310,3 +1387,135 @@ setInterval(verificarSessaoAtiva, 300000);
 
 // Verifica também sempre que a janela ganhar foco (o usuário voltou pra aba)
 window.addEventListener('focus', verificarSessaoAtiva);
+
+// ==========================================
+// 9. SINCRONIZAÇÃO REVERSA (Evitar Sobrescrita)
+// ==========================================
+
+async function carregarDadosRemotos() {
+    // Se o usuário estiver com o modal de edição aberto, PAUSA a atualização
+    // para não mudar o texto enquanto ele digita.
+    const modalAberto = document.getElementById('modal-overlay').style.display === 'flex';
+    if (modalAberto && modoEdicaoAtivo) return;
+
+    // Se tiver coisas pendentes para enviar (filaEditadas), não puxe nada agora
+    // para evitar conflito. Espere o envio terminar.
+    if (filaNovas.length > 0 || filaEditadas.length > 0 || filaDeletadas.length > 0) return;
+
+    try {
+        const res = await fetch('../api/get_tarefas.php');
+        if (!res.ok) return;
+
+        const tarefasRemotas = await res.json();
+
+        let houveMudanca = false;
+
+        // Atualiza a lista local 'todasTarefas' com os dados frescos do servidor
+        // Mapeamos para manter a consistência de tipos (int, array, etc)
+        const tarefasProcessadas = tarefasRemotas.map(t => ({
+            ...t,
+            id: parseInt(t.id),
+            prioridade: parseInt(t.prioridade || 99),
+            tempo_total: parseInt(t.tempo_total || 0),
+            timer_status: t.timer_status || 'stopped',
+            timer_last_start: t.timer_last_start || null,
+            descricao: t.descricao || '',
+            link: t.link || '',
+            data_prazo: t.data_prazo || '',
+            participantes: t.participantes || []
+        }));
+
+        // Comparação simples: Se o tamanho mudou ou IDs mudaram, atualiza tudo.
+        // (Para um sistema mais refinado, compararíamos item a item, mas isso resolve 90%)
+
+        // Vamos atualizar SOMENTE se não houver interação local ativa
+        // Substituímos o array global
+        todasTarefas = tarefasProcessadas;
+
+        // Re-renderiza a lista na tela com os dados novos (Ex: Nova descrição)
+        renderizarLista();
+
+    } catch (error) {
+        console.error("Erro no heartbeat:", error);
+    }
+}
+
+// Inicia o "Heartbeat" (Batimento) a cada 5 segundos
+setInterval(carregarDadosRemotos, 5000);
+
+// ==========================================
+// 10. UTILITÁRIOS DE TEMPO (NOVO)
+// ==========================================
+
+function segundosParaHHMM(totalSegundos) {
+    if (isNaN(totalSegundos) || totalSegundos < 0) return "00:00";
+    const h = Math.floor(totalSegundos / 3600);
+    const m = Math.floor((totalSegundos % 3600) / 60);
+    // Retorna ex: 05:30 ou 120:00
+    return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
+}
+
+function HHMMpoParaSegundos(texto) {
+    if (!texto || !texto.includes(':')) return 0;
+    const partes = texto.split(':');
+    if (partes.length !== 2) return 0;
+
+    const h = parseInt(partes[0]);
+    const m = parseInt(partes[1]);
+
+    if (isNaN(h) || isNaN(m)) return 0;
+
+    return (h * 3600) + (m * 60);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    // 1. Captura a versão que foi carregada com a página (Snapshot)
+    const currentVersion = document.querySelector('meta[name="app-version"]').content;
+
+    // 2. Função para forçar recarregamento (Simula Ctrl+Shift+R)
+    window.forceSystemReload = function () {
+        // Adiciona um timestamp na URL para ignorar o cache do documento HTML principal
+        const url = new URL(window.location.href);
+        url.searchParams.set('reloadTime', Date.now());
+        window.location.href = url.toString();
+        // Nota: Como o PHP adiciona ?v=NOVA_VERSAO nos CSS/JS, 
+        // o navegador será obrigado a baixar os novos assets automaticamente.
+    };
+
+    // 3. Função de verificação de versão
+    function checkSystemVersion() {
+        fetch('../api/check_version.php')
+            .then(response => response.json())
+            .then(data => {
+                // Verifica se a versão mudou
+                if (data.version && data.version !== currentVersion) {
+                    const banner = document.getElementById('update-notification');
+                    const notesList = document.getElementById('update-notes-list');
+
+                    if (banner && notesList) {
+                        // Limpa a lista atual
+                        notesList.innerHTML = '';
+
+                        // Se vieram notas da API, cria os itens
+                        if (data.notes && Array.isArray(data.notes)) {
+                            data.notes.forEach(nota => {
+                                const li = document.createElement('li');
+                                li.textContent = nota;
+                                notesList.appendChild(li);
+                            });
+                        } else {
+                            // Fallback caso não tenha notas
+                            notesList.innerHTML = '<li>Melhorias gerais e correções de bugs.</li>';
+                        }
+
+                        // Exibe o modal
+                        banner.classList.remove('hidden');
+                    }
+                }
+            })
+            .catch(err => console.error('Erro ao verificar versão:', err));
+    }
+
+    // 4. Iniciar Polling de Versão (A cada 60 segundos)
+    setInterval(checkSystemVersion, 60000);
+});

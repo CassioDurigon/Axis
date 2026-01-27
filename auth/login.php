@@ -1,9 +1,9 @@
 <?php
-require 'session_config.php';
-require 'config_google.php';
+require '../config/session_config.php';
+require '../config/config_google.php';
 
 if (isset($_SESSION['user_id'])) {
-    header('Location: index.php');
+    header('Location: /views/index.php');
     exit;
 }
 
@@ -23,10 +23,11 @@ $loginUrl = 'https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query([
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Axis</title>
-    <link rel="icon" href="/assets/img/logo.svg">
+    <link rel="icon" href="../assets/img/logo.svg">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="global.css?v=<?php echo time(); ?>">
-    <link rel="stylesheet" href="login.css?v=<?php echo time(); ?>">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../static/global.css?v=<?php echo time(); ?>">
+    <link rel="stylesheet" href="../static/login.css?v=<?php echo time(); ?>">
 </head>
 
 <body class="login-mode">
@@ -40,7 +41,7 @@ $loginUrl = 'https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query([
             <div class="login-story-container">
                 
                 <div class="hero-header">
-                    <img src="/assets/img/logo.svg" width="48" height="48" alt="Logo Axis">
+                    <img src="../assets/img/logo.svg" width="48" height="48" alt="Logo Axis">
                     <span style="color:white; font-family:'Poppins'; font-weight:700; font-size:28px; letter-spacing:1px;">AXIS</span>
                 </div>
 
@@ -124,12 +125,7 @@ $loginUrl = 'https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query([
                 <p style="color:#64748b; margin-bottom:40px; font-size: 16px;">Faça login para acessar sua conta.</p>
 
                 <a href="<?php echo $loginUrl; ?>" class="btn-google-fixed">
-                    <svg width="20" height="20" viewBox="0 0 24 24">
-                        <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
-                        <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
-                        <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
-                        <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
-                    </svg>
+                    <img src="https://www.gstatic.com/images/branding/searchlogo/ico/favicon.ico">
                     Continuar com Google
                 </a>
 
@@ -142,9 +138,7 @@ $loginUrl = 'https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query([
 
     <div id="toast-logout" class="toast-notification">
         <div class="toast-icon">
-            <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-            </svg>
+            <i class="fa-solid fa-circle-check icon-success-lg"></i>
         </div>
         <span>Você saiu com segurança. Até logo!</span>
     </div>

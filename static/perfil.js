@@ -22,8 +22,8 @@ function adicionarLinhaHorario(dia = 1, inicio = '08:00', fim = '18:00') {
         <input type="time" class="input-inicio" value="${inicio}">
         <span class="span-ate">até</span>
         <input type="time" class="input-fim" value="${fim}">
-        <button type="button" class="btn-remove-item" title="Remover">
-            <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+        <button type="button" class="btn-remove-item" title="Remover" onclick="this.parentElement.remove()">
+            <i class="fa-solid fa-trash-can icon-trash"></i>
         </button>
     `;
 
@@ -36,7 +36,7 @@ function adicionarLinhaHorario(dia = 1, inicio = '08:00', fim = '18:00') {
 }
 
 function carregarDados() {
-    fetch('api_perfil.php')
+    fetch('../api/api_perfil.php')
         .then(r => r.json())
         .then(data => {
             const nomeInput = document.getElementById('p-nome');
@@ -77,7 +77,7 @@ function salvarPerfil(e) {
         horarios: novosHorarios
     };
 
-    fetch('api_perfil.php', {
+    fetch('../api/api_perfil.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(dados)
@@ -87,7 +87,7 @@ function salvarPerfil(e) {
             if (res.status === 'success') {
                 btn.innerHTML = 'Salvo com Sucesso!';
                 btn.style.background = '#10b981';
-                setTimeout(() => { window.location.href = 'index.php'; }, 1000);
+                setTimeout(() => { window.location.href = '../views/index.php'; }, 1000);
             } else {
                 alert('Erro: ' + (res.message || 'Desconhecido'));
                 btn.innerHTML = originalText;

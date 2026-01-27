@@ -1,7 +1,6 @@
 <?php
-require 'db_connect.php';
-
-require 'session_config.php';
+require '../config/db_connect.php';
+require '../config/session_config.php';
 
 header('Content-Type: application/json');
 if (!isset($_SESSION['user_id'])) {
@@ -13,7 +12,6 @@ $usuario_id = $_SESSION['user_id'];
 $method = $_SERVER['REQUEST_METHOD'];
 
 if ($method === 'GET') {
-    // CORREÇÃO: Busca foto_url também
     $stmtUser = $pdo->prepare("SELECT nome, foto_url FROM usuarios WHERE id = ?");
     $stmtUser->execute([$usuario_id]);
     $user = $stmtUser->fetch(PDO::FETCH_ASSOC);
