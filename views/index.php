@@ -71,16 +71,16 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
             <div class="update-icon-wrapper">
                 <i class="fa-solid fa-cloud-arrow-down"></i>
             </div>
-            
+
             <h3 class="update-title">Atualização Disponível</h3>
-            
+
             <p class="update-text">
                 Uma nova versão do Axis foi instalada.<br>
                 Confira o que mudou:
             </p>
 
             <ul id="update-notes-list" class="update-notes-container">
-                </ul>
+            </ul>
 
             <button onclick="forceSystemReload()" class="btn-primary btn-update-large">
                 <i class="fa-solid fa-rotate"></i> Atualizar Agora
@@ -135,11 +135,7 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                 <i class="fa-solid fa-list-check" style="font-size: 20px;"></i>
                 <span class="nav-text">Tarefas</span>
             </div>
-            <div class="nav-item" onclick="trocarAba('lembretes')" title="Lembretes">
-                <i class="fa-regular fa-clock" style="font-size: 20px;"></i>
-                <span class="nav-text">Lembretes</span>
-            </div>
-            <div class="nav-item" onclick="trocarAba('agenda')" title="Agenda Google">
+            <div class="nav-item" onclick="window.location.href='agenda.php'" title="Agenda">
                 <i class="fa-regular fa-calendar-days" style="font-size: 20px;"></i>
                 <span class="nav-text">Agenda</span>
             </div>
@@ -152,8 +148,17 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
 
     <main>
         <section id="view-tarefas" class="view-section active">
-            <header class="flex-between mb-25">
-                <h2>Minhas Tarefas</h2>
+            <header class="flex-between mb-25" style="align-items: center;">
+
+                <div style="display: flex; align-items: center; gap: 20px;">
+                    <h2 style="margin: 0;">Minhas Tarefas</h2>
+
+                    <div class="search-wrapper">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" id="input-busca-tarefas" placeholder="Pesquisar tarefa...">
+                    </div>
+                </div>
+
                 <div class="filter-btn-wrapper">
                     <div class="btn-filter-icon" onclick="toggleFilterMenu(event)">
                         <i class="fa-solid fa-filter" style="font-size: 18px;"></i>
@@ -194,62 +199,9 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                 </div>
                 <ul id="lista-tarefas"></ul>
             </div>
-
             <div class="add-container">
                 <button class="btn-new" onclick="abrirModalCriacao()"><span>+</span> Nova Tarefa</button>
                 <div id="status-footer">Sincronizado</div>
-            </div>
-
-        </section>
-
-        <section id="view-lembretes" class="view-section">
-            <header class="mb-25">
-                <h2>Lembretes Recorrentes</h2>
-            </header>
-
-            <div class="lembrete-form-card">
-                <form id="form-lembrete">
-                    <div class="form-group-simple" style="grid-column: span 2;">
-                        <label class="lbl-simple">O que lembrar?</label>
-                        <input type="text" id="l-titulo" placeholder="Ex: Beber água, Alongar..." required>
-                    </div>
-                    <div class="form-group-simple">
-                        <label class="lbl-simple">A cada</label>
-                        <input type="number" id="l-valor" value="30" min="1" required>
-                    </div>
-                    <div class="form-group-simple">
-                        <label class="lbl-simple">Unidade</label>
-                        <select id="l-tipo">
-                            <option value="minutos">Minutos</option>
-                            <option value="horas">Horas</option>
-                            <option value="dias">Dias</option>
-                        </select>
-                    </div>
-                    <button type="submit" class="btn-add-lembrete">Adicionar Lembrete</button>
-                </form>
-            </div>
-
-            <div id="lista-lembretes" class="lembrete-list-container"></div>
-        </section>
-        <section id="view-agenda" class="view-section">
-            <header class="flex-between mb-25">
-                <div>
-                    <h2>Minha Agenda</h2>
-                    <p style="color: var(--text-muted); font-size: 14px; margin-top: 5px;">
-                        Eventos sincronizados do Google Calendar (Leitura)
-                    </p>
-                </div>
-                <a href="https://calendar.google.com" target="_blank" class="btn-primary"
-                    style="text-decoration: none; display: inline-flex; align-items: center; gap: 8px;">
-                    <i class="fa-solid fa-arrow-up-right-from-square"></i>
-                    Abrir Google Agenda
-                </a>
-            </header>
-
-            <div id="lista-agenda" class="agenda-grid">
-                <div class="text-center" style="padding: 40px; color: var(--text-muted);">
-                    Carregando eventos...
-                </div>
             </div>
         </section>
     </main>
@@ -262,65 +214,64 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                     <i class="fa-solid fa-x" style="font-size: 18px;"></i>
                 </button>
             </div>
-
             <form id="modal-form">
                 <input type="hidden" id="task-id">
+
                 <div class="form-group mb-15">
-                    <label>Título</label>
+                    <label class="required">Título</label>
                     <input type="text" id="task-titulo" required placeholder="O que precisa ser feito?">
                 </div>
-                <div style="display: flex; gap: 15px;" class="mb-15">
-                    <div class="form-group" style="flex: 1;">
-                        <label>Prioridade</label>
-                        <input type="number" id="task-prioridade" value="1">
+
+                <div class="modal-meta-grid">
+                    <div class="form-group">
+                        <label class="required">Prioridade</label>
+                        <input type="number" id="task-prioridade" required value="1">
                     </div>
-                    <div class="form-group" style="flex: 1;">
-                        <label>Status</label>
-                        <select id="task-status">
+
+                    <div class="form-group">
+                        <label class="required">Status</label>
+                        <select id="task-status" style="padding: 0 10px;">
                             <option value="Pendente">Pendente</option>
                             <option value="Em andamento">Em andamento</option>
                             <option value="Aguardando terceiro">Aguardando</option>
                             <option value="Concluída">Concluída</option>
                         </select>
                     </div>
+                    <div class="form-group">
+                        <label>Prazo</label>
+                        <input type="datetime-local" id="task-data" style="font-size: 13px;">
+                    </div>
+                    <div class="form-group">
+                        <label class="lbl-simple">Tempo (HH:MM:SS)</label>
+                        <div style="display: flex; gap: 5px; align-items: center;">
+                            <input type="text" id="task-tempo-manual" placeholder="00:00:00" maxlength="8"
+                                title="Formato HH:MM:SS (Ex: 01:30:00)"
+                                style="font-family: monospace; letter-spacing: 0.5px; text-align: center;">
+
+                            <div id="modal-timer-badge" style="display:none;"></div>
+                        </div>
+                    </div>
                 </div>
-                <div class="form-group mb-15">
-                    <label>Prazo</label>
-                    <input type="datetime-local" id="task-data">
-                </div>
+
                 <div class="form-group mb-15">
                     <label>Link / URL</label>
                     <input type="url" id="task-link" placeholder="https://...">
                 </div>
                 <div class="form-group mb-15">
                     <label>Descrição</label>
-                    <textarea id="task-descricao" rows="3"></textarea>
+                    <textarea id="task-descricao" rows="5"></textarea>
                 </div>
-                <div class="form-group mb-15">
-                    <label class="lbl-simple">Tempo Dedicado (HH:MM)</label>
-                    <div style="display: flex; gap: 10px; align-items: center;">
-                        <input type="text" id="task-tempo-manual" placeholder="00:00" pattern="[0-9]+:[0-9]{2}"
-                            title="Formato HH:MM (Ex: 01:30)"
-                            style="font-family: monospace; letter-spacing: 1px; width: 120px; text-align: center;">
 
-                        <div id="modal-timer-badge" style="display:none; font-size: 13px; padding: 8px 12px;"></div>
-                    </div>
-                    <small style="color: #94a3b8; font-size: 11px;">Edite manualmente ou use o Play/Pause na
-                        lista.</small>
-                </div>
                 <div class="form-group mb-15">
-                    <label>Colaboradores (Organização)</label>
-                    <div style="display:flex; gap:10px; margin-bottom:10px;">
-                        <input type="text" id="busca-colab" placeholder="Digite o nome para buscar..."
-                            onkeyup="buscarColaboradores(this.value)">
-                    </div>
-
+                    <label>Colaboradores</label>
+                    <input type="text" id="busca-colab" placeholder="Adicionar participante..."
+                        onkeyup="buscarColaboradores(this.value)">
                     <div id="lista-sugestoes"
-                        style="border:1px solid #e2e8f0; border-radius:8px; display:none; max-height:150px; overflow-y:auto; margin-bottom:10px;">
+                        style="border:1px solid #e2e8f0; border-radius:8px; display:none; max-height:150px; overflow-y:auto; margin-top:5px;">
                     </div>
-
-                    <div id="lista-participantes" style="display:flex; gap:5px; flex-wrap:wrap;"></div>
+                    <div id="lista-participantes" style="display:flex; gap:5px; flex-wrap:wrap; margin-top:10px;"></div>
                 </div>
+
                 <div class="modal-actions">
                     <button type="button" id="btn-delete" class="btn-action btn-danger" onclick="deletarTarefaAtual()"
                         style="display: none;">Excluir</button>

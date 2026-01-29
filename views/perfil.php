@@ -15,7 +15,9 @@ if (!isset($_SESSION['user_id'])) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Meu Perfil - Axis</title>
     <link rel="icon" href="../assets/img/logo.svg">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600;700&display=swap"
+        rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../static/global.css?v=<?php echo time(); ?>">
     <link rel="stylesheet" href="../static/app.css?v=<?php echo time(); ?>">
@@ -40,38 +42,101 @@ if (!isset($_SESSION['user_id'])) {
     </header>
 
     <main>
-        <div class="onboarding-card mt-30" style="max-width: 650px;">
-            <h2 class="mb-30" style="font-family:'Poppins';">Editar Perfil</h2>
+        <form id="form-perfil-lista">
 
-            <form id="form-perfil-lista">
-                <div class="text-left mb-30">
-                    <label class="lbl-simple">Nome de Exibição</label>
-                    <input type="text" id="p-nome" required style="background: #f8fafc;">
+            <div class="active-form-container mt-30" style="max-width: 800px; margin: 30px auto;">
+
+                <h2 class="mb-30" style="font-family:'Poppins'; color: var(--primary);">Editar Perfil</h2>
+
+                <div class="mb-30">
+                    <label class="lbl-simple required">Nome de Exibição</label>
+                    <input type="text" id="p-nome" required placeholder="Seu nome visível">
                 </div>
 
-                <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 30px 0;">
+                <hr style="border: 0; border-top: 1px solid #cbd5e1; margin: 30px 0; opacity: 0.5;">
 
-                <div class="flex-between mb-15">
-                    <h3 style="font-size: 16px; color: #1e293b; margin: 0;">Seus Horários</h3>
-                    <button type="button" class="btn-action btn-secondary" onclick="adicionarLinhaHorario()"
-                        style="padding: 8px 16px; font-size: 13px;">
-                        + Adicionar
-                    </button>
+                <div class="mb-30">
+                    <div class="flex-between mb-15">
+                        <h3 style="font-size: 16px; color: #1e293b; margin: 0;">Lembretes Recorrentes</h3>
+                        <p style="font-size:12px; color:#64748b; margin:0;">Crie alertas para beber água, alongar, etc.
+                        </p>
+                    </div>
+
+                    <div
+                        style="display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 15px; align-items: end; background: rgba(255,255,255,0.5); padding: 20px; border-radius: 16px; border: 1px dashed #cbd5e1;">
+                        <div>
+                            <label class="lbl-simple" style="font-size: 11px;">Título</label>
+                            <input type="text" id="temp-lembrete-titulo" placeholder="Ex: Beber água"
+                                style="height: 45px;">
+                        </div>
+                        <div>
+                            <label class="lbl-simple" style="font-size: 11px;">Frequência</label>
+                            <input type="number" id="temp-lembrete-valor" value="30" min="1" style="height: 45px;">
+                        </div>
+                        <div>
+                            <label class="lbl-simple" style="font-size: 11px;">Unidade</label>
+                            <select id="temp-lembrete-tipo" style="height: 45px;">
+                                <option value="minutos">Minutos</option>
+                                <option value="horas">Horas</option>
+                                <option value="dias">Dias</option>
+                            </select>
+                        </div>
+                        <button type="button" class="btn-secondary" onclick="adicionarLembreteCard()"
+                            style="height: 45px; padding: 0 25px; border-color: #94a3b8; font-weight:700;">
+                            + Adicionar
+                        </button>
+                    </div>
+
+                    <div id="container-lembretes-cards" class="tags-container" style="margin-top: 20px;"></div>
                 </div>
 
-                <div id="container-horarios" class="mb-30">
+                <hr style="border: 0; border-top: 1px solid #cbd5e1; margin: 30px 0; opacity: 0.5;">
+
+                <div class="mb-30">
+                    <div class="flex-between mb-15">
+                        <h3 style="font-size: 16px; color: #1e293b; margin: 0;">Horários de Trabalho</h3>
+                        <button type="button" class="btn-action btn-secondary" onclick="adicionarLinhaHorario()"
+                            style="padding: 8px 20px; font-weight: 600;">
+                            + Nova Faixa
+                        </button>
+                    </div>
+                    <div id="container-horarios" class="mb-30"
+                        style="display: flex; flex-direction: column; gap: 10px;"></div>
                 </div>
 
-                <div class="mt-35">
-                    <button type="submit" class="btn-new w-100 flex-center" style="padding: 16px;">
-                        Salvar Alterações
-                    </button>
+                <hr style="border: 0; border-top: 1px solid #cbd5e1; margin: 30px 0; opacity: 0.5;">
+
+                <div class="mb-30">
+                    <h3 style="font-size: 16px; color: #1e293b; margin: 0 0 10px 0;">Notificações da Agenda</h3>
+
+                    <div style="display: flex; gap: 15px; align-items: flex-end;">
+                        <div style="flex: 1; max-width: 200px;">
+                            <label class="lbl-simple">Minutos de antecedência</label>
+                            <input type="number" id="temp-alerta-input" placeholder="Ex: 10" style="height: 45px;">
+                        </div>
+                        <button type="button" class="btn-secondary" onclick="adicionarTagAlerta()"
+                            style="height: 45px; padding: 0 25px; font-weight: 600;">
+                            + Adicionar Tempo
+                        </button>
+                    </div>
+
+                    <div id="container-tags-alertas" class="tags-container" style="margin-top: 15px;"></div>
+                    <input type="hidden" id="p-alertas">
                 </div>
-            </form>
-        </div>
+
+            </div>
+
+            <div style="max-width: 800px; margin: 30px auto 100px auto;">
+                <button type="submit" class="btn-new w-100 flex-center"
+                    style="padding: 18px; font-size: 18px; box-shadow: 0 15px 35px rgba(79, 70, 229, 0.35); border-radius: 16px;">
+                    Salvar Alterações
+                </button>
+            </div>
+
+        </form>
     </main>
 
-    <script src="../static/perfil.js"></script>
+    <script src="../static/perfil.js?v=<?php echo time(); ?>"></script>
 </body>
 
 </html>

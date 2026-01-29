@@ -1,80 +1,79 @@
 // perfil.js
 const diasSemana = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+let alertasAgenda = [];
+let lembretesArray = []; // Array para armazenar os cards de lembretes
 
 document.addEventListener('DOMContentLoaded', () => {
     carregarDados();
 
     const form = document.getElementById('form-perfil-lista');
-    if (form) {
-        form.addEventListener('submit', salvarPerfil);
-    }
+    if (form) form.addEventListener('submit', salvarPerfil);
 });
 
-function adicionarLinhaHorario(dia = 1, inicio = '08:00', fim = '18:00') {
-    const container = document.getElementById('container-horarios');
-    const div = document.createElement('div');
-    div.className = 'linha-horario';
-
-    let options = diasSemana.map((d, i) => `<option value="${i}" ${i == dia ? 'selected' : ''}>${d}</option>`).join('');
-
-    div.innerHTML = `
-        <select class="select-dia">${options}</select>
-        <input type="time" class="input-inicio" value="${inicio}">
-        <span class="span-ate">até</span>
-        <input type="time" class="input-fim" value="${fim}">
-        <button type="button" class="btn-remove-item" title="Remover" onclick="this.parentElement.remove()">
-            <i class="fa-solid fa-trash-can icon-trash"></i>
-        </button>
-    `;
-
-    // Event Listener para remover (evita onclick inline)
-    div.querySelector('.btn-remove-item').addEventListener('click', function () {
-        this.parentElement.remove();
-    });
-
-    container.appendChild(div);
-}
+// =============================================
+// LÓGICA DE DADOS (Carregar e Salvar)
+// =============================================
 
 function carregarDados() {
     fetch('../api/api_perfil.php')
         .then(r => r.json())
         .then(data => {
+            // 1. Nome
             const nomeInput = document.getElementById('p-nome');
             if (nomeInput) nomeInput.value = data.nome || '';
 
-            const container = document.getElementById('container-horarios');
-            if (container) {
-                container.innerHTML = '';
+            // 2. Alertas
+            if (data.alertas_agenda) {
+                alertasAgenda = data.alertas_agenda.split(',').map(t => parseInt(t.trim())).filter(n => !isNaN(n));
+            } else {
+                alertasAgenda = [5];
+            }
+            renderizarTagsAlertas();
+
+            // 3. Horários
+            const containerH = document.getElementById('container-horarios');
+            if (containerH) {
+                containerH.innerHTML = '';
                 if (data.horarios && data.horarios.length > 0) {
-                    data.horarios.forEach(h => {
-                        adicionarLinhaHorario(h.dia_semana, h.horario_inicio, h.horario_fim);
-                    });
-                } else {
-                    adicionarLinhaHorario(1, '08:00', '12:00');
-                    adicionarLinhaHorario(1, '13:30', '18:00');
+                    data.horarios.forEach(h => adicionarLinhaHorario(h.dia_semana, h.horario_inicio, h.horario_fim));
                 }
             }
-        })
-        .catch(err => console.error("Erro ao carregar perfil:", err));
+
+            // 4. Lembretes (Popula o array e renderiza cards)
+            if (data.lembretes && Array.isArray(data.lembretes)) {
+                // Mapeia para o formato interno
+                lembretesArray = data.lembretes.map(l => ({
+                    titulo: l.titulo,
+                    valor: l.frequencia_valor,
+                    tipo: l.frequencia_tipo
+                }));
+                renderizarCardsLembretes();
+            }
+        });
 }
 
 function salvarPerfil(e) {
     e.preventDefault();
     const btn = e.target.querySelector('button[type="submit"]');
     const originalText = btn.innerHTML;
-    btn.innerHTML = 'Salvando...';
+    btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Salvando...';
     btn.disabled = true;
 
-    const linhas = document.querySelectorAll('.linha-horario');
-    const novosHorarios = Array.from(linhas).map(linha => ({
+    // Coletar Horários
+    const linhasH = document.querySelectorAll('.linha-horario');
+    const novosHorarios = Array.from(linhasH).map(linha => ({
         dia_semana: linha.querySelector('.select-dia').value,
         horario_inicio: linha.querySelector('.input-inicio').value,
         horario_fim: linha.querySelector('.input-fim').value
     }));
 
+    // O array `lembretesArray` já está atualizado pelas funções de adicionar/remover cards
+
     const dados = {
         nome: document.getElementById('p-nome').value,
-        horarios: novosHorarios
+        alertas_agenda: document.getElementById('p-alertas').value,
+        horarios: novosHorarios,
+        lembretes: lembretesArray // Envia o array de memória
     };
 
     fetch('../api/api_perfil.php', {
@@ -85,7 +84,7 @@ function salvarPerfil(e) {
         .then(r => r.json())
         .then(res => {
             if (res.status === 'success') {
-                btn.innerHTML = 'Salvo com Sucesso!';
+                btn.innerHTML = '<i class="fa-solid fa-check"></i> Salvo com Sucesso!';
                 btn.style.background = '#10b981';
                 setTimeout(() => { window.location.href = '../views/index.php'; }, 1000);
             } else {
@@ -100,4 +99,141 @@ function salvarPerfil(e) {
             btn.innerHTML = originalText;
             btn.disabled = false;
         });
+}
+
+// =============================================
+// LÓGICA VISUAL: LEMBRETES (CARDS)
+// =============================================
+
+function renderizarCardsLembretes() {
+    const container = document.getElementById('container-lembretes-cards');
+    if (!container) return;
+
+    container.innerHTML = '';
+
+    lembretesArray.forEach((lembrete, index) => {
+        const div = document.createElement('div');
+        div.className = 'tag-lembrete';
+        div.innerHTML = `
+            <div class="tag-lembrete-info">
+                <strong>${lembrete.titulo}</strong>
+                <span>A cada ${lembrete.valor} ${lembrete.tipo}</span>
+            </div>
+            <div class="btn-close-tag" onclick="removerLembreteCard(${index})">
+                <i class="fa-solid fa-xmark" style="font-size: 10px;"></i>
+            </div>
+        `;
+        container.appendChild(div);
+    });
+}
+
+window.adicionarLembreteCard = function () {
+    const tituloInput = document.getElementById('temp-lembrete-titulo');
+    const valorInput = document.getElementById('temp-lembrete-valor');
+    const tipoInput = document.getElementById('temp-lembrete-tipo');
+
+    const titulo = tituloInput.value.trim();
+    const valor = valorInput.value;
+    const tipo = tipoInput.value;
+
+    if (!titulo) {
+        alert("Digite o que deve ser lembrado.");
+        return;
+    }
+    if (!valor || parseInt(valor) <= 0) {
+        alert("Digite uma frequência válida.");
+        return;
+    }
+
+    // Adiciona ao array em memória
+    lembretesArray.push({
+        titulo: titulo,
+        valor: valor,
+        tipo: tipo
+    });
+
+    renderizarCardsLembretes();
+
+    // Limpa campos (mantendo valor padrão 30 min)
+    tituloInput.value = '';
+    valorInput.value = '30';
+    tipoInput.value = 'minutos';
+    tituloInput.focus();
+}
+
+window.removerLembreteCard = function (index) {
+    lembretesArray.splice(index, 1);
+    renderizarCardsLembretes();
+}
+
+
+// =============================================
+// LÓGICA VISUAL: HORÁRIOS (LINHAS)
+// =============================================
+window.adicionarLinhaHorario = function (dia = 1, inicio = '08:00', fim = '18:00') {
+    const container = document.getElementById('container-horarios');
+    const div = document.createElement('div');
+    div.className = 'linha-horario';
+
+    let options = diasSemana.map((d, i) => `<option value="${i}" ${i == dia ? 'selected' : ''}>${d}</option>`).join('');
+
+    div.innerHTML = `
+        <select class="select-dia" style="flex:2;">${options}</select>
+        <input type="time" class="input-inicio" value="${inicio}" style="flex:1;">
+        <span class="span-ate">até</span>
+        <input type="time" class="input-fim" value="${fim}" style="flex:1;">
+        <button type="button" class="btn-remove-item" onclick="this.parentElement.remove()">
+            <i class="fa-solid fa-trash-can"></i>
+        </button>
+    `;
+    container.appendChild(div);
+}
+
+// =============================================
+// LÓGICA VISUAL: ALERTAS DA AGENDA (TAGS)
+// =============================================
+function renderizarTagsAlertas() {
+    const container = document.getElementById('container-tags-alertas');
+    const inputHidden = document.getElementById('p-alertas');
+    if (!container || !inputHidden) return;
+
+    container.innerHTML = '';
+    alertasAgenda.sort((a, b) => a - b);
+
+    alertasAgenda.forEach(minutos => {
+        const div = document.createElement('div');
+        div.className = 'tag-alerta';
+        div.innerHTML = `
+            <span>${minutos} min antes</span>
+            <div class="btn-close-tag" onclick="removerTagAlerta(${minutos})">
+                <i class="fa-solid fa-xmark" style="font-size: 10px;"></i>
+            </div>
+        `;
+        container.appendChild(div);
+    });
+    inputHidden.value = alertasAgenda.join(',');
+}
+
+window.adicionarTagAlerta = function () {
+    const inputTemp = document.getElementById('temp-alerta-input');
+    const valor = parseInt(inputTemp.value);
+
+    if (!valor || valor <= 0) {
+        alert("Digite um tempo válido.");
+        return;
+    }
+    if (alertasAgenda.includes(valor)) {
+        alert("Já adicionado.");
+        inputTemp.value = '';
+        return;
+    }
+    alertasAgenda.push(valor);
+    renderizarTagsAlertas();
+    inputTemp.value = '';
+    inputTemp.focus();
+}
+
+window.removerTagAlerta = function (valor) {
+    alertasAgenda = alertasAgenda.filter(t => t !== valor);
+    renderizarTagsAlertas();
 }

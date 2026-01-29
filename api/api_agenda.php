@@ -1,8 +1,11 @@
 <?php
-// api_agenda.php - Com verificação de término de evento
+// api_agenda.php - Correção de Fuso e Cálculo de Tempo
 ini_set('display_errors', 0);
 header('Content-Type: application/json');
 set_time_limit(45);
+
+// [IMPORTANTE] Define Fuso Horário Brasil
+date_default_timezone_set('America/Sao_Paulo');
 
 require '../config/db_connect.php';
 require '../config/session_config.php';
@@ -96,12 +99,22 @@ $mh = curl_multi_init();
 $curlHandles = [];
 $eventosCombinados = [];
 
-// Janela: Hoje 00:00 até Amanhã 00:00
-$startOfDay = new DateTime('today midnight');
-$endOfDay = new DateTime('tomorrow midnight');
+// Janela de Tempo (Recebe do JS ou Padrão)
+try {
+    if (isset($_GET['start']) && isset($_GET['end'])) {
+        $startDateTime = new DateTime($_GET['start']);
+        $endDateTime = new DateTime($_GET['end']);
+    } else {
+        $startDateTime = new DateTime('today midnight');
+        $endDateTime = new DateTime('tomorrow midnight');
+    }
+} catch (Exception $e) {
+    $startDateTime = new DateTime('today midnight');
+    $endDateTime = new DateTime('tomorrow midnight');
+}
 
-$timeMin = $startOfDay->format('c');
-$timeMax = $endOfDay->format('c');
+$timeMin = $startDateTime->format('c');
+$timeMax = $endDateTime->format('c');
 
 foreach ($calendars as $cal) {
     $calId = urlencode($cal['id']);
@@ -134,33 +147,48 @@ foreach ($curlHandles as $item) {
     $ch = $item['handle'];
     $calMeta = $item['meta'];
     $response = curl_multi_getcontent($ch);
-    $httpCodeEvent = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 
-    if ($httpCodeEvent === 200) {
+    if (curl_getinfo($ch, CURLINFO_HTTP_CODE) === 200) {
         $data = json_decode($response, true);
         if (isset($data['items']) && is_array($data['items'])) {
             foreach ($data['items'] as $event) {
                 if (isset($event['status']) && $event['status'] === 'cancelled')
                     continue;
 
-                // Ignora se for dia todo (sem hora definida)
-                if (!isset($event['start']['dateTime']))
-                    continue;
+                // [LÓGICA CORRIGIDA]
+                // 1. Identifica se é Dia Todo
+                $isAllDay = !isset($event['start']['dateTime']);
 
-                $inicio = strtotime($event['start']['dateTime']);
-                // Captura o fim para saber se já acabou
-                $fim = isset($event['end']['dateTime']) ? strtotime($event['end']['dateTime']) : ($inicio + 3600);
+                $dtAgora = new DateTime(); // Agora (Servidor BR)
 
-                $horaFormatada = date('H:i', $inicio);
-                $agora = time();
+                if ($isAllDay) {
+                    $inicio = strtotime($event['start']['date']);
+                    $horaFormatada = 'Dia todo';
+                    $fim = strtotime($event['end']['date']) - 1; // Google exclusive date
+                    $minutosRestantes = 0; // Irrelevante para dia todo
+                } else {
+                    // Evento com Hora Marcada
+                    $dtInicio = new DateTime($event['start']['dateTime']);
+                    $dtFim = isset($event['end']['dateTime']) ? new DateTime($event['end']['dateTime']) : clone $dtInicio;
+                    if (!isset($event['end']['dateTime']))
+                        $dtFim->modify('+1 hour');
 
-                $diffMinutos = ($inicio - $agora) / 60;
+                    $inicio = $dtInicio->getTimestamp();
+                    $fim = $dtFim->getTimestamp();
+                    $horaFormatada = $dtInicio->format('H:i');
+
+                    // Cálculo Exato de Minutos
+                    $segundosDiff = $dtInicio->getTimestamp() - $dtAgora->getTimestamp();
+                    $minutosRestantes = (int) floor($segundosDiff / 60);
+                }
+
+                $agoraTs = $dtAgora->getTimestamp();
 
                 // Lógica de Estado
                 $estado = 'futuro';
-                if ($agora > $fim) {
+                if ($agoraTs > $fim) {
                     $estado = 'encerrado';
-                } elseif ($agora >= $inicio && $agora <= $fim) {
+                } elseif ($agoraTs >= $inicio && $agoraTs <= $fim) {
                     $estado = 'ocorrendo';
                 }
 
@@ -169,7 +197,9 @@ foreach ($curlHandles as $item) {
                     'titulo' => $event['summary'] ?? '(Sem título)',
                     'inicio' => $horaFormatada,
                     'timestamp' => $inicio,
-                    'minutos_restantes' => floor($diffMinutos),
+                    'data_iso' => date('Y-m-d', $inicio), // Para filtrar "Hoje"
+                    'is_all_day' => $isAllDay,
+                    'minutos_restantes' => $minutosRestantes, // Agora é INT garantido
                     'estado' => $estado,
                     'link' => $event['htmlLink'] ?? '#',
                     'origem' => $calMeta['summary'],
