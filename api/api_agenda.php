@@ -160,6 +160,7 @@ foreach ($curlHandles as $item) {
                 $isAllDay = !isset($event['start']['dateTime']);
 
                 $dtAgora = new DateTime(); // Agora (Servidor BR)
+                $horaFimFormatada = null; // Inicializa variável de fim
 
                 if ($isAllDay) {
                     $inicio = strtotime($event['start']['date']);
@@ -176,6 +177,7 @@ foreach ($curlHandles as $item) {
                     $inicio = $dtInicio->getTimestamp();
                     $fim = $dtFim->getTimestamp();
                     $horaFormatada = $dtInicio->format('H:i');
+                    $horaFimFormatada = $dtFim->format('H:i'); // [FIX] Formata hora fim
 
                     // Cálculo Exato de Minutos
                     $segundosDiff = $dtInicio->getTimestamp() - $dtAgora->getTimestamp();
@@ -196,6 +198,7 @@ foreach ($curlHandles as $item) {
                     'id' => $event['id'],
                     'titulo' => $event['summary'] ?? '(Sem título)',
                     'inicio' => $horaFormatada,
+                    'fim' => $horaFimFormatada, // [FIX] Retorna hora fim
                     'timestamp' => $inicio,
                     'data_iso' => date('Y-m-d', $inicio), // Para filtrar "Hoje"
                     'is_all_day' => $isAllDay,

@@ -8,8 +8,18 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
-$userNome = $_SESSION['user_nome'] ?? 'Usuário';
+// --- CORREÇÃO: Busca apenas o NOME no banco ---
+$userId = $_SESSION['user_id'];
+$stmt = $pdo->prepare("SELECT nome FROM usuarios WHERE id = ?");
+$stmt->execute([$userId]);
+$dadosUsuario = $stmt->fetch(PDO::FETCH_ASSOC);
+
+// Prioridade: Nome do banco > Nome da sessão > 'Usuário'
+$userNome = $dadosUsuario['nome'] ?? ($_SESSION['user_nome'] ?? 'Usuário');
+
+// Foto continua vindo APENAS da sessão (Google), já que não existe no banco
 $userFoto = $_SESSION['user_foto'] ?? null;
+
 $userInicial = strtoupper(substr($userNome, 0, 1));
 ?>
 <!DOCTYPE html>
@@ -53,7 +63,11 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                             <?php echo $userInicial; ?>
                         <?php endif; ?>
                     </div>
-                    <span class="profile-name"><?php echo htmlspecialchars($userNome); ?></span>
+                    <span class="profile-name">
+                        <?php echo htmlspecialchars($userNome); ?>
+                    </span>
+
+                    <span id="status-indicator" style="margin-left: 8px; cursor: help; font-size: 16px;"></span>
                     <i class="fa-solid fa-chevron-down" style="margin-left: 4px; opacity: 0.6; font-size: 12px;"></i>
                 </div>
 

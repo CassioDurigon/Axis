@@ -1515,6 +1515,102 @@ label,
     border: 1px solid #e2e8f0;
 }
 
+/* --- Tooltip Personalizado do Calendário --- */
+
+/* Necessário para o tooltip absoluto se posicionar relativo ao evento */
+.cal-event-dot {
+    position: relative;
+    overflow: visible !important;
+    /* Permite que o tooltip saia da caixa do evento */
+}
+
+.custom-event-tooltip {
+    visibility: hidden;
+    opacity: 0;
+    width: 200px;
+    background-color: #1e293b;
+    /* Dark Slate (combina com o tema) */
+    color: #fff;
+    text-align: left;
+    border-radius: 8px;
+    padding: 10px;
+
+    /* Posicionamento flutuante */
+    position: absolute;
+    z-index: 9999;
+    bottom: 130%;
+    /* Fica logo acima do evento */
+    left: 50%;
+    transform: translateX(-50%) translateY(5px);
+
+    /* Efeitos */
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    pointer-events: none;
+    /* O mouse passa direto para clicar no link se precisar */
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* 2. NOVA VARIAÇÃO: TOOLTIP PARA BAIXO (Para 1ª linha) */
+.custom-event-tooltip.tooltip-down {
+    bottom: auto;     /* Anula o posicionamento padrão (acima) */
+    top: 130%;        /* Joga para baixo do evento */
+}
+
+/* Inverte a setinha para apontar para CIMA */
+.custom-event-tooltip.tooltip-down::after {
+    top: auto;        /* Remove posição original */
+    bottom: 100%;     /* Cola no topo do tooltip */
+    border-color: transparent transparent #1e293b transparent; /* Triângulo aponta para cima */
+}
+
+/* Setinha do tooltip apontando para baixo */
+.custom-event-tooltip::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    margin-left: -5px;
+    border-width: 5px;
+    border-style: solid;
+    border-color: #1e293b transparent transparent transparent;
+}
+
+/* Animação ao passar o mouse */
+.cal-event-dot:hover .custom-event-tooltip {
+    visibility: visible;
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+}
+
+/* Tipografia interna do Tooltip */
+.tooltip-header {
+    font-weight: 700;
+    font-size: 12px;
+    margin-bottom: 4px;
+    line-height: 1.3;
+    font-family: 'Poppins', sans-serif;
+}
+
+.tooltip-time {
+    font-size: 11px;
+    color: #cbd5e1;
+    /* Cinza claro */
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.tooltip-origin {
+    font-size: 10px;
+    color: #94a3b8;
+    letter-spacing: 0.5px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    padding-top: 4px;
+    margin-top: 4px;
+}
+
 /* =========================================
    12. BLOQUEIO DE SESSÃO (Lock Screen)
    ========================================= */
@@ -1678,8 +1774,8 @@ label,
 /* Cartão Central (Cópia do session-lock-card) */
 .update-card {
     background: white;
-    width: 90%;
-    max-width: 420px;
+    width: 95%;
+    max-width: 500px;
     padding: 40px;
     border-radius: 24px;
     box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
@@ -1770,20 +1866,20 @@ label,
     background: #f8fafc;
     border: 1px solid #e2e8f0;
     border-radius: 12px;
-    max-height: 120px;
+    max-height: 300px;
     overflow-y: auto;
     box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.02);
 }
 
 .update-notes-container li {
-    padding: 10px 15px;
-    font-size: 13px;
-    color: var(--text-main);
+    padding: 12px 15px;
+    font-size: 14px;
+    color: #475569;
     border-bottom: 1px solid #f1f5f9;
     display: flex;
     gap: 10px;
     align-items: flex-start;
-    line-height: 1.4;
+    line-height: 1.6;
 }
 
 .update-notes-container li:last-child {
@@ -2099,9 +2195,16 @@ label.required::after {
 }
 
 .evento-card-compact.encerrado:hover {
-    transform: none;
-    box-shadow: none;
-    border-color: #e2e8f0;
+    border-color: #cbd5e1; /* Borda externa cinza */
+    
+    /* [CORREÇÃO] A faixa esquerda é feita por essa sombra interna. 
+       Mudamos de var(--event-color) para #cbd5e1 (cinza) */
+    box-shadow: inset 4px 0 0 #cbd5e1, 0 8px 15px -3px rgba(0, 0, 0, 0.1);
+}
+
+/* Força a borda esquerda cinza (caso não esteja em hover) */
+.evento-card-compact.encerrado {
+    border-left-color: #cbd5e1 !important;
 }
 
 /* Badge Encerrado */
@@ -2159,6 +2262,7 @@ label.required::after {
     /* Permite rolagem se as linhas crescerem muito */
     overflow-y: auto;
     height: 100%;
+    overflow-x: hidden;
 }
 
 /* Loading State */
@@ -2272,6 +2376,7 @@ label.required::after {
 .cal-event-dot:hover {
     transform: translateY(-1px);
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    z-index: 100 !important;
 }
 
 /* (Removidos estilos ::after e ::before do tooltip) */
@@ -2305,4 +2410,8 @@ label.required::after {
     font-weight: 600 !important;
     width: 120px;
     text-align: center;
+}
+
+body.no-scroll {
+    overflow: hidden !important;
 }

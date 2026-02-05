@@ -54,6 +54,14 @@ require_once '../config/version.php';
 
             <h3 style="font-size:18px; color:#1e293b; margin-bottom:10px;">Desenvolvedor</h3>
             <p class="about-text">Cássio Durigon &copy; <?php echo date('Y'); ?></p>
+            <div style="margin-top: 30px; border-top: 1px solid #e2e8f0; padding-top: 20px;">
+                <h3 style="font-size:16px; color:#1e293b; margin-bottom:10px;">Legal</h3>
+                <a href="politica.php"
+                    style="display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: #6366f1; font-weight: 500; font-size: 14px;">
+                    <i class="fa-solid fa-shield-halved"></i>
+                    Ler Política de Privacidade
+                </a>
+            </div>
 
         </div>
     </main>
