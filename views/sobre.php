@@ -50,7 +50,31 @@ require_once '../config/version.php';
 
             <h3 style="font-size:18px; color:#1e293b; margin-bottom:10px;">Versão</h3>
 
-            <p class="about-text"><?= AXIS_VERSION ?></p>
+            <p class="about-text">
+                <?= AXIS_VERSION ?>
+            </p>
+
+            <?php if (isset($releaseNotes) && !empty($releaseNotes)): ?>
+                <div
+                    style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin: 20px 0;">
+                    <h4
+                        style="margin: 0 0 15px 0; font-size: 14px; color: #1e293b; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">
+                        Notas da última atualização
+                    </h4>
+                    <ul style="list-style: none; padding: 0; margin: 0;">
+                        <?php foreach ($releaseNotes as $nota): ?>
+                            <li
+                                style="display: flex; gap: 12px; color: #475569; font-size: 14px; margin-bottom: 10px; line-height: 1.5; align-items: flex-start;">
+                                <i class="fa-solid fa-check"
+                                    style="color: var(--primary); margin-top: 4px; font-size: 12px;"></i>
+                                <span>
+                                    <?= htmlspecialchars($nota) ?>
+                                </span>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+            <?php endif; ?>
 
             <h3 style="font-size:18px; color:#1e293b; margin-bottom:10px;">Desenvolvedor</h3>
             <p class="about-text">Cássio Durigon &copy; <?php echo date('Y'); ?></p>

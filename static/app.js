@@ -4,7 +4,7 @@
  */
 
 // ==========================================
-// 1. CONSTANTS & UTILS (Pure Functions)
+// 1. CONSTANTS & UTILS
 // ==========================================
 const CONSTANTS = {
     VERSION_CHECK_INTERVAL: 60000,
@@ -22,11 +22,8 @@ const CONSTANTS = {
 const Utils = {
     escapeHtml: (unsafe) => {
         if (typeof unsafe !== 'string') return unsafe;
-        return unsafe
-            .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-            .replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        return unsafe.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
     },
-
     segundosParaHHMM: (totalSegundos) => {
         if (isNaN(totalSegundos) || totalSegundos < 0) return "00:00:00";
         const h = Math.floor(totalSegundos / 3600);
@@ -34,7 +31,6 @@ const Utils = {
         const s = Math.floor(totalSegundos % 60);
         return [h, m, s].map(v => v.toString().padStart(2, '0')).join(':');
     },
-
     HHMMpoParaSegundos: (texto) => {
         if (!texto || !texto.includes(':')) return 0;
         const parts = texto.split(':').map(Number);
@@ -43,7 +39,6 @@ const Utils = {
         if (parts.length === 3) [h, m, s] = parts;
         return (h * 3600) + (m * 60) + s;
     },
-
     hexToRgbaSafe: (hex, alpha) => {
         if (!hex || !/^#([A-Fa-f0-9]{3}){1,2}$/.test(hex)) return `rgba(79, 70, 229, ${alpha})`;
         let c = hex.substring(1).split('');
@@ -51,19 +46,15 @@ const Utils = {
         const num = parseInt(c.join(''), 16);
         return `rgba(${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255}, ${alpha})`;
     },
-
     getReadableTextColor: (hex) => {
         if (!hex) return '#1e293b';
         hex = hex.replace('#', '');
         if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
-
         let r = parseInt(hex.substring(0, 2), 16) / 255;
         let g = parseInt(hex.substring(2, 4), 16) / 255;
         let b = parseInt(hex.substring(4, 6), 16) / 255;
-
         let max = Math.max(r, g, b), min = Math.min(r, g, b);
         let h, s, l = (max + min) / 2;
-
         if (max === min) { h = s = 0; }
         else {
             let d = max - min;
@@ -75,14 +66,19 @@ const Utils = {
             }
             h /= 6;
         }
-        l = Math.min(l, 0.35); // Force dark text
-        s = Math.max(s, 0.8);  // Keep saturation
+        l = Math.min(l, 0.35); 
+        s = Math.max(s, 0.8);  
         return `hsl(${Math.round(h * 360)}, ${Math.round(s * 100)}%, ${Math.round(l * 100)}%)`;
     },
-
     formatDateISO: (dateObj) => {
-        return new Date(dateObj.getTime() - (dateObj.getTimezoneOffset() * 60000))
-            .toISOString().slice(0, 19).replace('T', ' ');
+        const offsetMs = dateObj.getTimezoneOffset() * 60000;
+        return new Date(dateObj.getTime() - offsetMs).toISOString().slice(0, 19).replace('T', ' ');
+    },
+    
+    getLocalISODate: () => {
+        const d = new Date();
+        const offsetMs = d.getTimezoneOffset() * 60000;
+        return new Date(d.getTime() - offsetMs).toISOString().split('T')[0];
     }
 };
 
@@ -503,22 +499,20 @@ const ModalUI = {
         document.getElementById('modal-title').textContent = 'Nova Tarefa';
         document.getElementById('task-id').value = '';
         document.getElementById('task-prioridade').value = '1';
-
-        // Reset State
-        AppState.ui.tarefaEmEdicaoDono = {
-            id: AppState.user.id,
-            nome: AppState.user.nome,
-            foto: AppState.user.foto,
-            sou_dono: true
+        
+        AppState.ui.tarefaEmEdicaoDono = { 
+            id: AppState.user.id, 
+            nome: AppState.user.nome, 
+            foto: AppState.user.foto, 
+            sou_dono: true 
         };
         AppState.ui.participantesSelecionados = [];
         AppState.ui.modoEdicao = true;
-
+        
         ModalUI.toggleFields(false);
         ModalUI.renderParticipants();
         ModalUI.setButtons('create');
-
-        // Hide Timer Badge
+        
         const timerBadge = document.getElementById('modal-timer-badge');
         if (timerBadge) timerBadge.style.display = 'none';
 
@@ -531,11 +525,11 @@ const ModalUI = {
 
         ModalUI.fillData(t, isTemp);
         document.getElementById('modal-title').textContent = 'Detalhes';
-
+        
         AppState.ui.modoEdicao = false;
         ModalUI.toggleFields(true);
         ModalUI.setButtons('view');
-
+        
         document.getElementById('modal-overlay').style.display = 'flex';
     },
 
@@ -544,24 +538,26 @@ const ModalUI = {
     },
 
     fillData: (t, isTemp) => {
-        // Owner Data
+        // [CORREÇÃO CRÍTICA] Define o ID corretamente extraindo do objeto
+        const taskId = isTemp ? t.idTemp : t.id;
+
         AppState.ui.tarefaEmEdicaoDono = {
             id: t.usuario_id,
             nome: t.dono_nome || 'Usuário',
             foto: t.dono_foto,
             sou_dono: (parseInt(t.usuario_id) === AppState.user.id) || t.sou_dono
         };
-
-        // Form Fields
-        document.getElementById('task-id').value = isTemp ? 'TEMP_' + id : id;
+        
+        // Agora usa a variável taskId definida acima
+        document.getElementById('task-id').value = isTemp ? 'TEMP_' + taskId : taskId;
+        
         document.getElementById('task-titulo').value = t.titulo;
         document.getElementById('task-status').value = t.status;
         document.getElementById('task-prioridade').value = t.prioridade;
         document.getElementById('task-descricao').value = t.descricao;
         document.getElementById('task-link').value = t.link;
         document.getElementById('task-data').value = t.data_prazo ? t.data_prazo.replace(' ', 'T') : '';
-
-        // Timer Input & Badge
+        
         const inputTempo = document.getElementById('task-tempo-manual');
         if (inputTempo) inputTempo.value = Utils.segundosParaHHMM(t.tempo_total || 0);
 
@@ -570,19 +566,19 @@ const ModalUI = {
             timerBadge.style.display = 'inline-block';
             let segs = parseInt(t.tempo_total || 0);
             if (t.timer_status === 'running' && t.timer_last_start) {
-                const diff = Math.floor((new Date() - new Date(t.timer_last_start.replace(' ', 'T'))) / 1000);
-                if (!isNaN(diff)) segs += diff;
                 timerBadge.classList.add('running');
+                const start = new Date(t.timer_last_start.replace(' ', 'T'));
+                const diff = Math.floor((new Date() - start) / 1000);
+                if (!isNaN(diff)) segs += diff;
                 timerBadge.textContent = '⏱ ' + Utils.segundosParaHHMM(segs);
             } else {
                 timerBadge.classList.remove('running');
                 timerBadge.style.display = 'none';
             }
-            timerBadge.dataset.taskId = isTemp ? t.idTemp : t.id;
+            timerBadge.dataset.taskId = taskId;
             timerBadge.dataset.isTemp = isTemp;
         }
 
-        // Participants
         AppState.ui.participantesSelecionados = t.participantes || [];
         ModalUI.renderParticipants();
     },
@@ -592,16 +588,16 @@ const ModalUI = {
         fields.forEach(f => {
             if (f.id !== 'task-id' && f.id !== 'busca-colab') f.disabled = blocked;
         });
-
+        
         const modalBox = document.getElementById('modal-box');
         blocked ? modalBox.classList.remove('editing-mode') : modalBox.classList.add('editing-mode');
-
+        
         const divBusca = document.getElementById('busca-colab');
         if (divBusca) {
             divBusca.style.display = blocked ? 'none' : 'block';
-            if (blocked) document.getElementById('lista-sugestoes').style.display = 'none';
+            if(blocked) document.getElementById('lista-sugestoes').style.display = 'none';
         }
-
+        
         const inputTempo = document.getElementById('task-tempo-manual');
         if (inputTempo) inputTempo.style.background = blocked ? 'transparent' : '#fff';
     },
@@ -626,10 +622,9 @@ const ModalUI = {
         const container = document.getElementById('lista-participantes');
         if (!container) return;
         container.innerHTML = '';
-
+        
         const { tarefaEmEdicaoDono, participantesSelecionados, modoEdicao } = AppState.ui;
 
-        // Render Owner
         if (tarefaEmEdicaoDono) {
             const div = document.createElement('div');
             div.className = 'collaborator-badge is-owner';
@@ -637,7 +632,6 @@ const ModalUI = {
             container.appendChild(div);
         }
 
-        // Render Others
         participantesSelecionados.forEach(u => {
             if (tarefaEmEdicaoDono && parseInt(u.id) === parseInt(tarefaEmEdicaoDono.id)) return;
             const div = document.createElement('div');
@@ -654,12 +648,11 @@ const ModalUI = {
         const isTemp = idVal.startsWith('TEMP_');
         const realId = isTemp ? parseInt(idVal.replace('TEMP_', '')) : parseInt(idVal);
 
-        // Calculate Time
         const inputTempo = document.getElementById('task-tempo-manual').value;
         let segundos = inputTempo ? Utils.HHMMpoParaSegundos(inputTempo) : 0;
 
         const original = TaskManager.getById(realId, isTemp);
-
+        
         const newTaskData = {
             titulo: document.getElementById('task-titulo').value,
             status: document.getElementById('task-status').value,
@@ -670,11 +663,10 @@ const ModalUI = {
             tempo_total: segundos,
             timer_status: original ? original.timer_status : 'stopped',
             timer_last_start: original ? original.timer_last_start : null,
-            participantes: AppState.ui.participantesSelecionados.map(p => ({ ...p })) // Clone
+            participantes: AppState.ui.participantesSelecionados.map(p => ({...p}))
         };
 
         if (!idVal) {
-            // New Task
             const nova = {
                 ...newTaskData,
                 idTemp: Date.now(),
@@ -687,7 +679,6 @@ const ModalUI = {
             AppState.tarefas.push(nova);
             AppState.filas.novas.push(nova);
         } else {
-            // Update
             const idx = AppState.tarefas.findIndex(t => (isTemp ? t.idTemp == realId : t.id == realId));
             if (idx !== -1) {
                 AppState.tarefas[idx] = { ...AppState.tarefas[idx], ...newTaskData };
@@ -703,24 +694,26 @@ const ModalUI = {
 };
 
 // ==========================================
-// 6. AGENDA LOGIC (Standalone Module)
+// 6. AGENDA LOGIC
 // ==========================================
 const AgendaService = {
     init: () => {
         AppState.calendarDate.setDate(1);
         AgendaService.startUpdateLoop();
+        // [FIX] Carrega alertas imediatamente ao iniciar
+        AgendaService.checkBackgroundAlerts();
     },
 
     startUpdateLoop: () => {
         if (AppState.timers.agendaUpdate) clearInterval(AppState.timers.agendaUpdate);
 
-        // Loop de 30 segundos para manter a precisão sempre alinhada com o relógio do Windows
         AppState.timers.agendaUpdate = setInterval(() => {
             const agendaView = document.getElementById('view-agenda');
             if (agendaView && agendaView.style.display !== 'none') {
                 AgendaService.loadToday();
             }
-        }, 30000);
+            AgendaService.checkBackgroundAlerts();
+        }, 60000); 
     },
 
     loadVisual: () => {
@@ -733,21 +726,22 @@ const AgendaService = {
     loadToday: () => {
         const container = document.getElementById('lista-agenda-hoje');
         if (!container) return;
-
-        const hoje = new Date().toISOString().split('T')[0];
-
-        fetch(`../api/api_agenda.php?start=${hoje}&end=${hoje} 23:59:59`)
+        
+        // Data Local para a lista de hoje
+        const hojeIso = Utils.getLocalISODate();
+        
+        fetch(`../api/api_agenda.php?start=${hojeIso}&end=${hojeIso} 23:59:59`)
             .then(r => r.json())
             .then(eventos => {
                 if (eventos.error) return;
                 AgendaService.renderTodayList(eventos, container);
             })
-            .catch(() => { });
+            .catch(() => {});
     },
 
     renderTodayList: (eventos, container) => {
         const fragment = document.createDocumentFragment();
-        const hojeIso = new Date().toISOString().split('T')[0];
+        const hojeIso = Utils.getLocalISODate();
         const filtered = eventos.filter(e => e.data_iso === hojeIso);
 
         if (filtered.length === 0) {
@@ -764,13 +758,12 @@ const AgendaService = {
             div.className = 'evento-card-compact';
             const cor = ev.cor || 'var(--primary)';
             const corTexto = Utils.getReadableTextColor(cor);
-
+            
             div.style.setProperty('--event-color', cor);
             div.onclick = () => window.open(ev.link, '_blank');
 
-            // Passamos o evento completo para calcular localmente
             const statusHtml = AgendaService.getStatusBadge(ev, cor, corTexto);
-
+            
             div.innerHTML = `
                 <div style="display:flex; justify-content:space-between; align-items:start; margin-bottom:4px;">
                     <span class="evento-hora-texto" style="color:${ev.estado === 'encerrado' ? 'inherit' : corTexto}">${ev.is_all_day ? 'Dia todo' : ev.inicio}</span>
@@ -786,35 +779,26 @@ const AgendaService = {
         container.appendChild(fragment);
     },
 
-    // [NOVA LÓGICA] Cálculo local preciso
     calcularMinutosReais: (ev) => {
         if (!ev.data_iso || !ev.inicio) return 0;
-
-        // Cria datas baseadas no input
-        // Nota: Assumimos que a data_iso e inicio estão no fuso local do navegador
+        
         const [ano, mes, dia] = ev.data_iso.split('-').map(Number);
         const [hora, min] = ev.inicio.split(':').map(Number);
-
+        
         const dataEvento = new Date(ano, mes - 1, dia, hora, min, 0);
-        const agora = new Date(); // Relógio do Windows
+        const agora = new Date();
 
         const diffMs = dataEvento - agora;
-
-        // Math.ceil garante que 27m 10s vire "28 min", alinhando com a matemática mental
         return Math.ceil(diffMs / 60000);
     },
 
     getStatusBadge: (ev, cor, corTexto) => {
         if (ev.estado === 'encerrado') return `<span class="badge-encerrado">Encerrado</span>`;
         if (ev.estado === 'ocorrendo') return `<span class="status-badge bg-em-andamento" style="font-size:10px; width:auto; padding:2px 8px;">Agora</span>`;
-
+        
         if (!ev.is_all_day) {
-            // Usa o cálculo local em vez do valor do PHP
             const minutos = AgendaService.calcularMinutosReais(ev);
-
-            // Se já passou (negativo) mas API não marcou como encerrado/ocorrendo
             if (minutos <= 0) return `<span class="status-badge bg-em-andamento" style="font-size:10px; width:auto; padding:2px 8px;">Agora</span>`;
-
             return `<span style="font-size:11px; color:${corTexto}; background:${Utils.hexToRgbaSafe(cor, 0.15)}; padding:2px 8px; border-radius:4px; font-weight:600;">Em ${minutos} min</span>`;
         }
         return '';
@@ -832,13 +816,17 @@ const AgendaService = {
 
         const y = AppState.calendarDate.getFullYear();
         const m = AppState.calendarDate.getMonth();
-        const first = new Date(y, m, 1);
         const last = new Date(y, m + 1, 0);
 
-        fetch(`../api/api_agenda.php?start=${first.toISOString().split('T')[0]}&end=${last.toISOString().split('T')[0]}`)
+        // [CORREÇÃO CRÍTICA] Construção manual das strings de data para evitar conversão UTC
+        // Isso garante que dia 01/Fev seja enviado como 01/Fev e não 31/Jan
+        const strStart = `${y}-${String(m + 1).padStart(2, '0')}-01`;
+        const strEnd = `${y}-${String(m + 1).padStart(2, '0')}-${String(last.getDate()).padStart(2, '0')}`;
+
+        fetch(`../api/api_agenda.php?start=${strStart}&end=${strEnd}`)
             .then(r => r.json())
             .then(eventos => {
-                if (eventos.error) throw new Error();
+                if(eventos.error) throw new Error();
                 AgendaService.renderGrid(eventos, container, y, m);
             })
             .catch(() => container.innerHTML = '<div class="text-center text-danger">Erro de conexão.</div>');
@@ -860,25 +848,25 @@ const AgendaService = {
                 if (hoje.getFullYear() === y && hoje.getMonth() === m && hoje.getDate() === dayNum) {
                     cell.classList.add('is-today');
                 }
-
+                
                 cell.innerHTML = `<div class="day-number">${dayNum}</div>`;
-
-                const diaIso = `${y}-${String(m + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+                
+                const diaIso = `${y}-${String(m + 1).padStart(2,'0')}-${String(dayNum).padStart(2,'0')}`;
                 eventos.filter(e => e.data_iso === diaIso).forEach(ev => {
                     const dot = document.createElement('div');
                     dot.className = 'cal-event-dot';
                     dot.style.setProperty('--event-color', ev.cor || '#4f46e5');
                     dot.style.backgroundColor = Utils.hexToRgbaSafe(ev.cor || '#4f46e5', 0.15);
                     dot.style.borderLeftColor = ev.cor || '#4f46e5';
-
+                    
                     dot.innerHTML = `<span>${ev.is_all_day ? ev.titulo : ev.inicio + ' ' + ev.titulo}</span>`;
-
+                    
                     const tooltipClass = i < 7 ? 'tooltip-down' : '';
-                    const timeTxt = ev.is_all_day ? 'Dia todo' : `${ev.inicio} ${ev.fim ? '- ' + ev.fim : ''}`;
+                    const timeTxt = ev.is_all_day ? 'Dia todo' : `${ev.inicio} ${ev.fim ? '- '+ev.fim : ''}`;
                     const tooltip = document.createElement('div');
                     tooltip.className = `custom-event-tooltip ${tooltipClass}`;
                     tooltip.innerHTML = `<div class="tooltip-header">${ev.titulo}</div><div class="tooltip-time">${timeTxt}</div>`;
-
+                    
                     dot.appendChild(tooltip);
                     dot.onclick = (e) => { e.stopPropagation(); window.open(ev.link, '_blank'); };
                     cell.appendChild(dot);
@@ -897,25 +885,26 @@ const AgendaService = {
     },
 
     checkBackgroundAlerts: () => {
-        fetch('../api/api_agenda.php')
+        const hojeIso = Utils.getLocalISODate();
+        fetch(`../api/api_agenda.php?start=${hojeIso}&end=${hojeIso} 23:59:59`)
             .then(r => r.json())
             .then(evs => {
                 if (!Array.isArray(evs)) return;
                 const alerts = AppState.user.alertas_agenda ? AppState.user.alertas_agenda.split(',').map(Number) : [5];
                 evs.forEach(ev => {
-                    // Também usamos cálculo local para alertas se quiser precisão máxima
-                    // Mas para notificações, a lógica do PHP é suficiente, mantendo assim:
+                    const minutosReais = AgendaService.calcularMinutosReais(ev);
                     alerts.forEach(min => {
-                        if (ev.minutos_restantes === min) {
-                            const key = `${ev.id}_${min}min`;
+                        // Tolerância de 1 minuto para garantir o disparo
+                        if (minutosReais === min || (minutosReais < min && minutosReais > min - 1)) {
+                            const key = `${ev.id}_${min}min_${Utils.getLocalISODate()}`;
                             if (!AppState.ui.notificacoesEnviadas.includes(key)) {
-                                NotificationService.send(`⏰ ${ev.titulo}`, `Começa em ${min} min`);
+                                NotificationService.send(`⏰ ${ev.titulo}`, `Começa em ${minutosReais} min`);
                                 AppState.ui.notificacoesEnviadas.push(key);
                             }
                         }
                     });
                 });
-            }).catch(() => { });
+            }).catch(()=>{});
     }
 };
 
