@@ -1,5 +1,4 @@
 <?php
-// 1. Adicione esta linha no topo absoluto do arquivo
 require_once '../config/version.php';
 ?>
 <!DOCTYPE html>
@@ -37,6 +36,7 @@ require_once '../config/version.php';
             </a>
         </div>
     </header>
+
     <main class="centered-layout">
         <div class="content-simple-layout">
             <h2 class="about-title">Sobre o Sistema</h2>
@@ -49,10 +49,7 @@ require_once '../config/version.php';
             <hr style="border:0; border-top:1px solid #e2e8f0; margin: 30px 0;">
 
             <h3 style="font-size:18px; color:#1e293b; margin-bottom:10px;">Versão</h3>
-
-            <p class="about-text">
-                <?= AXIS_VERSION ?>
-            </p>
+            <p class="about-text"><?= AXIS_VERSION ?></p>
 
             <?php if (isset($releaseNotes) && !empty($releaseNotes)): ?>
                 <div
@@ -67,9 +64,7 @@ require_once '../config/version.php';
                                 style="display: flex; gap: 12px; color: #475569; font-size: 14px; margin-bottom: 10px; line-height: 1.5; align-items: flex-start;">
                                 <i class="fa-solid fa-check"
                                     style="color: var(--primary); margin-top: 4px; font-size: 12px;"></i>
-                                <span>
-                                    <?= htmlspecialchars($nota) ?>
-                                </span>
+                                <span><?= htmlspecialchars($nota) ?></span>
                             </li>
                         <?php endforeach; ?>
                     </ul>
@@ -78,17 +73,81 @@ require_once '../config/version.php';
 
             <h3 style="font-size:18px; color:#1e293b; margin-bottom:10px;">Desenvolvedor</h3>
             <p class="about-text">Cássio Durigon &copy; <?php echo date('Y'); ?></p>
-            <div style="margin-top: 30px; border-top: 1px solid #e2e8f0; padding-top: 20px;">
-                <h3 style="font-size:16px; color:#1e293b; margin-bottom:10px;">Legal</h3>
-                <a href="politica.php"
-                    style="display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: #6366f1; font-weight: 500; font-size: 14px;">
-                    <i class="fa-solid fa-shield-halved"></i>
-                    Ler Política de Privacidade
-                </a>
-            </div>
 
+            <div class="legal-section">
+                <h3 style="font-size:16px; color:#1e293b; margin-bottom:15px; font-weight: 600;">Central de Ajuda &
+                    Legal</h3>
+
+                <div style="display: flex; gap: 15px; flex-wrap: wrap;">
+                    <a href="politica.php" class="btn-soft btn-soft-primary">
+                        <i class="fa-solid fa-shield-halved"></i>
+                        Política de Privacidade
+                    </a>
+
+                    <button onclick="abrirModalFeedback()" class="btn-soft btn-soft-primary">
+                        <i class="fa-solid fa-comment-dots"></i>
+                        Reportar Bug ou Sugestão
+                    </button>
+                </div>
+            </div>
         </div>
     </main>
+
+    <div id="modal-feedback-overlay"
+        style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.6); z-index: 2000; justify-content: center; align-items: center; backdrop-filter: blur(4px);">
+        <div
+            style="background: white; width: 90%; max-width: 500px; padding: 30px; border-radius: 24px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); position: relative; animation: fadeUp 0.3s ease;">
+
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h3 style="margin: 0; font-family: 'Poppins', sans-serif; font-size: 20px; color: var(--text-main);">
+                    Enviar Feedback</h3>
+                <button type="button" onclick="fecharModalFeedback()"
+                    style="background: transparent; border: none; font-size: 18px; color: #64748b; cursor: pointer; padding: 5px;"><i
+                        class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <p style="font-size: 14px; color: #64748b; margin-bottom: 20px; line-height: 1.5;">
+                Encontrou um erro ou tem uma ideia? Envie abaixo e isso será convertido em uma tarefa para a equipe.
+            </p>
+
+            <form id="form-feedback">
+                <div class="form-group mb-15">
+                    <label>Tipo de mensagem</label>
+                    <div class="feedback-type-wrapper">
+                        <label class="radio-option-card">
+                            <input type="radio" name="tipo_feedback" value="sugestao" checked> 💡 Sugestão
+                        </label>
+                        <label class="radio-option-card">
+                            <input type="radio" name="tipo_feedback" value="bug"> 🐞 Bug / Erro
+                        </label>
+                    </div>
+                </div>
+
+                <div class="form-group mb-15" style="margin-bottom: 25px;">
+                    <label>Detalhes</label>
+                    <textarea id="msg-feedback" rows="4" placeholder="Descreva o que aconteceu ou sua ideia..." required
+                        style="resize: vertical; min-height: 100px;"></textarea>
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                    <button type="button" onclick="fecharModalFeedback()" class="btn-secondary">Cancelar</button>
+                    <button type="submit" class="btn-primary"
+                        style="padding-left: 30px; padding-right: 30px;">Enviar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <div id="global-toast">
+        <div class="toast-icon-box">
+            <i class="fa-solid fa-check"></i>
+        </div>
+        <div class="toast-content">
+            <h4 id="toast-title">Sucesso!</h4>
+            <p id="toast-message">Ação realizada com sucesso.</p>
+        </div>
+    </div>
+
+    <script src="../static/app.js?v=<?= AXIS_VERSION ?>"></script>
 </body>
 
 </html>

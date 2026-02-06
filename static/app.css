@@ -1553,15 +1553,20 @@ label,
 
 /* 2. NOVA VARIAÇÃO: TOOLTIP PARA BAIXO (Para 1ª linha) */
 .custom-event-tooltip.tooltip-down {
-    bottom: auto;     /* Anula o posicionamento padrão (acima) */
-    top: 130%;        /* Joga para baixo do evento */
+    bottom: auto;
+    /* Anula o posicionamento padrão (acima) */
+    top: 130%;
+    /* Joga para baixo do evento */
 }
 
 /* Inverte a setinha para apontar para CIMA */
 .custom-event-tooltip.tooltip-down::after {
-    top: auto;        /* Remove posição original */
-    bottom: 100%;     /* Cola no topo do tooltip */
-    border-color: transparent transparent #1e293b transparent; /* Triângulo aponta para cima */
+    top: auto;
+    /* Remove posição original */
+    bottom: 100%;
+    /* Cola no topo do tooltip */
+    border-color: transparent transparent #1e293b transparent;
+    /* Triângulo aponta para cima */
 }
 
 /* Setinha do tooltip apontando para baixo */
@@ -2195,8 +2200,9 @@ label.required::after {
 }
 
 .evento-card-compact.encerrado:hover {
-    border-color: #cbd5e1; /* Borda externa cinza */
-    
+    border-color: #cbd5e1;
+    /* Borda externa cinza */
+
     /* [CORREÇÃO] A faixa esquerda é feita por essa sombra interna. 
        Mudamos de var(--event-color) para #cbd5e1 (cinza) */
     box-shadow: inset 4px 0 0 #cbd5e1, 0 8px 15px -3px rgba(0, 0, 0, 0.1);
@@ -2414,4 +2420,172 @@ label.required::after {
 
 body.no-scroll {
     overflow: hidden !important;
+}
+
+/* =========================================
+   15. PÁGINA SOBRE & FEEDBACK (Refatorado)
+   ========================================= */
+
+/* Seção de rodapé da página Sobre */
+.legal-section {
+    margin-top: 40px;
+    border-top: 1px solid #e2e8f0;
+    padding-top: 25px;
+}
+
+/* Botões Suaves (Soft UI) */
+.btn-soft {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 13px;
+    padding: 10px 20px;
+    border-radius: 10px;
+    transition: all 0.2s ease;
+    border: 1px solid transparent;
+    cursor: pointer;
+}
+
+/* Variação Azul Claro (Padrão Axis) */
+.btn-soft-primary {
+    background: #eef2ff;
+    color: var(--primary);
+    border-color: #c7d2fe;
+}
+
+.btn-soft-primary:hover {
+    background: #e0e7ff;
+    border-color: #a5b4fc;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(99, 102, 241, 0.15);
+}
+
+/* Ícones dentro dos botões */
+.btn-soft i {
+    font-size: 14px;
+}
+
+/* --- CORREÇÃO DOS RADIO BUTTONS (Seleção de Tipo) --- */
+.feedback-type-wrapper {
+    display: flex;
+    gap: 15px;
+    /* Espaço entre os botões */
+    justify-content: flex-start;
+    /* Alinha à esquerda, não estica */
+}
+
+.radio-option-card {
+    cursor: pointer;
+    display: inline-flex;
+    /* Ocupa apenas o espaço necessário */
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    padding: 10px 16px;
+    /* Tamanho confortável, mas não gigante */
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #f8fafc;
+    transition: all 0.2s;
+    color: var(--text-main);
+    font-weight: 500;
+    user-select: none;
+    min-width: 120px;
+    /* Tamanho mínimo para uniformidade */
+    justify-content: center;
+}
+
+.radio-option-card:hover {
+    background: white;
+    border-color: var(--primary);
+    transform: translateY(-1px);
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+}
+
+/* Estilo quando o input (escondido ou visível) está marcado */
+.radio-option-card:has(input:checked) {
+    background: #eff6ff;
+    border-color: var(--primary);
+    color: var(--primary);
+    font-weight: 600;
+}
+
+/* Input Radio dentro do card */
+.radio-option-card input {
+    margin: 0;
+    width: auto !important;
+    /* Reseta o width: 100% global */
+    height: auto !important;
+    /* Reseta o height: 50px global */
+    cursor: pointer;
+    accent-color: var(--primary);
+}
+
+/* =========================================
+   16. NOTIFICAÇÕES TOAST (Alertas Bonitos)
+   ========================================= */
+#global-toast {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    background: white;
+    padding: 16px 24px;
+    border-radius: 16px;
+    box-shadow: 0 10px 40px -10px rgba(0, 0, 0, 0.2);
+    border: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    z-index: 9999;
+    transform: translateX(150%);
+    /* Escondido para direita */
+    transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    /* Efeito elástico */
+    min-width: 300px;
+}
+
+#global-toast.show {
+    transform: translateX(0);
+}
+
+/* Ícone do Toast */
+.toast-icon-box {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: #dcfce7;
+    /* Verde sucesso */
+    color: #166534;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.toast-icon-box i {
+    font-size: 14px;
+}
+
+/* Variação de Erro */
+#global-toast.error .toast-icon-box {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+/* Texto */
+.toast-content h4 {
+    margin: 0 0 2px 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-main);
+    font-family: 'Poppins', sans-serif;
+}
+
+.toast-content p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-muted);
 }
