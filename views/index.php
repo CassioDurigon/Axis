@@ -13,24 +13,38 @@ $tarefasDoBanco = [];
 
 if ($pdo) {
     try {
+        // Query atualizada para pegar tempo individual
         $sql = "
             SELECT t.*, 
-                   u.nome AS dono_nome, 
-                   u.foto_url AS dono_foto,
-                   (t.usuario_id = ?) AS sou_dono
-            FROM tarefas t
-            JOIN usuarios u ON t.usuario_id = u.id
-            LEFT JOIN tarefa_participantes tp ON t.id = tp.tarefa_id
-            WHERE t.usuario_id = ? OR tp.usuario_id = ?
-            GROUP BY t.id
-            ORDER BY t.prioridade ASC, t.id DESC
+               u.nome AS dono_nome, 
+               u.foto_url AS dono_foto,
+               (t.usuario_id = ?) AS sou_dono,
+               MAX(tp_user.permissao) AS minha_permissao,
+               COALESCE(MAX(tp_user.prioridade_pessoal), t.prioridade) AS prioridade_exibicao,
+               COALESCE(MAX(tp_user.tempo_pessoal), 0) AS meu_tempo,
+               COALESCE(MAX(tp_user.timer_status), 'stopped') AS meu_timer_status,
+               MAX(tp_user.timer_last_start) AS meu_timer_last_start
+        FROM tarefas t
+        JOIN usuarios u ON t.usuario_id = u.id
+        LEFT JOIN tarefa_participantes tp_user ON t.id = tp_user.tarefa_id AND tp_user.usuario_id = ?
+        LEFT JOIN tarefa_participantes tp_acesso ON t.id = tp_acesso.tarefa_id
+        WHERE t.usuario_id = ? OR tp_acesso.usuario_id = ?
+        GROUP BY t.id
+        ORDER BY prioridade_exibicao ASC, t.id DESC
         ";
         $stmt = $pdo->prepare($sql);
-        $stmt->execute([$usuario_id, $usuario_id, $usuario_id]);
+        $stmt->execute([$usuario_id, $usuario_id, $usuario_id, $usuario_id]);
         $tarefasDoBanco = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         foreach ($tarefasDoBanco as &$tarefa) {
-            $stmtPart = $pdo->prepare("SELECT u.id, u.nome, u.foto_url FROM tarefa_participantes tp JOIN usuarios u ON tp.usuario_id = u.id WHERE tp.tarefa_id = ?");
+            $tarefa['prioridade'] = $tarefa['prioridade_exibicao'];
+            if ($tarefa['sou_dono']) {
+                $tarefa['minha_permissao'] = 'dono';
+            } elseif (!$tarefa['minha_permissao']) {
+                $tarefa['minha_permissao'] = 'leitor';
+            }
+            // Participantes
+            $stmtPart = $pdo->prepare("SELECT u.id, u.nome, u.foto_url, tp.permissao FROM tarefa_participantes tp JOIN usuarios u ON tp.usuario_id = u.id WHERE tp.tarefa_id = ?");
             $stmtPart->execute([$tarefa['id']]);
             $tarefa['participantes'] = $stmtPart->fetchAll(PDO::FETCH_ASSOC);
         }
@@ -53,28 +67,79 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
     <meta name="app-version" content="<?= AXIS_VERSION ?>">
     <title>Axis</title>
     <link rel="icon" href="../assets/img/logo.svg">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600;700&display=swap"
+        rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../static/global.css?v=<?= AXIS_VERSION ?>">
     <link rel="stylesheet" href="../static/app.css?v=<?= AXIS_VERSION ?>">
     <style>
-        /* Animação suave para troca de abas */
-        .view-section { animation: fadeIn 0.3s ease-in-out; }
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        .view-section {
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(5px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Estilo Toggle Switch */
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 34px;
+            height: 20px;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 34px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 14px;
+            width: 14px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+
+        input:checked+.slider {
+            background-color: var(--primary);
+        }
+
+        input:checked+.slider:before {
+            transform: translateX(14px);
+        }
     </style>
 </head>
 
 <body class="sidebar-closed">
     <div id="update-notification" class="update-overlay hidden">
-        <div class="update-card">
-            <div class="update-icon-wrapper"><i class="fa-solid fa-cloud-arrow-down"></i></div>
-            <h3 class="update-title">Atualização Disponível</h3>
-            <p class="update-text">Uma nova versão do Axis foi instalada.<br>Confira o que mudou:</p>
-            <ul id="update-notes-list" class="update-notes-container"></ul>
-            <button onclick="forceSystemReload()" class="btn-primary btn-update-large">
-                <i class="fa-solid fa-rotate"></i> Atualizar Agora
-            </button>
-        </div>
     </div>
 
     <header class="top-header">
@@ -83,29 +148,41 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
             <a href="index.php" class="brand-name">Axis</a>
         </div>
         <div class="header-actions">
-            <a href="sobre.php" class="btn-header-rounded" title="Sobre o Sistema">
-                <i class="fa-solid fa-circle-info" style="font-size: 20px;"></i> <span>Sobre</span>
+
+            <a href="sobre.php" class="btn-header-rounded" title="Sobre o Axis" style="margin-right: 10px;">
+                <i class="fa-solid fa-circle-info"></i>
+                <span style="display: inline-block;">Sobre</span>
             </a>
+
             <div class="profile-container" onclick="toggleProfileMenu(event)">
-                <div class="profile-trigger">
+                <div class="profile-trigger"
+                    style="cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 6px 12px 6px 16px; border-radius: 30px; transition: background 0.2s;">
+
+                    <span class="profile-name" id="header-nome"
+                        style="font-size: 14px; font-weight: 600; color: #334155;">
+                        <?php echo $userNome; ?>
+                    </span>
+
                     <div class="avatar-circle" id="header-avatar">
                         <?php if ($userFoto): ?>
-                            <img src="<?php echo $userFoto; ?>" alt="Avatar" class="avatar-img" referrerpolicy="no-referrer">
+                            <img src="<?php echo $userFoto; ?>" alt="Avatar" class="avatar-img"
+                                referrerpolicy="no-referrer">
                         <?php else: ?>
                             <?php echo $userInicial; ?>
                         <?php endif; ?>
                     </div>
-                    <span class="profile-name" id="header-nome"><?php echo htmlspecialchars($userNome); ?></span>
-                    <span id="status-indicator" style="margin-left: 8px; cursor: help; font-size: 16px;"></span>
-                    <i class="fa-solid fa-chevron-down" style="margin-left: 4px; opacity: 0.6; font-size: 12px;"></i>
+
+                    <i class="fa-solid fa-chevron-down" style="font-size: 12px; color: #94a3b8;"></i>
                 </div>
+
                 <div id="profile-dropdown" class="profile-dropdown-menu">
                     <div class="profile-item" onclick="window.location.href='perfil.php'">
-                        <i class="fa-regular fa-user" style="color: var(--primary);"></i> Meu Perfil
+                        <i class="fa-regular fa-user"></i> Meu Perfil
                     </div>
                     <div class="profile-divider"></div>
-                    <div class="profile-item" style="color: #ef4444;" onclick="window.location.href='../auth/logout.php'">
-                        <i class="fa-solid fa-arrow-right-from-bracket" style="color: #ef4444;"></i> Sair
+                    <div class="profile-item" onclick="window.location.href='../auth/logout.php'"
+                        style="color: #ef4444;">
+                        <i class="fa-solid fa-arrow-right-from-bracket"></i> Sair
                     </div>
                 </div>
             </div>
@@ -114,15 +191,18 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
 
     <aside id="sidebar" class="closed">
         <nav>
-            <div class="nav-item active" id="nav-tarefas" onclick="trocarAba('tarefas')" title="Tarefas" style="cursor: pointer;">
+            <div class="nav-item active" id="nav-tarefas" onclick="trocarAba('tarefas')" title="Tarefas"
+                style="cursor: pointer;">
                 <i class="fa-solid fa-list-check" style="font-size: 20px;"></i> <span class="nav-text">Tarefas</span>
             </div>
             <div class="nav-item" id="nav-agenda" onclick="trocarAba('agenda')" title="Agenda" style="cursor: pointer;">
-                <i class="fa-regular fa-calendar-days" style="font-size: 20px;"></i> <span class="nav-text">Agenda</span>
+                <i class="fa-regular fa-calendar-days" style="font-size: 20px;"></i> <span
+                    class="nav-text">Agenda</span>
             </div>
         </nav>
         <div class="sidebar-toggle-btn" onclick="toggleSidebar()">
-            <i id="toggle-icon" class="fa-solid fa-angles-right" style="font-size: 20px;"></i> <span class="nav-text">Recolher</span>
+            <i id="toggle-icon" class="fa-solid fa-angles-right" style="font-size: 20px;"></i> <span
+                class="nav-text">Recolher</span>
         </div>
     </aside>
 
@@ -141,19 +221,44 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                         <i class="fa-solid fa-filter" style="font-size: 18px;"></i>
                     </div>
                     <div id="filter-menu" class="filter-popover">
-                        <div style="font-size:11px; font-weight:700; color:#94a3b8; margin-bottom:10px; text-transform:uppercase;">Status</div>
-                        <div class="filter-option active" onclick="toggleFilter('Pendente', this)"><span>Pendente</span><div class="check-circle"></div></div>
-                        <div class="filter-option active" onclick="toggleFilter('Em andamento', this)"><span>Em andamento</span><div class="check-circle"></div></div>
-                        <div class="filter-option active" onclick="toggleFilter('Aguardando terceiro', this)"><span>Aguardando</span><div class="check-circle"></div></div>
-                        <div class="filter-option" onclick="toggleFilter('Concluída', this)"><span>Concluída</span><div class="check-circle"></div></div>
+                        <div style="padding: 0 10px 10px 10px; border-bottom: 1px solid #f1f5f9; margin-bottom: 5px;">
+                            <label
+                                style="display:flex; align-items:center; justify-content:space-between; cursor:pointer; font-size:13px; font-weight:500;">
+                                <span>Apenas minhas</span>
+                                <label class="toggle-switch">
+                                    <input type="checkbox" id="check-apenas-minhas"
+                                        onchange="window.toggleApenasMinhas(this.checked)">
+                                    <span class="slider"></span>
+                                </label>
+                            </label>
+                        </div>
+                        <div
+                            style="font-size:11px; font-weight:700; color:#94a3b8; margin: 5px 0 5px 10px; text-transform:uppercase;">
+                            Status</div>
+                        <div class="filter-option active" onclick="toggleFilter('Pendente', this)"><span>Pendente</span>
+                            <div class="check-circle"></div>
+                        </div>
+                        <div class="filter-option active" onclick="toggleFilter('Em andamento', this)"><span>Em
+                                andamento</span>
+                            <div class="check-circle"></div>
+                        </div>
+                        <div class="filter-option active" onclick="toggleFilter('Aguardando terceiro', this)">
+                            <span>Aguardando</span>
+                            <div class="check-circle"></div>
+                        </div>
+                        <div class="filter-option" onclick="toggleFilter('Concluída', this)"><span>Concluída</span>
+                            <div class="check-circle"></div>
+                        </div>
                     </div>
                 </div>
             </header>
 
             <div class="main-content-card">
                 <div class="grid-row table-header">
-                    <div class="col-prioridade sortable" onclick="alterarOrdenacao('prioridade')" id="header-prioridade">Prioridade <span class="sort-icon">▲</span></div>
-                    <div class="col-nome sortable" onclick="alterarOrdenacao('titulo')" id="header-titulo">Nome <span class="sort-icon">⇅</span></div>
+                    <div class="col-prioridade sortable" onclick="alterarOrdenacao('prioridade')"
+                        id="header-prioridade">Prioridade <span class="sort-icon">▲</span></div>
+                    <div class="col-nome sortable" onclick="alterarOrdenacao('titulo')" id="header-titulo">Nome <span
+                            class="sort-icon">⇅</span></div>
                     <div class="col-timer" style="text-align:center;">Tempo</div>
                     <div class="col-participantes">Equipe</div>
                     <div class="col-prazo">Prazo</div>
@@ -169,36 +274,45 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
         </section>
 
         <section id="view-agenda" class="view-section" style="display:none;">
-            <header class="flex-between mb-10" style="align-items: center;">
-                <div><h2 style="margin:0; font-size: 20px;">Minha Agenda</h2></div>
-                <div style="display: flex; gap: 10px; align-items: center;">
-                    <div class="calendar-controls">
-                        <button class="btn-secondary" onclick="mudarMes(-1)"><i class="fa-solid fa-chevron-left"></i></button>
-                        <span id="calendar-current-month" style="font-weight: 700; color: var(--primary); width: 140px; text-align: center; font-size: 13px;">Carregando...</span>
-                        <button class="btn-secondary" onclick="mudarMes(1)"><i class="fa-solid fa-chevron-right"></i></button>
-                    </div>
-                    <a href="https://calendar.google.com" target="_blank" class="btn-primary" style="text-decoration: none; margin-left: 5px; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: 12px; height: 32px;">
-                        <i class="fa-solid fa-arrow-up-right-from-square"></i> Google
-                    </a>
+            <div class="flex-between mb-25" style="align-items: center;">
+                <h2 style="margin: 0;">Minha Agenda</h2>
+                <div style="display: flex; gap: 10px;">
+                    <button class="btn-secondary" onclick="AgendaService.loadVisual()">
+                        <i class="fa-solid fa-rotate-right"></i>
+                    </button>
                 </div>
-            </header>
+            </div>
 
             <div class="agenda-dashboard-grid">
                 <div class="agenda-today-column">
-                    <h3 class="agenda-column-title" style="font-size: 14px; margin-bottom: 10px;">
-                        <i class="fa-solid fa-calendar-day" style="color: var(--primary);"></i> Hoje
-                    </h3>
+                    <h3 style="font-size:16px; color:var(--text-main); margin:0 0 15px 0;">Hoje</h3>
                     <div id="lista-agenda-hoje" class="agenda-list-wrapper">
-                        <div class="text-center" style="padding: 20px; color: #94a3b8; font-size: 12px;">
-                            <i class="fa-solid fa-circle-notch fa-spin"></i>
-                        </div>
+                        <div style="text-align:center; padding:20px; color:#94a3b8;">Carregando...</div>
                     </div>
                 </div>
+
                 <div class="agenda-calendar-column">
-                    <div class="calendar-grid-header">
-                        <div>Dom</div><div>Seg</div><div>Ter</div><div>Qua</div><div>Qui</div><div>Sex</div><div>Sáb</div>
+                    <div class="flex-between mb-15"
+                        style="align-items: center; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:10px;">
+                        <div class="calendar-controls">
+                            <button onclick="mudarMes(-1)"><i class="fa-solid fa-chevron-left"></i></button>
+                            <span id="calendar-current-month">Mês Ano</span>
+                            <button onclick="mudarMes(1)"><i class="fa-solid fa-chevron-right"></i></button>
+                        </div>
                     </div>
-                    <div id="calendar-grid-days" class="calendar-grid-body"></div>
+
+                    <div class="calendar-grid-header">
+                        <div>D</div>
+                        <div>S</div>
+                        <div>T</div>
+                        <div>Q</div>
+                        <div>Q</div>
+                        <div>S</div>
+                        <div>S</div>
+                    </div>
+
+                    <div id="calendar-grid-days" class="calendar-grid-body">
+                    </div>
                 </div>
             </div>
         </section>
@@ -208,7 +322,8 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
         <div id="modal-box">
             <div class="flex-between mb-25">
                 <h2 id="modal-title" style="margin:0;">Nova Tarefa</h2>
-                <button type="button" onclick="fecharModal()" class="btn-close-modal"><i class="fa-solid fa-x" style="font-size: 18px;"></i></button>
+                <button type="button" onclick="fecharModal()" class="btn-close-modal"><i class="fa-solid fa-x"
+                        style="font-size: 18px;"></i></button>
             </div>
             <form id="modal-form">
                 <input type="hidden" id="task-id">
@@ -237,7 +352,8 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                     <div class="form-group">
                         <label class="lbl-simple">Tempo (HH:MM:SS)</label>
                         <div style="display: flex; gap: 5px; align-items: center;">
-                            <input type="text" id="task-tempo-manual" placeholder="00:00:00" maxlength="8" style="font-family: monospace; letter-spacing: 0.5px; text-align: center;">
+                            <input type="text" id="task-tempo-manual" placeholder="00:00:00" maxlength="8"
+                                style="font-family: monospace; letter-spacing: 0.5px; text-align: center;">
                             <div id="modal-timer-badge" style="display:none;"></div>
                         </div>
                     </div>
@@ -252,25 +368,32 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                 </div>
                 <div class="form-group mb-15">
                     <label>Colaboradores</label>
-                    <input type="text" id="busca-colab" placeholder="Adicionar participante..." onkeyup="buscarColaboradores(this.value)">
-                    <div id="lista-sugestoes" style="border:1px solid #e2e8f0; border-radius:8px; display:none; max-height:150px; overflow-y:auto; margin-top:5px;"></div>
+                    <div id="container-busca-colab">
+                        <input type="text" id="busca-colab" placeholder="Adicionar participante..."
+                            onkeyup="buscarColaboradores(this.value)">
+                        <div id="lista-sugestoes"
+                            style="border:1px solid #e2e8f0; border-radius:8px; display:none; max-height:150px; overflow-y:auto; margin-top:5px;">
+                        </div>
+                    </div>
                     <div id="lista-participantes" style="display:flex; gap:5px; flex-wrap:wrap; margin-top:10px;"></div>
                 </div>
                 <div class="modal-actions">
-                    <button type="button" id="btn-delete" class="btn-action btn-danger" onclick="deletarTarefaAtual()" style="display: none;">Excluir</button>
+                    <button type="button" id="btn-delete" class="btn-action btn-danger" onclick="deletarTarefaAtual()"
+                        style="display: none;">Excluir</button>
                     <button type="button" class="btn-action btn-secondary" onclick="fecharModal()">Cancelar</button>
                     <button type="submit" id="btn-save" class="btn-action btn-primary">Salvar</button>
-                    <button type="button" id="btn-enable-edit" class="btn-action btn-primary" onclick="ativarModoEdicao()" style="display: none;">Editar</button>
+                    <button type="button" id="btn-enable-edit" class="btn-action btn-primary"
+                        onclick="ativarModoEdicao()" style="display: none;">Editar</button>
                 </div>
             </form>
         </div>
     </div>
 
     <script>
-        // Injeção unificada de variáveis PHP para JS
         window.tarefasIniciais = <?php echo json_encode($tarefasDoBanco); ?>;
         window.currentUserId = <?php echo $_SESSION['user_id']; ?>;
     </script>
     <script src="../static/app.js?v=<?= AXIS_VERSION ?>"></script>
 </body>
+
 </html>
