@@ -191,6 +191,10 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
 
     <aside id="sidebar" class="closed">
         <nav>
+            <div class="nav-item" id="nav-dashboard" onclick="trocarAba('dashboard')" title="Dashboard"
+                style="cursor: pointer;">
+                <i class="fa-solid fa-chart-pie" style="font-size: 20px;"></i> <span class="nav-text">Dashboard</span>
+            </div>
             <div class="nav-item active" id="nav-tarefas" onclick="trocarAba('tarefas')" title="Tarefas"
                 style="cursor: pointer;">
                 <i class="fa-solid fa-list-check" style="font-size: 20px;"></i> <span class="nav-text">Tarefas</span>
@@ -207,6 +211,66 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
     </aside>
 
     <main>
+        <section id="view-dashboard" class="view-section" style="display:none;">
+            <h2 class="mb-25">Visão Geral</h2>
+
+            <div class="dashboard-kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-icon bg-blue"><i class="fa-solid fa-check-double"></i></div>
+                    <div class="kpi-info">
+                        <span class="kpi-label">Tarefas concluídas (Semana)</span>
+                        <h3 class="kpi-value" id="kpi-concluidas-semana">0</h3>
+                    </div>
+                </div>
+
+                <div class="kpi-card" style="flex-direction: column; align-items: flex-start; gap: 10px;">
+                    <div
+                        style="display:flex; gap:15px; align-items:center; width:100%; border-bottom:1px solid #f1f5f9; padding-bottom:8px;">
+                        <div class="kpi-icon bg-purple" style="width:36px; height:36px; font-size:16px;"><i
+                                class="fa-solid fa-stopwatch"></i></div>
+                        <span class="kpi-label" style="font-weight:700; color:var(--text-main);">Tempo Focado</span>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; width:100%; text-align:center;">
+                        <div>
+                            <span style="font-size:10px; color:#94a3b8; display:block;">HOJE</span>
+                            <strong style="font-size:15px; color:#334155;" id="kpi-tempo-hoje">00:00</strong>
+                        </div>
+                        <div style="border-left:1px solid #f1f5f9; border-right:1px solid #f1f5f9; padding:0 15px;">
+                            <span style="font-size:10px; color:#94a3b8; display:block;">SEMANA</span>
+                            <strong style="font-size:15px; color:#334155;" id="kpi-tempo-semana">00:00</strong>
+                        </div>
+                        <div>
+                            <span style="font-size:10px; color:#94a3b8; display:block;">TOTAL</span>
+                            <strong style="font-size:15px; color:#7c3aed;" id="kpi-tempo-total">00:00</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="kpi-card" title="Considera apenas tarefas com Prioridade nível 1">
+                    <div class="kpi-icon bg-orange"><i class="fa-solid fa-fire"></i></div>
+                    <div class="kpi-info">
+                        <span class="kpi-label">Em Aberto (Alta Prioridade) <i class="fa-solid fa-circle-info"
+                                style="font-size:11px; color:#cbd5e1; margin-left:4px;"></i></span>
+                        <h3 class="kpi-value" id="kpi-alta-prio">0</h3>
+                    </div>
+                </div>
+            </div>
+
+            <div class="dashboard-content-grid">
+                <div class="chart-card">
+                    <h4 class="card-title">Produtividade (Últimos 7 dias)</h4>
+                    <div class="bar-chart-container" id="chart-week-bars">
+                        <div style="text-align:center;color:#94a3b8;padding:20px">Carregando dados...</div>
+                    </div>
+                </div>
+
+                <div class="chart-card">
+                    <h4 class="card-title">Prazos Imediatos</h4>
+                    <ul class="deadline-list" id="dashboard-deadline-list">
+                    </ul>
+                </div>
+            </div>
+        </section>
         <section id="view-tarefas" class="view-section active">
             <header class="flex-between mb-25" style="align-items: center;">
                 <div style="display: flex; align-items: center; gap: 20px;">
@@ -272,28 +336,24 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                 <div id="status-footer">Sincronizado</div>
             </div>
         </section>
-
         <section id="view-agenda" class="view-section" style="display:none;">
-            <div class="flex-between mb-25" style="align-items: center;">
-                <h2 style="margin: 0;">Minha Agenda</h2>
-                <div style="display: flex; gap: 10px;">
-                    <button class="btn-secondary" onclick="AgendaService.loadVisual()">
-                        <i class="fa-solid fa-rotate-right"></i>
-                    </button>
-                </div>
-            </div>
-
             <div class="agenda-dashboard-grid">
                 <div class="agenda-today-column">
-                    <h3 style="font-size:16px; color:var(--text-main); margin:0 0 15px 0;">Hoje</h3>
-                    <div id="lista-agenda-hoje" class="agenda-list-wrapper">
+                    <h2
+                        style="margin: 0 0 15px 0; font-size: 24px; color: var(--primary); font-family: 'Poppins', sans-serif; line-height: 1;">
+                        Minha Agenda</h2>
+
+                    <h3
+                        style="font-size:13px; color:#64748b; margin:0 0 10px 0; font-weight:700; text-transform:uppercase; letter-spacing:0.5px;">
+                        Hoje</h3>
+
+                    <div id="lista-agenda-hoje" class="agenda-list-wrapper no-scrollbar">
                         <div style="text-align:center; padding:20px; color:#94a3b8;">Carregando...</div>
                     </div>
                 </div>
 
                 <div class="agenda-calendar-column">
-                    <div class="flex-between mb-15"
-                        style="align-items: center; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:10px;">
+                    <div class="calendar-header-wrapper">
                         <div class="calendar-controls">
                             <button onclick="mudarMes(-1)"><i class="fa-solid fa-chevron-left"></i></button>
                             <span id="calendar-current-month">Mês Ano</span>
@@ -311,7 +371,7 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                         <div>S</div>
                     </div>
 
-                    <div id="calendar-grid-days" class="calendar-grid-body">
+                    <div id="calendar-grid-days" class="calendar-grid-body no-scrollbar">
                     </div>
                 </div>
             </div>

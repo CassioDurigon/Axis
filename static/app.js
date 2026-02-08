@@ -15,6 +15,7 @@ const CONSTANTS = {
         NOVAS: 'filaNovas',
         EDITADAS: 'filaEditadas',
         DELETADAS: 'filaDeletadas',
+        TIME_LOGS: 'filaTimeLogs',
         LAST_TAB: 'axis_ultima_aba'
     }
 };
@@ -105,7 +106,8 @@ const AppState = {
     filas: {
         novas: JSON.parse(localStorage.getItem(CONSTANTS.STORAGE_KEYS.NOVAS)) || [],
         editadas: JSON.parse(localStorage.getItem(CONSTANTS.STORAGE_KEYS.EDITADAS)) || [],
-        deletadas: JSON.parse(localStorage.getItem(CONSTANTS.STORAGE_KEYS.DELETADAS)) || []
+        deletadas: JSON.parse(localStorage.getItem(CONSTANTS.STORAGE_KEYS.DELETADAS)) || [],
+        time_logs: JSON.parse(localStorage.getItem(CONSTANTS.STORAGE_KEYS.TIME_LOGS)) || []
     },
     user: { id: window.currentUserId || 0, nome: 'Usuário', foto: '', horarios: [], alertas_agenda: '5' },
     timers: { sync: null, agendaUpdate: null },
@@ -121,6 +123,7 @@ const SyncService = {
         localStorage.setItem(CONSTANTS.STORAGE_KEYS.NOVAS, JSON.stringify(AppState.filas.novas));
         localStorage.setItem(CONSTANTS.STORAGE_KEYS.EDITADAS, JSON.stringify(AppState.filas.editadas));
         localStorage.setItem(CONSTANTS.STORAGE_KEYS.DELETADAS, JSON.stringify(AppState.filas.deletadas));
+        localStorage.setItem(CONSTANTS.STORAGE_KEYS.TIME_LOGS, JSON.stringify(AppState.filas.time_logs));
     },
 
     schedule: () => {
@@ -131,67 +134,108 @@ const SyncService = {
     },
 
     check: () => {
-        const { novas, editadas, deletadas } = AppState.filas;
-        if (novas.length > 0 || editadas.length > 0 || deletadas.length > 0) {
+        const { novas, editadas, deletadas, time_logs } = AppState.filas;
+        if (novas.length > 0 || editadas.length > 0 || deletadas.length > 0 || time_logs.length > 0) {
             SyncService.schedule();
         }
     },
 
     execute: async () => {
-        const { novas, editadas, deletadas } = AppState.filas;
+        const { novas, editadas, deletadas, time_logs } = AppState.filas;
         const footer = document.getElementById('status-footer');
 
-        if (!novas.length && !editadas.length && !deletadas.length) {
+        // Verifica se há algo em QUALQUER uma das 4 filas
+        if (!novas.length && !editadas.length && !deletadas.length && (!time_logs || !time_logs.length)) {
             if (footer) footer.textContent = "Sincronizado";
             return;
         }
 
-        // Snapshots
+        // Tira "foto" (snapshot) do que será enviado para não perder dados novos que entrarem durante o envio
         const snapNovas = [...novas];
         const snapEditadas = [...editadas];
         const snapDeletadas = [...deletadas];
+        const snapLogs = time_logs ? [...time_logs] : [];
+
+        if (footer) footer.textContent = "Sincronizando...";
 
         try {
             const res = await fetch('../core/sync.php', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ novas: snapNovas, editadas: snapEditadas, deletadas: snapDeletadas })
+                body: JSON.stringify({
+                    novas: snapNovas,
+                    editadas: snapEditadas,
+                    deletadas: snapDeletadas,
+                    time_logs: snapLogs // Envia os novos logs
+                })
             });
 
+            // Tenta ler como texto primeiro para capturar erros fatais do PHP (HTML de erro)
+            const text = await res.text();
+            let result;
+            try {
+                result = JSON.parse(text);
+            } catch (e) {
+                console.error("ERRO FATAL NO BACKEND (PHP):", text);
+                if (footer) footer.textContent = "Erro no Servidor";
+                return;
+            }
+
             if (res.status === 401) {
-                alert("Sua sessão expirou.");
+                alert("Sessão expirada. Faça login novamente.");
                 window.location.href = '../auth/login.php';
                 return;
             }
 
-            const result = await res.json();
             if (result.status === 'success') {
-                // Limpeza segura das filas
+                // === LIMPEZA DAS FILAS (Sucesso) ===
+
+                // Remove apenas os itens que estavam no snapshot (mantém os que foram adicionados durante o sync)
                 AppState.filas.novas = AppState.filas.novas.filter(t => !snapNovas.map(x => x.idTemp).includes(t.idTemp));
                 AppState.filas.deletadas = AppState.filas.deletadas.filter(id => !snapDeletadas.includes(id));
                 AppState.filas.editadas = AppState.filas.editadas.filter(t => !snapEditadas.map(x => x.id).includes(t.id));
 
-                // Atualização de IDs temporários para reais
+                // Limpa logs enviados (filtra pelo índice ou quantidade enviada)
+                if (AppState.filas.time_logs) {
+                    AppState.filas.time_logs = AppState.filas.time_logs.filter((l, i) => i >= snapLogs.length);
+                }
+
+                // === ATUALIZAÇÃO DE IDs (Temp -> Real) ===
                 if (result.novos_ids && result.novos_ids.length > 0) {
                     result.novos_ids.forEach(map => {
+                        // Atualiza na lista visual
                         const task = AppState.tarefas.find(t => t.idTemp == map.temp);
                         if (task) {
                             task.id = parseInt(map.real);
                             delete task.idTemp;
                         }
+                        // Atualiza na fila de editadas se houver pendência lá
+                        const editPending = AppState.filas.editadas.find(t => t.idTemp == map.temp);
+                        if (editPending) {
+                            editPending.id = parseInt(map.real);
+                            delete editPending.idTemp;
+                        }
                     });
                     TaskUI.renderList();
                 }
 
+                // Salva o estado limpo e atualiza UI
                 SyncService.saveStorage();
                 if (footer) footer.textContent = "Sincronizado";
 
-                // Se sobrou algo (novas adições durante o sync), agenda de novo
+                // Atualiza Dashboard se estiver visível
+                if (document.getElementById('view-dashboard').style.display !== 'none') {
+                    DashboardService.load();
+                }
+
+                // Chama recursivamente caso tenha sobrado algo nas filas
                 SyncService.check();
             } else {
+                console.error("Erro lógico no Sync:", result);
                 if (footer) footer.textContent = "Erro ao salvar";
             }
         } catch (e) {
+            console.error("Erro de Rede:", e);
             if (footer) footer.textContent = "Offline";
         }
     },
@@ -266,6 +310,124 @@ const NotificationService = {
     }
 };
 
+const DashboardService = {
+    load: async () => {
+        try {
+            const res = await fetch('../api/dashboard_stats.php');
+            const data = await res.json();
+            DashboardUI.render(data);
+        } catch (e) {
+            console.error("Erro dashboard", e);
+        }
+    }
+};
+
+const DashboardUI = {
+    render: (data) => {
+        // Função Auxiliar: Formata segundos para HH:MM
+        // Ex: 3660s -> "01:01"
+        const toHHMM = (segs) => {
+            if (!segs || isNaN(segs)) return "00:00";
+            const h = Math.floor(segs / 3600);
+            const m = Math.floor((segs % 3600) / 60);
+            return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+        };
+
+        // 1. KPI: Concluídas na Semana
+        // Garante que mostre 0 se vier null/undefined
+        document.getElementById('kpi-concluidas-semana').textContent = data.conclusao.concluidas_semana || 0;
+
+        // 2. KPI: Tempo Focado (Hoje / Semana / Total)
+        // Usa o objeto 'tempo' que criamos na API
+        if (data.tempo) {
+            document.getElementById('kpi-tempo-hoje').textContent = toHHMM(data.tempo.hoje);
+            document.getElementById('kpi-tempo-semana').textContent = toHHMM(data.tempo.semana);
+            document.getElementById('kpi-tempo-total').textContent = toHHMM(data.tempo.total);
+        } else {
+            // Fallback caso a API antiga ainda esteja em cache
+            document.getElementById('kpi-tempo-total').textContent = toHHMM(data.tempo_total || 0);
+        }
+
+        // 3. KPI: Alta Prioridade
+        // Filtra onde prioridade == 1
+        const altaPrio = data.por_prioridade.find(p => p.prioridade == 1);
+        document.getElementById('kpi-alta-prio').textContent = altaPrio ? altaPrio.qtd : 0;
+        // O tooltip (title="...") já está no HTML, não precisa injetar via JS aqui.
+
+        // 4. Gráfico de Barras (Últimos 7 dias)
+        const chartContainer = document.getElementById('chart-week-bars');
+        chartContainer.innerHTML = '';
+
+        // Gera labels para os últimos 7 dias
+        const labels = [];
+        const today = new Date();
+        for (let i = 6; i >= 0; i--) {
+            const d = new Date(today);
+            d.setDate(today.getDate() - i);
+            labels.push(d.toISOString().split('T')[0]);
+        }
+
+        // Define escala máxima (mínimo de 5 para o gráfico não ficar feio se tiver poucos dados)
+        const maxVal = Math.max(...data.grafico_semana.map(d => d.qtd), 5);
+
+        labels.forEach(dateStr => {
+            // Busca se tem dados para este dia
+            const diaData = data.grafico_semana.find(d => d.dia === dateStr);
+            const qtd = diaData ? parseInt(diaData.qtd) : 0;
+            const heightPct = (qtd / maxVal) * 100;
+            const diaMes = dateStr.split('-')[2] + '/' + dateStr.split('-')[1];
+
+            const barHtml = `
+                <div class="bar-group">
+                    <span class="bar-value" style="opacity:${qtd > 0 ? 1 : 0}">${qtd}</span>
+                    <div class="bar" style="height:${heightPct}%"></div>
+                    <span class="bar-label">${diaMes}</span>
+                </div>
+            `;
+            chartContainer.innerHTML += barHtml;
+        });
+
+        // 5. Lista de Prazos Imediatos
+        const list = document.getElementById('dashboard-deadline-list');
+        list.innerHTML = '';
+
+        if (!data.proximos_prazos || data.proximos_prazos.length === 0) {
+            list.innerHTML = '<li style="text-align:center; color:#94a3b8; padding:20px; font-size:13px;">Tudo em dia! 🎉</li>';
+        } else {
+            data.proximos_prazos.forEach(t => {
+                // Tratamento seguro de data para evitar erro no Safari/Firefox
+                const dateObj = new Date(t.data_prazo.replace(' ', 'T'));
+                const dia = String(dateObj.getDate()).padStart(2, '0');
+                // Mês abreviado (jan, fev...)
+                const mes = dateObj.toLocaleString('pt-BR', { month: 'short' }).replace('.', '');
+
+                // Cálculo de dias restantes
+                const diffTime = dateObj - new Date();
+                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+                let prazoTexto = diffDays < 0 ? 'Venceu!' : (diffDays === 0 ? 'Vence Hoje' : (diffDays === 1 ? 'Amanhã' : `Em ${diffDays} dias`));
+                let prazoClass = diffDays < 0 ? 'text-danger' : (diffDays === 0 ? 'text-warning' : '');
+
+                list.innerHTML += `
+                    <li class="deadline-item" onclick="window.abrirModalVisualizacao(${t.id}, false)" style="cursor:pointer">
+                        <div style="display:flex; align-items:center">
+                            <div class="deadline-date-box">
+                                <span class="deadline-day">${dia}</span>
+                                <span class="deadline-month">${mes}</span>
+                            </div>
+                            <div class="deadline-info">
+                                <h5>${Utils.escapeHtml(t.titulo)}</h5>
+                                <p class="${prazoClass}">${prazoTexto}</p>
+                            </div>
+                        </div>
+                        <span class="status-badge" style="width:auto; font-size:10px; background:#f1f5f9; color:#64748b">${t.status}</span>
+                    </li>
+                `;
+            });
+        }
+    }
+};
+
 // ==========================================
 // 4. TASK LOGIC & UI (Atualizado)
 // ==========================================
@@ -290,28 +452,44 @@ const TaskManager = {
     toggleTimer: (id, isTemp) => {
         const t = TaskManager.getById(id, isTemp);
         if (!t) return;
-
         if (typeof t.meu_tempo === 'undefined') t.meu_tempo = 0;
-
         const agora = new Date();
 
-        // Verifica o MEU status, não mais o da tarefa
         if (t.meu_timer_status === 'running') {
+            // --- PARANDO O TIMER (CRIAR LOG) ---
             if (t.meu_timer_last_start) {
                 const start = new Date(t.meu_timer_last_start.replace(' ', 'T'));
                 const diff = Math.floor((agora - start) / 1000);
-                t.meu_tempo += diff;
+
+                if (diff > 0) {
+                    t.meu_tempo += diff;
+                    // Cria log para o dashboard
+                    AppState.filas.time_logs.push({
+                        tarefa_id: t.id || null, // Se for temp, o backend ignora por segurança ou sync corrige
+                        segundos: diff,
+                        data_criacao: Utils.formatDateISO(agora)
+                    });
+                }
             }
             t.meu_timer_status = 'stopped';
             t.meu_timer_last_start = null;
         } else {
-            // Para OUTROS timers MEUS que estejam rodando
+            // --- INICIANDO TIMER ---
+            // Para outros timers
             AppState.tarefas.forEach(other => {
                 if (other !== t && other.meu_timer_status === 'running') {
                     if (other.meu_timer_last_start) {
                         const oStart = new Date(other.meu_timer_last_start.replace(' ', 'T'));
                         const oDiff = Math.floor((agora - oStart) / 1000);
-                        other.meu_tempo += oDiff;
+                        if (oDiff > 0) {
+                            other.meu_tempo += oDiff;
+                            // Cria log para o outro timer também
+                            AppState.filas.time_logs.push({
+                                tarefa_id: other.id || null,
+                                segundos: oDiff,
+                                data_criacao: Utils.formatDateISO(agora)
+                            });
+                        }
                     }
                     other.meu_timer_status = 'stopped';
                     other.meu_timer_last_start = null;
@@ -730,11 +908,17 @@ const ModalUI = {
 
         const inputTempo = document.getElementById('task-tempo-manual').value;
         let segundosPessoais = inputTempo ? Utils.HHMMpoParaSegundos(inputTempo) : 0;
-        const original = TaskManager.getById(realId, isTemp);
 
+        // Pega a tarefa original para manter dados que não estão no form
+        const original = idVal ? TaskManager.getById(realId, isTemp) : null;
+
+        const titulo = document.getElementById('task-titulo').value;
+        const status = document.getElementById('task-status').value;
+
+        // Objeto com dados do formulário
         const newTaskData = {
-            titulo: document.getElementById('task-titulo').value,
-            status: document.getElementById('task-status').value,
+            titulo: titulo,
+            status: status,
             prioridade: parseInt(document.getElementById('task-prioridade').value || 1),
             descricao: document.getElementById('task-descricao').value,
             link: document.getElementById('task-link').value,
@@ -742,6 +926,7 @@ const ModalUI = {
 
             // DADOS INDIVIDUAIS
             meu_tempo: segundosPessoais,
+            // Mantém o estado do timer se já existia, senão zera
             meu_timer_status: original ? original.meu_timer_status : 'stopped',
             meu_timer_last_start: original ? original.meu_timer_last_start : null,
 
@@ -752,29 +937,72 @@ const ModalUI = {
                 permissao: p.permissao || 'editor'
             }))
         };
-        // ... resto da função igual, apenas atente que agora usamos meu_tempo ...
 
         if (!idVal) {
-            // ... lógica nova tarefa ...
+            // === CRIAÇÃO DE NOVA TAREFA ===
+
+            // Define data de conclusão visual se já nascer concluída
+            const dataConclusaoVisual = (status === 'Concluída') ? Utils.formatDateISO(new Date()) : null;
+
             const nova = {
                 ...newTaskData,
-                // ...
-                meu_tempo: segundosPessoais, // Inicializa meu tempo
-                // ...
+                id: null,              // ID real virá do banco depois
+                idTemp: Date.now(),    // ID Temporário para a UI
+                sou_dono: true,
+                dono_nome: AppState.user.nome,
+                dono_foto: AppState.user.foto,
+                minha_permissao: 'dono',
+                data_conclusao: dataConclusaoVisual,
+                criado_em: Utils.formatDateISO(new Date())
             };
-            // ...
+
+            // 1. Adiciona na fila de sincronização
+            AppState.filas.novas.push(nova);
+
+            // 2. CORREÇÃO CRÍTICA: Adiciona na lista visual IMEDIATAMENTE
+            AppState.tarefas.push(nova);
+
         } else {
-            // ... lógica editar ...
+            // === EDIÇÃO DE TAREFA EXISTENTE ===
+            const idx = isTemp
+                ? AppState.tarefas.findIndex(t => t.idTemp == realId)
+                : AppState.tarefas.findIndex(t => t.id == realId);
+
             if (idx !== -1) {
-                AppState.tarefas[idx] = { ...AppState.tarefas[idx], ...newTaskData };
-                TaskManager.update(AppState.tarefas[idx], isTemp);
+                // Lógica de Data de Conclusão Otimista na Edição
+                let dataConclusaoVisual = AppState.tarefas[idx].data_conclusao;
+                if (status === 'Concluída' && AppState.tarefas[idx].status !== 'Concluída') {
+                    dataConclusaoVisual = Utils.formatDateISO(new Date());
+                } else if (status !== 'Concluída') {
+                    dataConclusaoVisual = null;
+                }
+
+                // Mescla dados antigos com novos
+                const tarefaAtualizada = {
+                    ...AppState.tarefas[idx],
+                    ...newTaskData,
+                    data_conclusao: dataConclusaoVisual
+                };
+
+                // Atualiza lista visual
+                AppState.tarefas[idx] = tarefaAtualizada;
+
+                // Atualiza filas de sync
+                TaskManager.update(tarefaAtualizada, isTemp);
             }
         }
-        // ...
+
+        // Finalização padrão
         SyncService.saveStorage();
-        SyncService.schedule();
-        TaskUI.renderList();
-        ModalUI.close();
+        SyncService.schedule(); // Agenda envio para o banco
+
+        TaskUI.renderList();    // Atualiza a tabela na tela
+        ModalUI.close();        // Fecha o modal
+
+        // Atualiza gráficos se estiverem visíveis
+        if (document.getElementById('view-dashboard').style.display !== 'none') {
+            DashboardService.load();
+        }
     },
 
     setButtons: (mode) => {
@@ -1217,6 +1445,7 @@ window.toggleFilterMenu = (e) => {
 };
 
 window.trocarAba = (aba) => {
+    if (!document.getElementById('view-tarefas')) return;
     document.querySelectorAll('.view-section').forEach(el => el.style.display = 'none');
     document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
 
@@ -1232,6 +1461,11 @@ window.trocarAba = (aba) => {
             AgendaService.loadVisual();
             AppState.ui.agendaCarregada = true;
         }
+    } else if (aba === 'dashboard') {
+        document.getElementById('view-dashboard').style.display = 'block';
+        document.getElementById('nav-dashboard').classList.add('active');
+        localStorage.setItem(CONSTANTS.STORAGE_KEYS.LAST_TAB, 'dashboard');
+        DashboardService.load(); // Carrega dados frescos
     }
 };
 
@@ -1264,6 +1498,9 @@ window.selecionarStatus = (id, isTemp, status) => {
         t.status = status;
         TaskManager.update(t, isTemp);
         TaskUI.renderList();
+        DashboardService.load();
+        if (AppState.timers.sync) clearTimeout(AppState.timers.sync);
+        SyncService.execute();
     }
 };
 window.toggleDropdown = (e, ddId, rowId) => {
@@ -1438,6 +1675,13 @@ document.addEventListener('DOMContentLoaded', () => {
             if (v.length > 4) v = v.replace(/^(\d{2})(\d{2})(\d{0,2})/, '$1:$2:$3');
             else if (v.length > 2) v = v.replace(/^(\d{2})(\d{0,2})/, '$1:$2');
             e.target.value = v;
+        });
+    }
+
+    const filterMenu = document.getElementById('filter-menu');
+    if (filterMenu) {
+        filterMenu.addEventListener('click', (e) => {
+            e.stopPropagation();
         });
     }
 

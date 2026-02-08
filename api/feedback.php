@@ -51,8 +51,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $descricaoCompleta .= "Data: " . date('d/m/Y H:i');
 
         // Cria a tarefa
-        $sql = "INSERT INTO tarefas (usuario_id, titulo, descricao, status, prioridade, tempo_total, timer_status) 
-                VALUES (?, ?, ?, 'Pendente', 1, 0, 'stopped')";
+        $sql = "INSERT INTO tarefas (usuario_id, titulo, descricao, status, prioridade) 
+        VALUES (?, ?, ?, 'Pendente', 1)";
 
         $stmtInsert = $pdo->prepare($sql);
         $stmtInsert->execute([$adminId, $tituloTarefa, $descricaoCompleta]);

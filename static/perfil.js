@@ -26,7 +26,7 @@ function carregarDados() {
             if (data.alertas_agenda) {
                 alertasAgenda = data.alertas_agenda.split(',').map(t => parseInt(t.trim())).filter(n => !isNaN(n));
             } else {
-                alertasAgenda = [5];
+                alertasAgenda = [];
             }
             renderizarTagsAlertas();
 

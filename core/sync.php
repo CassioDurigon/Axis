@@ -39,7 +39,6 @@ function atualizarParticipantes($pdo, $tarefaId, $participantes)
 {
     $novosIds = [];
     $permissoes = [];
-
     if (!empty($participantes) && is_array($participantes)) {
         foreach ($participantes as $p) {
             $uid = is_array($p) ? $p['id'] : $p;
@@ -48,7 +47,6 @@ function atualizarParticipantes($pdo, $tarefaId, $participantes)
             $permissoes[$uid] = $perm;
         }
     }
-
     $stmtGet = $pdo->prepare("SELECT usuario_id FROM tarefa_participantes WHERE tarefa_id = ?");
     $stmtGet->execute([$tarefaId]);
     $atuais = $stmtGet->fetchAll(PDO::FETCH_COLUMN);
@@ -59,9 +57,7 @@ function atualizarParticipantes($pdo, $tarefaId, $participantes)
         $stmtDel = $pdo->prepare("DELETE FROM tarefa_participantes WHERE tarefa_id = ? AND usuario_id IN ($placeholders) AND permissao != 'dono'");
         $stmtDel->execute(array_merge([$tarefaId], $remover));
     }
-
     $stmtUpsert = $pdo->prepare("INSERT INTO tarefa_participantes (tarefa_id, usuario_id, permissao) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE permissao = VALUES(permissao)");
-
     foreach ($novosIds as $uid) {
         $stmtUpsert->execute([$tarefaId, $uid, $permissoes[$uid]]);
     }
@@ -69,20 +65,41 @@ function atualizarParticipantes($pdo, $tarefaId, $participantes)
 
 // === PROCESSAMENTO ===
 
+// 1. Processar Logs de Tempo (NOVO)
+function processarTimeLogs($pdo, $uid, $logs)
+{
+    if (empty($logs))
+        return;
+    $stmt = $pdo->prepare("INSERT INTO tarefa_time_logs (tarefa_id, usuario_id, segundos, data_log, origem) VALUES (?, ?, ?, NOW(), ?)");
+
+    foreach ($logs as $log) {
+        // Validação básica
+        if (!isset($log['tarefa_id']) || !isset($log['segundos']))
+            continue;
+
+        // Se for ID temporário, tentamos mapear (mas idealmente o log só vem de tarefa criada)
+        // Por segurança, ignoramos logs de tarefas que ainda não têm ID real aqui, 
+        // mas o App.js garante o sync de criação antes.
+        if (!is_numeric($log['tarefa_id']))
+            continue;
+
+        $stmt->execute([$log['tarefa_id'], $uid, $log['segundos'], $log['origem'] ?? 'timer']);
+    }
+}
+
 function processarNovas($pdo, $uid, $listaTarefas)
 {
     if (empty($listaTarefas))
         return [];
-
     $novosIds = [];
-    $sqlInsert = "INSERT INTO tarefas (usuario_id, titulo, status, prioridade, descricao, link, data_prazo) 
-                  VALUES (:uid, :titulo, :status, :prioridade, :descricao, :link, :data_prazo)";
-    $stmt = $pdo->prepare($sqlInsert);
 
-    // Insere o dono já com o tempo e timer iniciais na tabela de participantes
+    $sqlInsert = "INSERT INTO tarefas (usuario_id, titulo, status, prioridade, descricao, link, data_prazo, data_conclusao) 
+                  VALUES (:uid, :titulo, :status, :prioridade, :descricao, :link, :data_prazo, :data_conclusao)";
+    $stmt = $pdo->prepare($sqlInsert);
     $stmtSelf = $pdo->prepare("INSERT INTO tarefa_participantes (tarefa_id, usuario_id, permissao, prioridade_pessoal, tempo_pessoal, timer_status, timer_last_start) VALUES (?, ?, 'dono', ?, ?, ?, ?)");
 
     foreach ($listaTarefas as $t) {
+        $dataConclusao = ($t['status'] === 'Concluída') ? date('Y-m-d H:i:s') : null;
         $stmt->execute([
             ':uid' => $uid,
             ':titulo' => $t['titulo'],
@@ -90,25 +107,23 @@ function processarNovas($pdo, $uid, $listaTarefas)
             ':prioridade' => $t['prioridade'],
             ':descricao' => $t['descricao'] ?? '',
             ':link' => $t['link'] ?? '',
-            ':data_prazo' => formatarData($t['data_prazo'] ?? null)
+            ':data_prazo' => formatarData($t['data_prazo'] ?? null),
+            ':data_conclusao' => $dataConclusao
         ]);
-
         $idGerado = $pdo->lastInsertId();
+        if (!$idGerado)
+            continue;
 
-        // Dados de tempo individual
         $tempo = isset($t['meu_tempo']) ? intval($t['meu_tempo']) : 0;
         $tStatus = isset($t['meu_timer_status']) ? $t['meu_timer_status'] : 'stopped';
         $tLast = isset($t['meu_timer_last_start']) ? formatarData($t['meu_timer_last_start']) : null;
 
         $stmtSelf->execute([$idGerado, $uid, $t['prioridade'], $tempo, $tStatus, $tLast]);
 
-        if (isset($t['participantes'])) {
+        if (isset($t['participantes']))
             atualizarParticipantes($pdo, $idGerado, $t['participantes']);
-        }
-
-        if (isset($t['idTemp'])) {
+        if (isset($t['idTemp']))
             $novosIds[] = ['temp' => $t['idTemp'], 'real' => $idGerado];
-        }
     }
     return $novosIds;
 }
@@ -117,29 +132,17 @@ function processarEdicoes($pdo, $uid, $listaTarefas)
 {
     if (empty($listaTarefas))
         return;
-
     $stmtCheck = $pdo->prepare("SELECT t.usuario_id as dono_id, tp.permissao FROM tarefas t LEFT JOIN tarefa_participantes tp ON t.id = tp.tarefa_id AND tp.usuario_id = ? WHERE t.id = ?");
 
-    // Updates Gerais (Dono) - REMOVIDO campos de tempo
-    $stmtOwner = $pdo->prepare("UPDATE tarefas SET titulo = :titulo, status = :status, prioridade = :prioridade, descricao = :descricao, link = :link, data_prazo = :data_prazo WHERE id = :id");
+    $stmtOwner = $pdo->prepare("UPDATE tarefas SET titulo = :titulo, status = :status, prioridade = :prioridade, descricao = :descricao, link = :link, data_prazo = :data_prazo, data_conclusao = CASE WHEN :status2 = 'Concluída' AND (status != 'Concluída' OR data_conclusao IS NULL) THEN NOW() WHEN :status3 != 'Concluída' THEN NULL ELSE data_conclusao END WHERE id = :id");
 
-    // Update INDIVIDUAL (Prioridade, Tempo, Timer) na tabela de RELACIONAMENTO
-    $stmtPartUpdate = $pdo->prepare("
-        UPDATE tarefa_participantes 
-        SET prioridade_pessoal = ?, 
-            tempo_pessoal = ?, 
-            timer_status = ?, 
-            timer_last_start = ? 
-        WHERE tarefa_id = ? AND usuario_id = ?
-    ");
-
+    $stmtPartUpdate = $pdo->prepare("UPDATE tarefa_participantes SET prioridade_pessoal = ?, tempo_pessoal = ?, timer_status = ?, timer_last_start = ? WHERE tarefa_id = ? AND usuario_id = ?");
     $stmtDesc = $pdo->prepare("UPDATE tarefas SET descricao = ? WHERE id = ?");
-    $stmtStatus = $pdo->prepare("UPDATE tarefas SET status = ? WHERE id = ?");
+    $stmtStatus = $pdo->prepare("UPDATE tarefas SET status = ?, data_conclusao = CASE WHEN ? = 'Concluída' AND (status != 'Concluída' OR data_conclusao IS NULL) THEN NOW() WHEN ? != 'Concluída' THEN NULL ELSE data_conclusao END WHERE id = ?");
 
     foreach ($listaTarefas as $t) {
         if (empty($t['id']))
             continue;
-
         $stmtCheck->execute([$uid, $t['id']]);
         $meta = $stmtCheck->fetch(PDO::FETCH_ASSOC);
         if (!$meta)
@@ -148,14 +151,11 @@ function processarEdicoes($pdo, $uid, $listaTarefas)
         $isOwner = ($meta['dono_id'] == $uid);
         $permissao = $meta['permissao'] ?? 'leitor';
 
-        // --- ATUALIZAÇÃO INDIVIDUAL (Todos os usuários) ---
-        // Se vier dados de tempo/prioridade, atualiza na tabela tp
         if (isset($t['prioridade']) || isset($t['meu_tempo'])) {
             $prio = isset($t['prioridade']) ? $t['prioridade'] : 1;
             $tempo = isset($t['meu_tempo']) ? intval($t['meu_tempo']) : 0;
             $tStatus = isset($t['meu_timer_status']) ? $t['meu_timer_status'] : 'stopped';
             $tLast = isset($t['meu_timer_last_start']) ? formatarData($t['meu_timer_last_start']) : null;
-
             $stmtPartUpdate->execute([$prio, $tempo, $tStatus, $tLast, $t['id'], $uid]);
         }
 
@@ -163,6 +163,8 @@ function processarEdicoes($pdo, $uid, $listaTarefas)
             $stmtOwner->execute([
                 ':titulo' => $t['titulo'],
                 ':status' => $t['status'],
+                ':status2' => $t['status'],
+                ':status3' => $t['status'],
                 ':prioridade' => $t['prioridade'],
                 ':descricao' => $t['descricao'] ?? '',
                 ':link' => $t['link'] ?? '',
@@ -172,19 +174,17 @@ function processarEdicoes($pdo, $uid, $listaTarefas)
             if (isset($t['participantes']))
                 atualizarParticipantes($pdo, $t['id'], $t['participantes']);
         } else {
-            // Colaborador
             if (isset($t['participantes']) && is_array($t['participantes'])) {
                 $idsEnviados = array_map(function ($p) {
                     return is_array($p) ? $p['id'] : $p; }, $t['participantes']);
-                if (!in_array($uid, $idsEnviados)) {
+                if (!in_array($uid, $idsEnviados))
                     $pdo->prepare("DELETE FROM tarefa_participantes WHERE tarefa_id = ? AND usuario_id = ?")->execute([$t['id'], $uid]);
-                }
             }
             if ($permissao === 'editor') {
                 if (isset($t['descricao']))
                     $stmtDesc->execute([$t['descricao'], $t['id']]);
                 if (isset($t['status']))
-                    $stmtStatus->execute([$t['status'], $t['id']]);
+                    $stmtStatus->execute([$t['status'], $t['status'], $t['status'], $t['id']]);
             }
         }
     }
@@ -206,6 +206,7 @@ function processarDelecoes($pdo, $uid, $listaIds)
 try {
     $pdo->beginTransaction();
     $novosIdsMap = processarNovas($pdo, $usuario_id, $dados['novas'] ?? []);
+    processarTimeLogs($pdo, $usuario_id, $dados['time_logs'] ?? []); // NOVA CHAMADA
     processarEdicoes($pdo, $usuario_id, $dados['editadas'] ?? []);
     processarDelecoes($pdo, $usuario_id, $dados['deletadas'] ?? []);
     $pdo->commit();

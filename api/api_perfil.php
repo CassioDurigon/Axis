@@ -34,7 +34,7 @@ if ($method === 'GET') {
     echo json_encode([
         'nome' => $user['nome'],
         'foto' => $user['foto_url'],
-        'alertas_agenda' => $user['alertas_agenda'] ?? '5',
+        'alertas_agenda' => $user['alertas_agenda'] ?? '',
         'horarios' => $horarios,
         'lembretes' => $lembretes // Retorna junto
     ]);
@@ -49,7 +49,7 @@ if ($method === 'POST') {
 
         // 1. Atualiza Usuário (Nome e Alertas)
         if (isset($data['nome'])) {
-            $alertas = isset($data['alertas_agenda']) ? $data['alertas_agenda'] : '5';
+            $alertas = isset($data['alertas_agenda']) ? $data['alertas_agenda'] : '';
             $alertas = preg_replace('/[^0-9,]/', '', $alertas);
 
             $stmt = $pdo->prepare("UPDATE usuarios SET nome = ?, alertas_agenda = ? WHERE id = ?");
