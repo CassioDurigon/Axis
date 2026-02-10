@@ -1,6 +1,6 @@
 <?php
 // Defina a versão atual
-define('AXIS_VERSION', '3.1.1');
+define('AXIS_VERSION', '3.2.1');
 
 $releaseNotes = [
     "Ajustado e melhorado o sistema de notificações",

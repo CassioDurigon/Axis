@@ -156,6 +156,24 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
 
 <body class="sidebar-closed">
     <div id="update-notification" class="update-overlay hidden">
+        <div class="update-card">
+            <div class="update-icon-wrapper">
+                <i class="fa-solid fa-rocket"></i>
+            </div>
+            <h2 class="update-title">Nova Versão Disponível!</h2>
+            <p class="update-text">
+                Uma nova versão do Axis foi detectada.<br>
+                Confira as novidades abaixo:
+            </p>
+
+            <ul id="update-notes-list" class="update-notes-container">
+                <li>Carregando notas da versão...</li>
+            </ul>
+
+            <button onclick="window.forceSystemReload()" class="btn-primary btn-update-large">
+                <i class="fa-solid fa-rotate"></i> Atualizar Agora
+            </button>
+        </div>
     </div>
 
     <header class="top-header">
