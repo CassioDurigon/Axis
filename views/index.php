@@ -54,9 +54,25 @@ if ($pdo) {
     }
 }
 
-$userNome = $_SESSION['user_nome'] ?? 'Usuário';
-$userFoto = $_SESSION['user_foto'] ?? null;
+if ($pdo) {
+    $stmtU = $pdo->prepare("SELECT nome, foto_url FROM usuarios WHERE id = ?");
+    $stmtU->execute([$usuario_id]);
+    $userDb = $stmtU->fetch(PDO::FETCH_ASSOC);
+
+    if ($userDb) {
+        $userNome = $userDb['nome'];
+        $userFoto = $userDb['foto_url'];
+    } else {
+        $userNome = $_SESSION['user_nome'] ?? 'Usuário';
+        $userFoto = $_SESSION['user_foto'] ?? null;
+    }
+} else {
+    $userNome = $_SESSION['user_nome'] ?? 'Usuário';
+    $userFoto = $_SESSION['user_foto'] ?? null;
+}
+
 $userInicial = strtoupper(substr($userNome, 0, 1));
+
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -353,12 +369,20 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                 </div>
 
                 <div class="agenda-calendar-column">
-                    <div class="calendar-header-wrapper">
-                        <div class="calendar-controls">
+                    <div class="calendar-header-wrapper"
+                        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                        <div class="calendar-controls" style="width: fit-content;">
                             <button onclick="mudarMes(-1)"><i class="fa-solid fa-chevron-left"></i></button>
-                            <span id="calendar-current-month">Mês Ano</span>
+                            <span id="calendar-current-month"
+                                style="width: 130px; display:inline-block; text-align:center;">Mês Ano</span>
                             <button onclick="mudarMes(1)"><i class="fa-solid fa-chevron-right"></i></button>
                         </div>
+
+                        <a href="https://calendar.google.com" target="_blank" class="btn-secondary"
+                            style="text-decoration: none; font-size: 12px; padding: 6px 12px; display: flex; align-items: center; gap: 6px; height: 28px;">
+                            <i class="fa-brands fa-google"></i> Google Agenda <i
+                                class="fa-solid fa-up-right-from-square"></i>
+                        </a>
                     </div>
 
                     <div class="calendar-grid-header">

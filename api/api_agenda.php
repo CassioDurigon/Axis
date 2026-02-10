@@ -1,15 +1,13 @@
 <?php
-// api/api_agenda.php - Versão Híbrida Corrigida (Local + Google)
+// api/api_agenda.php - Versão Corrigida Final
 ini_set('display_errors', 0);
 header('Content-Type: application/json');
 set_time_limit(45);
 
-// Define Fuso Horário
 date_default_timezone_set('America/Sao_Paulo');
 
 require '../config/db_connect.php';
 require '../config/session_config.php';
-// Inclui config do Google se existir, para evitar erro fatal
 if (file_exists('../config/config_google.php')) {
     include_once '../config/config_google.php';
 }
@@ -23,14 +21,11 @@ $userId = $_SESSION['user_id'];
 $eventosCombinados = [];
 
 // ==========================================
-// 1. DEFINIÇÃO DE DATAS (JANELA DE TEMPO)
+// 1. DEFINIÇÃO DE DATAS
 // ==========================================
 try {
-    // Tenta pegar do GET ou usa hoje/amanhã como padrão
     $startStr = $_GET['start'] ?? 'today midnight';
     $endStr = $_GET['end'] ?? 'tomorrow midnight';
-
-    // Garante formato correto
     $startDateTime = new DateTime($startStr);
     $endDateTime = new DateTime($endStr);
 } catch (Exception $e) {
@@ -39,11 +34,9 @@ try {
 }
 
 // ==========================================
-// 2. BUSCA TAREFAS LOCAIS (AXIS) - PRIORIDADE!
+// 2. BUSCA TAREFAS LOCAIS (AXIS)
 // ==========================================
 try {
-    // SQL Ajustada: Busca tarefas do usuário ou que ele participa.
-    // Usa LEFT JOIN para pegar a prioridade PESSOAL dele, se existir.
     $sqlAxis = "
         SELECT t.id, t.titulo, t.data_prazo, t.status,
                COALESCE(tp.prioridade_pessoal, t.prioridade) as prioridade_efetiva
@@ -56,8 +49,8 @@ try {
 
     $stmt = $pdo->prepare($sqlAxis);
     $stmt->execute([
-        $userId, // Para o JOIN (prioridade pessoal)
-        $userId, // Para o WHERE (dono)
+        $userId,
+        $userId,
         $startDateTime->format('Y-m-d H:i:s'),
         $endDateTime->format('Y-m-d H:i:s')
     ]);
@@ -66,59 +59,63 @@ try {
 
     foreach ($tarefasLocais as $t) {
         $dt = new DateTime($t['data_prazo']);
-        $ts = $dt->getTimestamp();
+        $inicio = $dt->getTimestamp();
 
-        // Formatação visual
-        $horaInicio = $dt->format('H:i');
-        $dt->modify('+1 hour'); // Duração simulada de 1h
-        $horaFim = $dt->format('H:i');
+        // Simula duração de 1h para tarefas
+        $dtFim = clone $dt;
+        $dtFim->modify('+1 hour');
+        $fim = $dtFim->getTimestamp();
 
-        // Cores baseadas na Prioridade Efetiva (Pessoal)
+        // Cores baseadas na Prioridade
         $prio = (int) $t['prioridade_efetiva'];
-        $cor = '#4f46e5'; // Padrão: Roxo (Prioridade 3 ou sem)
+        $cor = '#4f46e5';
         if ($prio === 1)
-            $cor = '#ef4444'; // Alta: Vermelho
+            $cor = '#ef4444';
         if ($prio === 2)
-            $cor = '#f59e0b'; // Média: Laranja
+            $cor = '#f59e0b';
 
-        // Estado (Atrasado ou Futuro)
-        $agora = time();
-        $estado = ($ts < $agora) ? 'atrasado' : 'futuro';
-        $minutosRestantes = floor(($ts - $agora) / 60);
+        // Cálculo de Minutos Restantes (Local)
+        $agoraTs = time();
+        $minutosRestantes = floor(($inicio - $agoraTs) / 60);
+
+        // Estado
+        if ($agoraTs > $fim) {
+            $estado = 'encerrado';
+        } else if ($agoraTs >= $inicio && $agoraTs <= $fim) {
+            $estado = 'ocorrendo';
+        } else {
+            $estado = 'futuro';
+        }
 
         $eventosCombinados[] = [
-            'id' => 'task_' . $t['id'],
-            'titulo' => '[Tarefa] ' . $t['titulo'],
-            'inicio' => $horaInicio,
-            'fim' => $horaFim,
-            'timestamp' => $ts,
-            'data_iso' => date('Y-m-d', $ts),
+            'id' => 'local_' . $t['id'], // ID único para não conflitar
+            'titulo' => $t['titulo'],
+            'inicio' => $dt->format('H:i'),
+            'fim' => $dtFim->format('H:i'),
+            'timestamp' => $inicio,
+            'data_iso' => $dt->format('Y-m-d'),
             'is_all_day' => false,
             'minutos_restantes' => (int) $minutosRestantes,
             'estado' => $estado,
-            'link' => '#', // Futuramente abrir modal
-            'origem' => 'Axis',
+            'link' => '#',
+            'origem' => 'Tarefas',
             'cor' => $cor
         ];
     }
 } catch (Exception $e) {
-    // Falha silenciosa no banco local para não quebrar tudo
 }
 
 // ==========================================
-// 3. BUSCA GOOGLE CALENDAR (OPCIONAL)
+// 3. BUSCA GOOGLE CALENDAR
 // ==========================================
-// Verifica se tem token. Se não tiver, NÃO TRAVA, apenas pula.
 $stmtToken = $pdo->prepare("SELECT google_access_token, google_refresh_token, token_expires_in FROM usuarios WHERE id = ?");
 $stmtToken->execute([$userId]);
 $tokens = $stmtToken->fetch(PDO::FETCH_ASSOC);
 
-// Só executa bloco Google se tiver token E as constantes estiverem definidas
 if ($tokens && !empty($tokens['google_access_token']) && defined('GOOGLE_CLIENT_ID')) {
-
     $accessToken = $tokens['google_access_token'];
 
-    // --- Lógica de Refresh Token (Resumida) ---
+    // Refresh Token
     if (strtotime($tokens['token_expires_in']) < time() + 60) {
         if (!empty($tokens['google_refresh_token'])) {
             $ch = curl_init('https://oauth2.googleapis.com/token');
@@ -142,7 +139,7 @@ if ($tokens && !empty($tokens['google_access_token']) && defined('GOOGLE_CLIENT_
         }
     }
 
-    // --- Busca Calendários ---
+    // Busca Lista de Calendários
     $chList = curl_init('https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=reader');
     curl_setopt($chList, CURLOPT_HTTPHEADER, ['Authorization: Bearer ' . $accessToken]);
     curl_setopt($chList, CURLOPT_RETURNTRANSFER, true);
@@ -165,12 +162,11 @@ if ($tokens && !empty($tokens['google_access_token']) && defined('GOOGLE_CLIENT_
             }
         }
     }
-    // Fallback se não achar calendários mas tiver token
     if (empty($calendars)) {
         $calendars[] = ['id' => 'primary', 'color' => '#4f46e5', 'summary' => 'Google'];
     }
 
-    // --- Busca Eventos (Multi-cURL) ---
+    // Busca Eventos
     $mh = curl_multi_init();
     $curlHandles = [];
     $timeMin = $startDateTime->format('c');
@@ -207,13 +203,15 @@ if ($tokens && !empty($tokens['google_access_token']) && defined('GOOGLE_CLIENT_
                         continue;
 
                     $isAllDay = !isset($event['start']['dateTime']);
-                    $dtAgora = new DateTime();
+                    $agoraTs = time();
 
                     if ($isAllDay) {
                         $inicio = strtotime($event['start']['date']);
                         $fim = strtotime($event['end']['date']) - 1;
                         $horaFormatada = 'Dia todo';
                         $horaFimFormatada = '';
+                        // Para dia todo, consideramos 'agora' apenas se for o dia exato
+                        $minutosRestantes = floor(($inicio - $agoraTs) / 60);
                     } else {
                         $dtInicio = new DateTime($event['start']['dateTime']);
                         $dtFim = isset($event['end']['dateTime']) ? new DateTime($event['end']['dateTime']) : clone $dtInicio;
@@ -224,9 +222,19 @@ if ($tokens && !empty($tokens['google_access_token']) && defined('GOOGLE_CLIENT_
                         $fim = $dtFim->getTimestamp();
                         $horaFormatada = $dtInicio->format('H:i');
                         $horaFimFormatada = $dtFim->format('H:i');
+
+                        // CÁLCULO DE MINUTOS REAIS DO GOOGLE
+                        $minutosRestantes = floor(($inicio - $agoraTs) / 60);
                     }
 
-                    $estado = ($dtAgora->getTimestamp() > $fim) ? 'encerrado' : 'futuro';
+                    // Define estado
+                    if ($agoraTs > $fim) {
+                        $estado = 'encerrado';
+                    } else if ($agoraTs >= $inicio && $agoraTs <= $fim) {
+                        $estado = 'ocorrendo';
+                    } else {
+                        $estado = 'futuro';
+                    }
 
                     $eventosCombinados[] = [
                         'id' => $event['id'],
@@ -236,7 +244,10 @@ if ($tokens && !empty($tokens['google_access_token']) && defined('GOOGLE_CLIENT_
                         'timestamp' => $inicio,
                         'data_iso' => date('Y-m-d', $inicio),
                         'is_all_day' => $isAllDay,
-                        'minutos_restantes' => 0, // Simplificado para Google
+
+                        // CORREÇÃO APLICADA AQUI: Envia o cálculo real
+                        'minutos_restantes' => (int) $minutosRestantes,
+
                         'estado' => $estado,
                         'link' => $event['htmlLink'] ?? '#',
                         'origem' => $calMeta['summary'],
@@ -252,7 +263,7 @@ if ($tokens && !empty($tokens['google_access_token']) && defined('GOOGLE_CLIENT_
 }
 
 // ==========================================
-// 4. ORDENAÇÃO E SAÍDA FINAL
+// 4. ORDENAÇÃO E SAÍDA
 // ==========================================
 usort($eventosCombinados, function ($a, $b) {
     return $a['timestamp'] <=> $b['timestamp'];

@@ -273,43 +273,6 @@ const SyncService = {
     }
 };
 
-const NotificationService = {
-    requestPermission: () => {
-        if ("Notification" in window && Notification.permission !== "granted") {
-            Notification.requestPermission();
-        }
-    },
-
-    send: (title, body, tag = null) => {
-        if (Notification.permission === "granted") {
-            new Notification(title, {
-                body: body,
-                icon: '/assets/img/logo.svg',
-                tag: tag,
-                requireInteraction: true
-            });
-        }
-    },
-
-    checkDeadlines: () => {
-        const agora = new Date();
-        AppState.tarefas.forEach(t => {
-            if (t.data_prazo && t.status !== 'Concluída') {
-                const idRef = t.id || t.idTemp;
-                if (!AppState.ui.notificacoesEnviadas.includes(idRef)) {
-                    const prazo = new Date(t.data_prazo.replace(' ', 'T'));
-                    const diff = prazo - agora;
-                    // Venceu ou vence em 2 min
-                    if (diff <= 0 && diff > -120000) {
-                        NotificationService.send("Axis - Prazo", `A tarefa "${t.titulo}" venceu!`);
-                        AppState.ui.notificacoesEnviadas.push(idRef);
-                    }
-                }
-            }
-        });
-    }
-};
-
 const DashboardService = {
     load: async () => {
         try {
@@ -1141,20 +1104,33 @@ const AgendaService = {
 
     getStatusBadge: (ev, cor, corTexto) => {
         if (ev.estado === 'encerrado') return `<span class="badge-encerrado">Encerrado</span>`;
-        if (ev.estado === 'ocorrendo') return `<span class="status-badge bg-em-andamento" style="font-size:10px; width:auto; padding:2px 8px;">Agora</span>`;
 
+        let minutos = 0;
         if (!ev.is_all_day) {
-            // Se já vier calculado do PHP, usa. Se não, calcula aqui.
-            const minutos = (ev.minutos_restantes !== undefined) ? parseInt(ev.minutos_restantes) : AgendaService.calcularMinutosReais(ev);
-
-            if (minutos <= 0 && minutos > -60) return `<span class="status-badge bg-em-andamento" style="font-size:10px; width:auto; padding:2px 8px;">Agora</span>`;
-            if (minutos > 0 && minutos < 60) {
-                return `<span style="font-size:11px; color:${corTexto}; background:${Utils.hexToRgbaSafe(cor, 0.15)}; padding:2px 8px; border-radius:4px; font-weight:600;">Em ${minutos} min</span>`;
-            }
+            // Garante o cálculo correto
+            minutos = (ev.minutos_restantes !== undefined) ? parseInt(ev.minutos_restantes) : AgendaService.calcularMinutosReais(ev);
         }
+
+        // REGRA 1: FUTURO (Se falta 1 minuto ou mais)
+        // Alterado de > 2 para > 0. Assim, "Falta 1 min" aparece como tempo, não como "Agora".
+        if (!ev.is_all_day && minutos > 0) {
+            // REGRA 2: SEMPRE MINUTOS
+            // Removemos a conversão de horas. Vai mostrar "Em 65 min", "Em 120 min", etc.
+            let tempoTexto = `Em ${minutos} min`;
+
+            // Mantém o visual de tag colorida
+            return `<span style="font-size:11px; color:${corTexto}; background:${Utils.hexToRgbaSafe(cor, 0.15)}; padding:2px 8px; border-radius:4px; font-weight:600; border: 1px solid ${Utils.hexToRgbaSafe(cor, 0.2)};">${tempoTexto}</span>`;
+        }
+
+        // REGRA 3: AGORA
+        // Só exibe "Agora" se minutos <= 0 (chegou a hora ou passou um pouco)
+        // Mantemos a verificação do backend 'ocorrendo' como fallback, mas respeitamos o cálculo matemático primeiro.
+        if (ev.estado === 'ocorrendo' || (!ev.is_all_day && minutos <= 0 && minutos > -60)) {
+            return `<span class="status-badge bg-em-andamento" style="font-size:10px; width:auto; padding:2px 8px;">Agora</span>`;
+        }
+
         return '';
     },
-
     loadMonthGrid: () => {
         const container = document.getElementById('calendar-grid-days');
         const title = document.getElementById('calendar-current-month');
@@ -1414,7 +1390,141 @@ const FeedbackUI = {
 };
 
 // ==========================================
-// 9. INITIALIZATION & GLOBAL BINDINGS
+// 9. NOTIFICATION SERVICE (Business Rules)
+// ==========================================
+const NotificationService = {
+    audioAlert: new Audio('../assets/sounds/alert.mp3'),
+
+    init: () => {
+        if ("Notification" in window && Notification.permission !== "granted") {
+            Notification.requestPermission();
+        }
+        // Verifica a cada 30 segundos para garantir precisão no minuto
+        setInterval(NotificationService.checkAll, 30000);
+        setTimeout(NotificationService.checkAll, 2000);
+    },
+
+    send: (title, body, tag, icon = null) => {
+        if (Notification.permission === "granted") {
+            // NotificationService.audioAlert.play().catch(() => {});
+            new Notification(title, {
+                body: body,
+                icon: icon || '../assets/img/logo.svg',
+                tag: tag,
+                requireInteraction: true
+            });
+        }
+    },
+
+    // --- REGRA 0: HORÁRIO DE TRABALHO ---
+    // Retorna o objeto do horário atual se estiver trabalhando, ou null se estiver fora.
+    getCurrentWorkShift: () => {
+        if (!AppState.user.horarios || AppState.user.horarios.length === 0) return true; // Se não configurou, assume livre
+
+        const agora = new Date();
+        const diaSemana = agora.getDay(); // 0 = Domingo, 1 = Segunda...
+
+        // Formata hora atual para HH:MM:SS para comparar string
+        const horaAtual = agora.toTimeString().split(' ')[0];
+
+        // Busca se existe alguma faixa de horário ativa AGORA
+        return AppState.user.horarios.find(h => {
+            // Nota: O banco salva dia_semana compatível com JS (0-6) ou precisa converter?
+            // Baseado no seu perfil.js, parece estar salvando 0-6. Vamos garantir conversão.
+            return parseInt(h.dia_semana) === diaSemana &&
+                horaAtual >= h.horario_inicio &&
+                horaAtual <= h.horario_fim;
+        });
+    },
+
+    checkAll: async () => {
+        const agora = new Date();
+
+        // 1. BLOQUEIO GLOBAL: Se não estiver em horário de trabalho, não notifica NADA.
+        const turnoAtual = NotificationService.getCurrentWorkShift();
+        if (!turnoAtual && AppState.user.horarios.length > 0) {
+            return;
+        }
+
+        const jaNotificados = AppState.ui.notificacoesEnviadas;
+
+        // --- 2. TAREFAS (Exatamente na hora) ---
+        AppState.tarefas.forEach(t => {
+            if (t.data_prazo && t.status !== 'Concluída') {
+                const prazo = new Date(t.data_prazo.replace(' ', 'T'));
+                const diffMs = prazo - agora;
+                const diffMin = Math.floor(diffMs / 60000);
+
+                const idRef = `task_prazo_${t.id || t.idTemp}_${prazo.getTime()}`;
+
+                if (diffMin === 0 && !jaNotificados.includes(idRef)) {
+                    NotificationService.send("📅 Prazo de Tarefa", `A tarefa "${t.titulo}" vence agora!`, idRef);
+                    AppState.ui.notificacoesEnviadas.push(idRef);
+                }
+            }
+        });
+
+        // --- 3. AGENDA (X minutos antes) ---
+        try {
+            const hojeIso = Utils.getLocalISODate();
+            const resAgenda = await fetch(`../api/api_agenda.php?start=${hojeIso}&end=${hojeIso} 23:59:59`);
+            const eventos = await resAgenda.json();
+
+            const alertasConfig = AppState.user.alertas_agenda
+                ? AppState.user.alertas_agenda.split(',').map(n => parseInt(n))
+                : [10];
+
+            eventos.forEach(ev => {
+                if (ev.estado !== 'encerrado') {
+                    let minutos = ev.minutos_restantes;
+                    if (minutos === undefined) minutes = AgendaService.calcularMinutosReais(ev);
+
+                    if (alertasConfig.includes(minutos)) {
+                        const idRef = `agenda_${ev.id}_${minutos}min`;
+
+                        if (!jaNotificados.includes(idRef)) {
+                            NotificationService.send("⏰ " + ev.titulo, `Começa em ${minutos} minutos.`, idRef);
+                            AppState.ui.notificacoesEnviadas.push(idRef);
+                        }
+                    }
+                }
+            });
+        } catch (e) { console.warn("Erro notify agenda", e); }
+
+        // --- 4. LEMBRETES RECORRENTES (Ajustado) ---
+        if (AppState.user.lembretes && turnoAtual !== true) {
+            const [hInicio, mInicio] = turnoAtual.horario_inicio.split(':').map(Number);
+            const dataInicioTurno = new Date();
+            dataInicioTurno.setHours(hInicio, mInicio, 0, 0);
+
+            const minutosDesdeInicio = Math.floor((agora - dataInicioTurno) / 60000);
+
+            if (minutosDesdeInicio > 0) {
+                AppState.user.lembretes.forEach(l => {
+                    let intervaloMinutos = parseInt(l.valor);
+                    if (l.tipo === 'horas') intervaloMinutos = intervaloMinutos * 60;
+                    if (l.tipo === 'dias') return;
+
+                    if (minutosDesdeInicio % intervaloMinutos === 0) {
+                        const idRef = `lembrete_${l.id}_${turnoAtual.horario_inicio}_${minutosDesdeInicio}`;
+
+                        if (!jaNotificados.includes(idRef)) {
+                            // --- AQUI ESTÁ A MUDANÇA ---
+                            // Título: l.titulo (ex: "Beber água")
+                            // Corpo: "Lembrete Recorrente"
+                            NotificationService.send("🔔 " + l.titulo, "Lembrete Recorrente do Axis", idRef);
+
+                            AppState.ui.notificacoesEnviadas.push(idRef);
+                        }
+                    }
+                });
+            }
+        }
+    }
+};
+
+// ==========================================
+// 10. INITIALIZATION & GLOBAL BINDINGS
 // ==========================================
 
 // Version Control
@@ -1638,7 +1748,6 @@ window.forceSystemReload = () => {
 
 // --- APP STARTUP ---
 document.addEventListener('DOMContentLoaded', () => {
-    NotificationService.requestPermission();
 
     // Load Initial Data from PHP Injection
     if (window.tarefasIniciais) {
@@ -1654,6 +1763,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Initialize Components
     SyncService.check();
+    NotificationService.init();
     TaskUI.renderList();
     AgendaService.init();
     VersionService.init();
@@ -1702,41 +1812,96 @@ document.addEventListener('DOMContentLoaded', () => {
     // Load Profile & Reminders
     fetch('../api/api_perfil.php').then(r => r.json()).then(d => {
         if (d) {
-            AppState.user = { ...AppState.user, ...d };
+            AppState.user = {
+                ...AppState.user,
+                ...d,
+                // Mapeia lembretes para ficar fácil de ler no NotificationService
+                lembretes: d.lembretes ? d.lembretes.map(l => ({
+                    id: l.id,
+                    titulo: l.titulo,
+                    valor: parseInt(l.frequencia_valor),
+                    tipo: l.frequencia_tipo
+                })) : []
+            };
+
             const av = document.getElementById('header-avatar');
             const nm = document.getElementById('header-nome');
             if (nm) nm.textContent = d.nome;
             if (av && d.foto) av.innerHTML = `<img src="${d.foto}" class="avatar-img">`;
+
+            // Força uma verificação de notificação assim que carregar o perfil
+            NotificationService.checkAll();
         }
     });
 
     // Start Intervals
     setInterval(SyncService.fetchRemote, CONSTANTS.HEARTBEAT_INTERVAL);
-    setInterval(NotificationService.checkDeadlines, 30000);
-    setInterval(AgendaService.checkBackgroundAlerts, 60000);
+    // UI Timer Update & Status Icon (A cada 1 segundo)
     setInterval(() => {
-        // UI Timer Update (Every second)
         const agora = new Date();
+
+        // --- 1. ATUALIZA ÍCONE DE STATUS (💼 vs 💤) ---
+        const nameEl = document.getElementById('header-nome');
+        if (nameEl) {
+            let iconEl = document.getElementById('user-status-icon');
+
+            // Cria o elemento do ícone se ele ainda não existir
+            if (!iconEl) {
+                iconEl = document.createElement('span');
+                iconEl.id = 'user-status-icon';
+                iconEl.style.marginLeft = '8px';
+                iconEl.style.fontSize = '16px'; // Tamanho ideal para o emoji
+                iconEl.style.cursor = 'help';   // Cursor de interrogação para indicar que tem dica
+
+                // Insere LOGO APÓS o elemento do nome
+                if (nameEl.nextSibling) {
+                    nameEl.parentNode.insertBefore(iconEl, nameEl.nextSibling);
+                } else {
+                    nameEl.parentNode.appendChild(iconEl);
+                }
+            }
+
+            // Verifica status usando o serviço de notificação
+            const turnoAtual = NotificationService.getCurrentWorkShift();
+            const isWorking = !!turnoAtual; // Converte para booleano (true se trabalhando/sem config, false se folga)
+
+            if (isWorking) {
+                // Modo Trabalho: Notificações ATIVAS
+                if (iconEl.dataset.status !== 'working') {
+                    iconEl.innerHTML = '💼';
+                    iconEl.title = "Horário de trabalho: Notificações Ativas";
+                    iconEl.style.opacity = '1';
+                    iconEl.dataset.status = 'working';
+                }
+            } else {
+                // Modo Descanso: Notificações PAUSADAS
+                if (iconEl.dataset.status !== 'sleeping') {
+                    iconEl.innerHTML = '💤';
+                    iconEl.title = "Fora do expediente: Notificações Pausadas";
+                    iconEl.style.opacity = '0.7'; // Levemente transparente para não poluir
+                    iconEl.dataset.status = 'sleeping';
+                }
+            }
+        }
+
+        // --- 2. ATUALIZA CRONÔMETROS DAS TAREFAS (Mantido) ---
         AppState.tarefas.forEach(t => {
-            // *** CORREÇÃO: Verifica MEU_TIMER_STATUS e MEU_TIMER_LAST_START ***
             if (t.meu_timer_status === 'running' && t.meu_timer_last_start) {
                 const el = document.getElementById(`timer-txt-${t.id || t.idTemp}`);
                 if (el) {
                     const diff = Math.floor((agora - new Date(t.meu_timer_last_start.replace(' ', 'T'))) / 1000);
-                    // Soma MEU_TEMPO com a diferença
                     const total = (parseInt(t.meu_tempo) || 0) + (isNaN(diff) ? 0 : diff);
                     el.textContent = Utils.segundosParaHHMM(total);
                 }
             }
         });
 
-        // Modal Timer Update
+        // --- 3. ATUALIZA TIMER DO MODAL (Mantido) ---
         const badge = document.getElementById('modal-timer-badge');
         if (badge && badge.classList.contains('running')) {
             const t = TaskManager.getById(badge.dataset.taskId, badge.dataset.isTemp === 'true');
-            if (t && t.meu_timer_last_start) { // Verifica MEU last start
+            if (t && t.meu_timer_last_start) {
                 const diff = Math.floor((agora - new Date(t.meu_timer_last_start.replace(' ', 'T'))) / 1000);
-                // Soma MEU_TEMPO
                 badge.textContent = '⏱ ' + Utils.segundosParaHHMM((parseInt(t.meu_tempo) || 0) + diff);
             }
         }
