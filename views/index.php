@@ -13,7 +13,12 @@ $tarefasDoBanco = [];
 
 if ($pdo) {
     try {
-        // Query atualizada para pegar tempo individual
+        // 1. Busca TODAS as tags do usuário (para o filtro e modal)
+        $stmtTagsInit = $pdo->prepare("SELECT id, nome, cor FROM tags WHERE usuario_id = ? ORDER BY nome ASC");
+        $stmtTagsInit->execute([$usuario_id]);
+        $tagsIniciais = $stmtTagsInit->fetchAll(PDO::FETCH_ASSOC);
+
+        // 2. Query Principal das Tarefas
         $sql = "
             SELECT t.*, 
                u.nome AS dono_nome, 
@@ -36,6 +41,7 @@ if ($pdo) {
         $stmt->execute([$usuario_id, $usuario_id, $usuario_id, $usuario_id]);
         $tarefasDoBanco = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
+        // 3. Loop para popular Participantes E Tags (CORREÇÃO AQUI)
         foreach ($tarefasDoBanco as &$tarefa) {
             $tarefa['prioridade'] = $tarefa['prioridade_exibicao'];
             if ($tarefa['sou_dono']) {
@@ -43,14 +49,26 @@ if ($pdo) {
             } elseif (!$tarefa['minha_permissao']) {
                 $tarefa['minha_permissao'] = 'leitor';
             }
+            
             // Participantes
             $stmtPart = $pdo->prepare("SELECT u.id, u.nome, u.foto_url, tp.permissao FROM tarefa_participantes tp JOIN usuarios u ON tp.usuario_id = u.id WHERE tp.tarefa_id = ?");
             $stmtPart->execute([$tarefa['id']]);
             $tarefa['participantes'] = $stmtPart->fetchAll(PDO::FETCH_ASSOC);
+
+            // [NOVO] Tags da Tarefa (Faltava isso aqui!)
+            $stmtTaskTags = $pdo->prepare("
+                SELECT tg.id, tg.nome, tg.cor 
+                FROM tarefa_tags tt
+                JOIN tags tg ON tt.tag_id = tg.id
+                WHERE tt.tarefa_id = ? AND tg.usuario_id = ?
+            ");
+            $stmtTaskTags->execute([$tarefa['id'], $usuario_id]);
+            $tarefa['tags'] = $stmtTaskTags->fetchAll(PDO::FETCH_ASSOC);
         }
 
     } catch (Exception $e) {
         $tarefasDoBanco = [];
+        $tagsIniciais = [];
     }
 }
 
@@ -357,6 +375,8 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                         id="header-prioridade">Prioridade <span class="sort-icon">▲</span></div>
                     <div class="col-nome sortable" onclick="alterarOrdenacao('titulo')" id="header-titulo">Nome <span
                             class="sort-icon">⇅</span></div>
+                    <div class="col-tag sortable" onclick="alterarOrdenacao('tag')" id="header-tag"
+                        style="text-align:center;">Tag <span class="sort-icon">⇅</span></div>
                     <div class="col-timer" style="text-align:center;">Tempo</div>
                     <div class="col-participantes">Equipe</div>
                     <div class="col-prazo">Prazo</div>
@@ -447,6 +467,13 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                             <option value="Concluída">Concluída</option>
                         </select>
                     </div>
+                    <div class="form-group" style="grid-column: 1 / -1;">
+                        <label>Tags</label>
+                        <div id="modal-tags-selection"
+                            style="display:flex; flex-wrap:wrap; gap:8px; padding:10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; min-height:45px;">
+                            <span style="font-size:12px; color:#94a3b8;">Carregando tags...</span>
+                        </div>
+                    </div>
                     <div class="form-group">
                         <label>Prazo</label>
                         <input type="datetime-local" id="task-data" style="font-size: 13px;">
@@ -493,6 +520,7 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
 
     <script>
         window.tarefasIniciais = <?php echo json_encode($tarefasDoBanco); ?>;
+        window.tagsIniciais = <?php echo json_encode($tagsIniciais ?? []); ?>;
         window.currentUserId = <?php echo $_SESSION['user_id']; ?>;
     </script>
     <script src="../static/app.js?v=<?= AXIS_VERSION ?>"></script>

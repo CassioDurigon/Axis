@@ -2,6 +2,7 @@
 const diasSemana = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 let alertasAgenda = [];
 let lembretesArray = []; // Array para armazenar os cards de lembretes
+let tagsArray = [];
 
 document.addEventListener('DOMContentLoaded', () => {
     carregarDados();
@@ -39,6 +40,12 @@ function carregarDados() {
                 }
             }
 
+            // 4. Tags (NOVO)
+            if (data.tags && Array.isArray(data.tags)) {
+                tagsArray = data.tags; // [{id, nome, cor}, ...]
+                renderizarTagsPerfil();
+            }
+
             // 4. Lembretes (Popula o array e renderiza cards)
             if (data.lembretes && Array.isArray(data.lembretes)) {
                 // Mapeia para o formato interno
@@ -73,7 +80,8 @@ function salvarPerfil(e) {
         nome: document.getElementById('p-nome').value,
         alertas_agenda: document.getElementById('p-alertas').value,
         horarios: novosHorarios,
-        lembretes: lembretesArray // Envia o array de memória
+        lembretes: lembretesArray, // Envia o array de memória
+        tags: tagsArray
     };
 
     fetch('../api/api_perfil.php', {
@@ -236,4 +244,62 @@ window.adicionarTagAlerta = function () {
 window.removerTagAlerta = function (valor) {
     alertasAgenda = alertasAgenda.filter(t => t !== valor);
     renderizarTagsAlertas();
+}
+
+// =============================================
+// LÓGICA VISUAL: TAGS DE TAREFAS
+// =============================================
+function renderizarTagsPerfil() {
+    const container = document.getElementById('container-tags-perfil');
+    if (!container) return;
+    container.innerHTML = '';
+
+    tagsArray.forEach((tag, index) => {
+        const div = document.createElement('div');
+        // Reusa estilo de lembrete, mas com cor dinâmica
+        div.className = 'tag-lembrete'; 
+        
+        // Texto legível sobre a cor de fundo
+        div.style.borderLeft = `4px solid ${tag.cor}`;
+        
+        div.innerHTML = `
+            <div class="tag-lembrete-info" style="flex-direction:row; align-items:center; gap:10px;">
+                <div style="width:16px; height:16px; background:${tag.cor}; border-radius:4px;"></div>
+                <strong>${tag.nome}</strong>
+            </div>
+            <div class="btn-close-tag" onclick="removerTagPerfil(${index})" title="Excluir Tag">
+                <i class="fa-solid fa-trash-can" style="font-size: 12px;"></i>
+            </div>
+        `;
+        container.appendChild(div);
+    });
+}
+
+window.adicionarTagPerfil = function() {
+    const inputNome = document.getElementById('temp-tag-nome');
+    const inputCor = document.getElementById('temp-tag-cor');
+    
+    const nome = inputNome.value.trim();
+    const cor = inputCor.value;
+
+    if (!nome) {
+        alert("Digite um nome para a tag.");
+        return;
+    }
+
+    // Adiciona nova tag (sem ID, o backend vai criar)
+    tagsArray.push({ id: null, nome: nome, cor: cor });
+    
+    renderizarTagsPerfil();
+    inputNome.value = '';
+    // Mantém a cor ou reseta, como preferir
+}
+
+window.removerTagPerfil = function(index) {
+    // Se a tag já tem ID (veio do banco), alertar que pode sumir das tarefas
+    if (tagsArray[index].id) {
+        if(!confirm("Atenção: Ao excluir esta tag, ela será removida de todas as tarefas que a utilizam. Continuar?")) return;
+    }
+    tagsArray.splice(index, 1);
+    renderizarTagsPerfil();
 }

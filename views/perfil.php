@@ -107,6 +107,33 @@ if (!isset($_SESSION['user_id'])) {
                 <hr style="border: 0; border-top: 1px solid #cbd5e1; margin: 30px 0; opacity: 0.5;">
 
                 <div class="mb-30">
+                    <div class="flex-between mb-15">
+                        <h3 style="font-size: 16px; color: #1e293b; margin: 0;">Minhas Tags</h3>
+                        <p style="font-size:12px; color:#64748b; margin:0;">Crie categorias para suas tarefas.</p>
+                    </div>
+
+                    <div class="tags-creation-box">
+                        <div style="flex: 2;">
+                            <label class="lbl-simple" style="font-size: 11px;">Nome da Tag</label>
+                            <input type="text" id="temp-tag-nome" placeholder="Ex: Urgente, Design..."
+                                style="height: 40px;">
+                        </div>
+
+                        <div style="flex: 1; max-width: 80px;">
+                            <label class="lbl-simple" style="font-size: 11px;">Cor</label>
+                            <input type="color" id="temp-tag-cor" value="#6366f1" class="input-color-custom">
+                        </div>
+
+                        <button type="button" class="btn-secondary" onclick="adicionarTagPerfil()"
+                            style="height: 40px; padding: 0 20px; font-weight:700;">
+                            + Criar
+                        </button>
+                    </div>
+
+                    <div id="container-tags-perfil" class="tags-container" style="margin-top: 20px;"></div>
+                </div>
+
+                <div class="mb-30">
                     <h3 style="font-size: 16px; color: #1e293b; margin: 0 0 10px 0;">Notificações da Agenda</h3>
 
                     <div style="display: flex; gap: 15px; align-items: flex-end;">

@@ -103,6 +103,7 @@ const AppState = {
     },
     // ... (resto mantido)
     tarefas: [],
+    userTags: [],
     filas: {
         novas: JSON.parse(localStorage.getItem(CONSTANTS.STORAGE_KEYS.NOVAS)) || [],
         editadas: JSON.parse(localStorage.getItem(CONSTANTS.STORAGE_KEYS.EDITADAS)) || [],
@@ -241,6 +242,7 @@ const SyncService = {
     },
 
     fetchRemote: async () => {
+        // Bloqueia atualização se estiver editando ou com filas pendentes
         if (AppState.ui.modoEdicao && document.getElementById('modal-overlay').style.display === 'flex') return;
         if (AppState.filas.novas.length > 0 || AppState.filas.editadas.length > 0 || AppState.filas.deletadas.length > 0) return;
 
@@ -252,18 +254,22 @@ const SyncService = {
             if (!res.ok) return;
             const data = await res.json();
 
-            AppState.tarefas = data.map(t => ({
+            // Detecta se a API retornou o novo formato {tarefas, user_tags} ou o antigo array
+            const listaTarefas = Array.isArray(data) ? data : (data.tarefas || []);
+
+            // Atualiza a lista mestre de tags do usuário (usada no ModalUI.renderTagsSelection)
+            AppState.userTags = Array.isArray(data) ? [] : (data.user_tags || []);
+
+            // Mapeia as tarefas e garante que o array 'tags' exista
+            AppState.tarefas = listaTarefas.map(t => ({
                 ...t,
                 id: parseInt(t.id),
                 prioridade: parseInt(t.prioridade || 99),
-
-                // MAPEAR DADOS INDIVIDUAIS
-                // O "tempo_total" visual no frontend agora é O SEU TEMPO
                 meu_tempo: parseInt(t.meu_tempo || 0),
                 meu_timer_status: t.meu_timer_status || 'stopped',
                 meu_timer_last_start: t.meu_timer_last_start,
-
-                participantes: t.participantes || []
+                participantes: t.participantes || [],
+                tags: t.tags || [] // Garante array vazio se não houver tags
             }));
 
             TaskUI.renderList();
@@ -503,25 +509,31 @@ const TaskUI = {
 
         listaEl.innerHTML = '';
 
-        // 1. Filtrar deletadas e Status
         let visible = AppState.tarefas
             .filter(t => !AppState.filas.deletadas.includes(t.id))
             .filter(t => AppState.ui.filtrosAtivos.includes(t.status));
 
-        // 2. Filtro "Apenas Minhas" (NOVO)
         if (AppState.ui.ocultarTerceiros) {
             visible = visible.filter(t => t.sou_dono === true || parseInt(t.usuario_id) === AppState.user.id);
         }
 
-        // 3. Busca
         if (AppState.ui.termoBusca) {
             visible = visible.filter(t => t.titulo.toLowerCase().includes(AppState.ui.termoBusca));
         }
 
-        // 4. Ordenar (Usa prioridade pessoal agora)
         visible.sort((a, b) => {
-            const valA = a[AppState.ui.colOrdenacao];
-            const valB = b[AppState.ui.colOrdenacao];
+            let valA, valB;
+
+            // Lógica de ordenação por Tag
+            if (AppState.ui.colOrdenacao === 'tag') {
+                // Pega o nome da primeira tag ou 'zzz' para jogar pro final se não tiver tag
+                valA = (a.tags && a.tags.length > 0) ? a.tags[0].nome.toLowerCase() : 'zzz';
+                valB = (b.tags && b.tags.length > 0) ? b.tags[0].nome.toLowerCase() : 'zzz';
+            } else {
+                valA = a[AppState.ui.colOrdenacao];
+                valB = b[AppState.ui.colOrdenacao];
+            }
+
             const res = (typeof valA === 'string')
                 ? valA.localeCompare(valB)
                 : valA - valB;
@@ -541,12 +553,12 @@ const TaskUI = {
     createRow: (t) => {
         const li = document.createElement('li');
         li.className = 'grid-row tarefa-row';
+
         const idRef = t.id || t.idTemp;
         const isTemp = !!t.idTemp;
         const domId = `row-${idRef}`;
         li.id = domId;
 
-        // *** CORREÇÃO: Usa as variáveis MEU_TIMER e MEU_TEMPO ***
         const isRunning = t.meu_timer_status === 'running';
         let segundos = parseInt(t.meu_tempo || 0);
 
@@ -554,12 +566,10 @@ const TaskUI = {
             const diff = Math.floor((new Date() - new Date(t.meu_timer_last_start.replace(' ', 'T'))) / 1000);
             if (!isNaN(diff)) segundos += diff;
         }
-        // *********************************************************
 
         const collaborators = TaskUI.buildTeamHtml(t);
         const statusClass = `bg-${t.status.toLowerCase().replace(/ /g, '-').replace(/[^a-z-]/g, 'a')}`;
 
-        // Prazo
         let htmlPrazo = '<span class="link-placeholder">-</span>';
         let classPrazo = '';
         if (t.data_prazo) {
@@ -575,6 +585,18 @@ const TaskUI = {
         const onclickStatus = podeEditarStatus ? `window.toggleDropdown(event, 'dd-${idRef}', '${domId}')` : '';
         const cursorStatus = podeEditarStatus ? 'cursor:pointer' : 'cursor:default; opacity:0.8';
 
+        // --- GERAÇÃO HTML DA TAG ---
+        let htmlTag = '<span class="link-placeholder">-</span>';
+        if (t.tags && t.tags.length > 0) {
+            const tag = t.tags[0];
+            // Renderiza estilo badge/chip
+            htmlTag = `<span style="background:${Utils.hexToRgbaSafe(tag.cor, 0.2)}; color:${Utils.getReadableTextColor(tag.cor)}; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:600; border:1px solid ${tag.cor}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:90px; display:inline-block; vertical-align:middle;">${tag.nome}</span>`;
+
+            if (t.tags.length > 1) {
+                htmlTag += `<span style="font-size:10px; color:#94a3b8; margin-left:4px; vertical-align:middle;">+${t.tags.length - 1}</span>`;
+            }
+        }
+
         li.onclick = () => window.abrirModalVisualizacao(idRef, isTemp);
 
         li.innerHTML = `
@@ -584,6 +606,9 @@ const TaskUI = {
                     onchange="window.atualizarPrioridade('${idRef}', ${isTemp}, this.value)">
             </div>
             <div class="col-nome tarefa-titulo">${Utils.escapeHtml(t.titulo)}</div>
+            
+            <div class="col-tag" style="text-align:center;">${htmlTag}</div>
+
             <div class="col-timer" onclick="event.stopPropagation()">
                 <div class="timer-display ${isRunning ? 'running' : ''}" id="timer-txt-${idRef}">${Utils.segundosParaHHMM(segundos)}</div>
                 <button class="btn-timer ${isRunning ? 'active' : ''}" onclick="window.toggleTimer('${idRef}', ${isTemp})">
@@ -669,6 +694,52 @@ const ModalUI = {
         if (timerBadge) timerBadge.style.display = 'none';
 
         document.getElementById('modal-overlay').style.display = 'flex';
+        ModalUI.renderTagsSelection([]);
+    },
+
+    renderTagsSelection: (tagsDaTarefa = []) => {
+        const container = document.getElementById('modal-tags-selection');
+        if (!container) return;
+
+        if (!AppState.userTags || AppState.userTags.length === 0) {
+            container.innerHTML = '<span style="font-size:12px; color:#94a3b8;">Nenhuma tag criada no perfil.</span>';
+            return;
+        }
+
+        container.innerHTML = '';
+        // Cria lista de IDs que a tarefa já possui
+        const idsSelecionados = tagsDaTarefa.map(t => parseInt(t.id));
+
+        AppState.userTags.forEach(tag => {
+            const isSelected = idsSelecionados.includes(parseInt(tag.id));
+            const el = document.createElement('div');
+
+            // Estilo "Chip" selecionável
+            el.className = 'tag-option-chip';
+            el.style.cssText = `
+                cursor: pointer; padding: 5px 10px; border-radius: 20px; font-size: 12px; font-weight: 600;
+                border: 1px solid ${isSelected ? tag.cor : '#e2e8f0'};
+                background: ${isSelected ? tag.cor : 'white'};
+                color: ${isSelected ? '#fff' : '#64748b'};
+                transition: all 0.2s;
+            `;
+            el.textContent = tag.nome;
+
+            el.onclick = () => {
+                // Toggle visual simples (a lógica real de envio varre o DOM ou mantém estado)
+                el.dataset.selected = el.dataset.selected === 'true' ? 'false' : 'true';
+                const selected = el.dataset.selected === 'true';
+                el.style.background = selected ? tag.cor : 'white';
+                el.style.color = selected ? '#fff' : '#64748b';
+                el.style.borderColor = selected ? tag.cor : '#e2e8f0';
+            };
+
+            // Marca estado inicial no dataset
+            el.dataset.selected = isSelected ? 'true' : 'false';
+            el.dataset.tagId = tag.id;
+
+            container.appendChild(el);
+        });
     },
 
     openView: (id, isTemp) => {
@@ -748,6 +819,7 @@ const ModalUI = {
 
         AppState.ui.participantesSelecionados = t.participantes || [];
         ModalUI.renderParticipants();
+        ModalUI.renderTagsSelection(t.tags || []);
     },
 
     // LÓGICA CRÍTICA DE PERMISSÃO
@@ -863,7 +935,7 @@ const ModalUI = {
     },
 
 
-    saveForm: (e) => {
+saveForm: (e) => {
         e.preventDefault();
         const idVal = document.getElementById('task-id').value;
         const isTemp = idVal.startsWith('TEMP_');
@@ -871,14 +943,18 @@ const ModalUI = {
 
         const inputTempo = document.getElementById('task-tempo-manual').value;
         let segundosPessoais = inputTempo ? Utils.HHMMpoParaSegundos(inputTempo) : 0;
-
-        // Pega a tarefa original para manter dados que não estão no form
         const original = idVal ? TaskManager.getById(realId, isTemp) : null;
 
         const titulo = document.getElementById('task-titulo').value;
         const status = document.getElementById('task-status').value;
 
-        // Objeto com dados do formulário
+        // --- COLETA DOS IDs DAS TAGS SELECIONADAS ---
+        const tagsChips = document.querySelectorAll('#modal-tags-selection .tag-option-chip');
+        const selectedTagIds = Array.from(tagsChips)
+            .filter(el => el.dataset.selected === 'true')
+            .map(el => parseInt(el.dataset.tagId));
+        // --------------------------------------------
+
         const newTaskData = {
             titulo: titulo,
             status: status,
@@ -886,53 +962,46 @@ const ModalUI = {
             descricao: document.getElementById('task-descricao').value,
             link: document.getElementById('task-link').value,
             data_prazo: document.getElementById('task-data').value,
-
-            // DADOS INDIVIDUAIS
             meu_tempo: segundosPessoais,
-            // Mantém o estado do timer se já existia, senão zera
             meu_timer_status: original ? original.meu_timer_status : 'stopped',
             meu_timer_last_start: original ? original.meu_timer_last_start : null,
-
             participantes: AppState.ui.participantesSelecionados.map(p => ({
                 id: p.id,
                 nome: p.nome,
                 foto_url: p.foto_url,
                 permissao: p.permissao || 'editor'
-            }))
+            })),
+            // Envia a lista de IDs para o backend fazer o vínculo
+            tags_ids: selectedTagIds 
         };
 
         if (!idVal) {
-            // === CRIAÇÃO DE NOVA TAREFA ===
-
-            // Define data de conclusão visual se já nascer concluída
             const dataConclusaoVisual = (status === 'Concluída') ? Utils.formatDateISO(new Date()) : null;
+            
+            // Recria o array de objetos de tags visualmente para a UI atualizar sem refresh
+            // Filtra de AppState.userTags os que foram selecionados
+            const tagsVisuais = AppState.userTags.filter(t => selectedTagIds.includes(parseInt(t.id)));
 
             const nova = {
                 ...newTaskData,
-                id: null,              // ID real virá do banco depois
-                idTemp: Date.now(),    // ID Temporário para a UI
+                id: null,
+                idTemp: Date.now(),
                 sou_dono: true,
                 dono_nome: AppState.user.nome,
                 dono_foto: AppState.user.foto,
                 minha_permissao: 'dono',
                 data_conclusao: dataConclusaoVisual,
-                criado_em: Utils.formatDateISO(new Date())
+                criado_em: Utils.formatDateISO(new Date()),
+                tags: tagsVisuais // Atualização otimista da UI
             };
-
-            // 1. Adiciona na fila de sincronização
             AppState.filas.novas.push(nova);
-
-            // 2. CORREÇÃO CRÍTICA: Adiciona na lista visual IMEDIATAMENTE
             AppState.tarefas.push(nova);
-
         } else {
-            // === EDIÇÃO DE TAREFA EXISTENTE ===
             const idx = isTemp
                 ? AppState.tarefas.findIndex(t => t.idTemp == realId)
                 : AppState.tarefas.findIndex(t => t.id == realId);
 
             if (idx !== -1) {
-                // Lógica de Data de Conclusão Otimista na Edição
                 let dataConclusaoVisual = AppState.tarefas[idx].data_conclusao;
                 if (status === 'Concluída' && AppState.tarefas[idx].status !== 'Concluída') {
                     dataConclusaoVisual = Utils.formatDateISO(new Date());
@@ -940,29 +1009,24 @@ const ModalUI = {
                     dataConclusaoVisual = null;
                 }
 
-                // Mescla dados antigos com novos
+                // Recria o array de objetos de tags visualmente
+                const tagsVisuais = AppState.userTags.filter(t => selectedTagIds.includes(parseInt(t.id)));
+
                 const tarefaAtualizada = {
                     ...AppState.tarefas[idx],
                     ...newTaskData,
-                    data_conclusao: dataConclusaoVisual
+                    data_conclusao: dataConclusaoVisual,
+                    tags: tagsVisuais // Atualização otimista da UI
                 };
-
-                // Atualiza lista visual
                 AppState.tarefas[idx] = tarefaAtualizada;
-
-                // Atualiza filas de sync
                 TaskManager.update(tarefaAtualizada, isTemp);
             }
         }
 
-        // Finalização padrão
         SyncService.saveStorage();
-        SyncService.schedule(); // Agenda envio para o banco
-
-        TaskUI.renderList();    // Atualiza a tabela na tela
-        ModalUI.close();        // Fecha o modal
-
-        // Atualiza gráficos se estiverem visíveis
+        SyncService.schedule();
+        TaskUI.renderList();
+        ModalUI.close();
         if (document.getElementById('view-dashboard').style.display !== 'none') {
             DashboardService.load();
         }
@@ -1393,7 +1457,6 @@ const FeedbackUI = {
 // 9. NOTIFICATION SERVICE (Business Rules)
 // ==========================================
 const NotificationService = {
-    audioAlert: new Audio('../assets/sounds/alert.mp3'),
 
     init: () => {
         if ("Notification" in window && Notification.permission !== "granted") {
@@ -1406,7 +1469,6 @@ const NotificationService = {
 
     send: (title, body, tag, icon = null) => {
         if (Notification.permission === "granted") {
-            // NotificationService.audioAlert.play().catch(() => {});
             new Notification(title, {
                 body: body,
                 icon: icon || '../assets/img/logo.svg',
@@ -1757,8 +1819,13 @@ document.addEventListener('DOMContentLoaded', () => {
             prioridade: parseInt(t.prioridade || 99),
             tempo_total: parseInt(t.tempo_total || 0),
             timer_status: t.timer_status || 'stopped',
-            participantes: t.participantes || []
+            participantes: t.participantes || [],
+            tags: t.tags || []
         }));
+    }
+
+    if (window.tagsIniciais) {
+        AppState.userTags = window.tagsIniciais;
     }
 
     // Initialize Components

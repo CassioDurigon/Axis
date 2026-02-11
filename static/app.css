@@ -572,10 +572,20 @@ label,
 .grid-row,
 .tarefa-row {
     display: grid;
-    /* Ordem: Prio | Nome | Timer | Equipe | Prazo | Link | Status */
-    grid-template-columns: 100px 1fr 140px 90px 100px 60px 140px;
-    gap: 25px;
-    /* Espaçamento generoso */
+    grid-template-columns: 80px 1fr 100px 100px 90px 100px 60px 120px !important;
+    gap: 15px;
+    align-items: center;
+}
+
+/* Garante que o item da lista (li) também respeite isso caso haja conflito */
+li.grid-row {
+    display: grid;
+    grid-template-columns: 80px 1fr 100px 100px 90px 100px 60px 120px !important;
+}
+
+.col-tag {
+    display: flex;
+    justify-content: center;
     align-items: center;
 }
 
@@ -2791,4 +2801,40 @@ body.no-scroll {
     font-size: 12px;
     color: #ef4444;
     font-weight: 500;
+}
+
+/* =========================================
+   18. GESTÃO DE TAGS (PERFIL)
+   ========================================= */
+
+/* Container cinza pontilhado onde cria a tag */
+.tags-creation-box {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+    background: #f8fafc;
+    padding: 15px;
+    border-radius: 12px;
+    border: 1px dashed #cbd5e1;
+}
+
+/* Input de Cor Personalizado (Estilo "Bolinha/Quadrado Arredondado") */
+.input-color-custom {
+    height: 40px;
+    width: 100%;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    padding: 0;
+    min-width: 50px;
+}
+
+/* Hacks para customizar a aparência nativa do input color (Webkit/Blink) */
+.input-color-custom::-webkit-color-swatch-wrapper {
+    padding: 0;
+}
+.input-color-custom::-webkit-color-swatch {
+    border: none;
+    border-radius: 12px; /* O arredondamento acontece aqui */
+    border: 1px solid #cbd5e1;
 }

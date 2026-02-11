@@ -14,7 +14,12 @@ if (!isset($_SESSION['user_id'])) {
 $usuario_id = $_SESSION['user_id'];
 
 try {
-    // A query agora pega timer_status e timer_last_start da tabela DE RELACIONAMENTO (tp_user)
+    // 1. Busca TODAS as tags disponíveis do usuário (para o Modal e Filtros)
+    $stmtTags = $pdo->prepare("SELECT id, nome, cor FROM tags WHERE usuario_id = ? ORDER BY nome ASC");
+    $stmtTags->execute([$usuario_id]);
+    $userTags = $stmtTags->fetchAll(PDO::FETCH_ASSOC);
+
+    // 2. Query Principal das Tarefas (Mantida a lógica original de tempo/permissão)
     $sql = "
         SELECT t.*, 
                u.nome AS dono_nome, 
@@ -22,12 +27,9 @@ try {
                (t.usuario_id = ?) AS sou_dono,
                MAX(tp_user.permissao) AS minha_permissao,
                COALESCE(MAX(tp_user.prioridade_pessoal), t.prioridade) AS prioridade_exibicao,
-               
-               -- NOVAS COLUNAS DE TEMPO INDIVIDUAL
                COALESCE(MAX(tp_user.tempo_pessoal), 0) AS meu_tempo,
                COALESCE(MAX(tp_user.timer_status), 'stopped') AS meu_timer_status,
                MAX(tp_user.timer_last_start) AS meu_timer_last_start
-
         FROM tarefas t
         JOIN usuarios u ON t.usuario_id = u.id
         LEFT JOIN tarefa_participantes tp_user ON t.id = tp_user.tarefa_id AND tp_user.usuario_id = ?
@@ -39,11 +41,11 @@ try {
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute([$usuario_id, $usuario_id, $usuario_id, $usuario_id]);
-
     $tarefas = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-    // Busca participantes (mantido igual)
+    // 3. Loop para anexar Participantes E Tags em cada tarefa
     foreach ($tarefas as &$t) {
+        // Participantes
         $stmtPart = $pdo->prepare("
             SELECT u.id, u.nome, u.foto_url, tp.permissao 
             FROM tarefa_participantes tp 
@@ -52,9 +54,24 @@ try {
         ");
         $stmtPart->execute([$t['id']]);
         $t['participantes'] = $stmtPart->fetchAll(PDO::FETCH_ASSOC);
+
+        // Tags desta tarefa (somente as tags criadas por este usuário ou visíveis a ele)
+        // Nota: Como tags são pessoais, aqui mostramos as tags que coincidem com a lista do usuário
+        $stmtTaskTags = $pdo->prepare("
+            SELECT tg.id, tg.nome, tg.cor 
+            FROM tarefa_tags tt
+            JOIN tags tg ON tt.tag_id = tg.id
+            WHERE tt.tarefa_id = ? AND tg.usuario_id = ?
+        ");
+        $stmtTaskTags->execute([$t['id'], $usuario_id]);
+        $t['tags'] = $stmtTaskTags->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    echo json_encode($tarefas);
+    // MUDANÇA IMPORTANTE: Retorna objeto com chaves separadas
+    echo json_encode([
+        'tarefas' => $tarefas,
+        'user_tags' => $userTags
+    ]);
 
 } catch (PDOException $e) {
     http_response_code(500);

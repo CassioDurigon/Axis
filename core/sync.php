@@ -28,6 +28,30 @@ if (!$dados) {
 
 // === FUNÇÕES AUXILIARES ===
 
+function processarTags($pdo, $usuario_id, $tarefaId, $tagIds) {
+    // 1. Remove vínculos anteriores DESTE usuário para esta tarefa
+    // (Isso permite desmarcar tags no front)
+    $stmtClean = $pdo->prepare("
+        DELETE tt FROM tarefa_tags tt 
+        JOIN tags tg ON tt.tag_id = tg.id 
+        WHERE tt.tarefa_id = ? AND tg.usuario_id = ?
+    ");
+    $stmtClean->execute([$tarefaId, $usuario_id]);
+
+    if (empty($tagIds) || !is_array($tagIds)) return;
+
+    // 2. Insere os novos vínculos
+    // O SELECT verifica se a tag realmente pertence ao usuário (Segurança)
+    $stmtLink = $pdo->prepare("
+        INSERT INTO tarefa_tags (tarefa_id, tag_id) 
+        SELECT ?, id FROM tags WHERE id = ? AND usuario_id = ?
+    ");
+
+    foreach ($tagIds as $tid) {
+        $stmtLink->execute([$tarefaId, $tid, $usuario_id]);
+    }
+}
+
 function formatarData($data)
 {
     if (empty($data))
@@ -122,6 +146,9 @@ function processarNovas($pdo, $uid, $listaTarefas)
 
         if (isset($t['participantes']))
             atualizarParticipantes($pdo, $idGerado, $t['participantes']);
+        if (isset($t['tags_ids'])) {
+            processarTags($pdo, $uid, $idGerado, $t['tags_ids']);
+        }
         if (isset($t['idTemp']))
             $novosIds[] = ['temp' => $t['idTemp'], 'real' => $idGerado];
     }
@@ -157,6 +184,10 @@ function processarEdicoes($pdo, $uid, $listaTarefas)
             $tStatus = isset($t['meu_timer_status']) ? $t['meu_timer_status'] : 'stopped';
             $tLast = isset($t['meu_timer_last_start']) ? formatarData($t['meu_timer_last_start']) : null;
             $stmtPartUpdate->execute([$prio, $tempo, $tStatus, $tLast, $t['id'], $uid]);
+        }
+        
+        if (isset($t['tags_ids'])) {
+            processarTags($pdo, $uid, $t['id'], $t['tags_ids']);
         }
 
         if ($isOwner) {
