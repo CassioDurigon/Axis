@@ -90,6 +90,7 @@ const AppState = {
     // ... (mantido)
     ui: {
         filtrosAtivos: ['Pendente', 'Em andamento', 'Aguardando terceiro'],
+        filtrosTags: [],
         ocultarTerceiros: false, // NOVO FILTRO
         colOrdenacao: 'prioridade',
         ordemAsc: true,
@@ -259,6 +260,7 @@ const SyncService = {
 
             // Atualiza a lista mestre de tags do usuário (usada no ModalUI.renderTagsSelection)
             AppState.userTags = Array.isArray(data) ? [] : (data.user_tags || []);
+            FilterUI.render();
 
             // Mapeia as tarefas e garante que o array 'tags' exista
             AppState.tarefas = listaTarefas.map(t => ({
@@ -513,35 +515,43 @@ const TaskUI = {
             .filter(t => !AppState.filas.deletadas.includes(t.id))
             .filter(t => AppState.ui.filtrosAtivos.includes(t.status));
 
+        // Filtro: Ocultar Terceiros
         if (AppState.ui.ocultarTerceiros) {
             visible = visible.filter(t => t.sou_dono === true || parseInt(t.usuario_id) === AppState.user.id);
         }
 
+        // NOVO: Filtro por Tags
+        if (AppState.ui.filtrosTags && AppState.ui.filtrosTags.length > 0) {
+            visible = visible.filter(t => {
+                // Se a tarefa não tem tags, esconde
+                if (!t.tags || t.tags.length === 0) return false;
+
+                // Verifica se a tarefa tem ALGUMA das tags selecionadas (Lógica OR)
+                return t.tags.some(tag => AppState.ui.filtrosTags.includes(parseInt(tag.id)));
+            });
+        }
+
+        // Filtro: Busca Texto
         if (AppState.ui.termoBusca) {
             visible = visible.filter(t => t.titulo.toLowerCase().includes(AppState.ui.termoBusca));
         }
 
+        // Ordenação
         visible.sort((a, b) => {
             let valA, valB;
-
-            // Lógica de ordenação por Tag
             if (AppState.ui.colOrdenacao === 'tag') {
-                // Pega o nome da primeira tag ou 'zzz' para jogar pro final se não tiver tag
                 valA = (a.tags && a.tags.length > 0) ? a.tags[0].nome.toLowerCase() : 'zzz';
                 valB = (b.tags && b.tags.length > 0) ? b.tags[0].nome.toLowerCase() : 'zzz';
             } else {
                 valA = a[AppState.ui.colOrdenacao];
                 valB = b[AppState.ui.colOrdenacao];
             }
-
-            const res = (typeof valA === 'string')
-                ? valA.localeCompare(valB)
-                : valA - valB;
+            const res = (typeof valA === 'string') ? valA.localeCompare(valB) : valA - valB;
             return AppState.ui.ordemAsc ? res : -res;
         });
 
         if (visible.length === 0) {
-            listaEl.innerHTML = '<li style="text-align:center; padding:60px 20px; color:#64748b;">Nenhuma tarefa encontrada.</li>';
+            listaEl.innerHTML = '<li style="text-align:center; padding:60px 20px; color:#64748b;">Nenhuma tarefa encontrada com estes filtros.</li>';
             return;
         }
 
@@ -662,6 +672,57 @@ const TaskUI = {
         }
         // O placeholder já recebe arredondamento via CSS (.avatar-placeholder), não precisa mexer aqui.
         return `<div class="avatar-placeholder" style="${style}">${nome.charAt(0)}</div>`;
+    }
+};
+
+const FilterUI = {
+    render: () => {
+        const container = document.getElementById('filter-tags-container');
+        if (!container) return;
+
+        if (!AppState.userTags || AppState.userTags.length === 0) {
+            container.innerHTML = '<span style="font-size:11px; color:#cbd5e1; padding:0 5px;">Nenhuma tag criada</span>';
+            return;
+        }
+
+        container.innerHTML = '';
+
+        AppState.userTags.forEach(tag => {
+            const isActive = AppState.ui.filtrosTags.includes(parseInt(tag.id));
+            const el = document.createElement('div');
+            el.className = `filter-tag-item ${isActive ? 'active' : ''}`;
+
+            // Estilo dinâmico baseado na cor da tag
+            const bgColor = isActive ? tag.cor : Utils.hexToRgbaSafe(tag.cor, 0.15);
+            const txtColor = isActive ? '#fff' : Utils.getReadableTextColor(tag.cor);
+
+            el.style.backgroundColor = bgColor;
+            el.style.color = txtColor;
+            if (!isActive) el.style.border = `1px solid ${tag.cor}`; // Borda colorida quando inativo
+
+            el.textContent = tag.nome;
+
+            el.onclick = (e) => {
+                e.stopPropagation(); // Não fecha o menu
+                FilterUI.toggle(tag.id);
+            };
+
+            container.appendChild(el);
+        });
+    },
+
+    toggle: (tagId) => {
+        const id = parseInt(tagId);
+        const idx = AppState.ui.filtrosTags.indexOf(id);
+
+        if (idx > -1) {
+            AppState.ui.filtrosTags.splice(idx, 1); // Remove
+        } else {
+            AppState.ui.filtrosTags.push(id); // Adiciona
+        }
+
+        FilterUI.render(); // Atualiza visual dos botões
+        TaskUI.renderList(); // Atualiza a lista de tarefas
     }
 };
 
@@ -935,7 +996,7 @@ const ModalUI = {
     },
 
 
-saveForm: (e) => {
+    saveForm: (e) => {
         e.preventDefault();
         const idVal = document.getElementById('task-id').value;
         const isTemp = idVal.startsWith('TEMP_');
@@ -972,12 +1033,12 @@ saveForm: (e) => {
                 permissao: p.permissao || 'editor'
             })),
             // Envia a lista de IDs para o backend fazer o vínculo
-            tags_ids: selectedTagIds 
+            tags_ids: selectedTagIds
         };
 
         if (!idVal) {
             const dataConclusaoVisual = (status === 'Concluída') ? Utils.formatDateISO(new Date()) : null;
-            
+
             // Recria o array de objetos de tags visualmente para a UI atualizar sem refresh
             // Filtra de AppState.userTags os que foram selecionados
             const tagsVisuais = AppState.userTags.filter(t => selectedTagIds.includes(parseInt(t.id)));
@@ -1520,7 +1581,7 @@ const NotificationService = {
                 const idRef = `task_prazo_${t.id || t.idTemp}_${prazo.getTime()}`;
 
                 if (diffMin === 0 && !jaNotificados.includes(idRef)) {
-                    NotificationService.send("📅 Prazo de Tarefa", `A tarefa "${t.titulo}" vence agora!`, idRef);
+                    NotificationService.send("⏰ Prazo de Tarefa", `A tarefa "${t.titulo}" vence agora!`, idRef);
                     AppState.ui.notificacoesEnviadas.push(idRef);
                 }
             }
@@ -1545,7 +1606,7 @@ const NotificationService = {
                         const idRef = `agenda_${ev.id}_${minutos}min`;
 
                         if (!jaNotificados.includes(idRef)) {
-                            NotificationService.send("⏰ " + ev.titulo, `Começa em ${minutos} minutos.`, idRef);
+                            NotificationService.send("📅 " + ev.titulo, `Começa em ${minutos} minutos.`, idRef);
                             AppState.ui.notificacoesEnviadas.push(idRef);
                         }
                     }
@@ -1571,10 +1632,7 @@ const NotificationService = {
                         const idRef = `lembrete_${l.id}_${turnoAtual.horario_inicio}_${minutosDesdeInicio}`;
 
                         if (!jaNotificados.includes(idRef)) {
-                            // --- AQUI ESTÁ A MUDANÇA ---
-                            // Título: l.titulo (ex: "Beber água")
-                            // Corpo: "Lembrete Recorrente"
-                            NotificationService.send("🔔 " + l.titulo, "Lembrete Recorrente do Axis", idRef);
+                            NotificationService.send(l.titulo, "Lembrete Recorrente do Axis", idRef);
 
                             AppState.ui.notificacoesEnviadas.push(idRef);
                         }
@@ -1832,6 +1890,7 @@ document.addEventListener('DOMContentLoaded', () => {
     SyncService.check();
     NotificationService.init();
     TaskUI.renderList();
+    FilterUI.render();
     AgendaService.init();
     VersionService.init();
     FeedbackUI.init();

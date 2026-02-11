@@ -49,7 +49,7 @@ if ($pdo) {
             } elseif (!$tarefa['minha_permissao']) {
                 $tarefa['minha_permissao'] = 'leitor';
             }
-            
+
             // Participantes
             $stmtPart = $pdo->prepare("SELECT u.id, u.nome, u.foto_url, tp.permissao FROM tarefa_participantes tp JOIN usuarios u ON tp.usuario_id = u.id WHERE tp.tarefa_id = ?");
             $stmtPart->execute([$tarefa['id']]);
@@ -364,6 +364,14 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                         </div>
                         <div class="filter-option" onclick="toggleFilter('Concluída', this)"><span>Concluída</span>
                             <div class="check-circle"></div>
+                        </div>
+                        <div
+                            style="font-size:11px; font-weight:700; color:#94a3b8; margin: 10px 0 5px 10px; text-transform:uppercase; border-top:1px solid #f1f5f9; padding-top:10px;">
+                            Tags
+                        </div>
+
+                        <div id="filter-tags-container" class="filter-tags-grid">
+                            <span style="font-size:11px; color:#cbd5e1; padding:0 5px;">Nenhuma tag</span>
                         </div>
                     </div>
                 </div>
