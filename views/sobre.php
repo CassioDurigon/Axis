@@ -1,5 +1,6 @@
 <?php
 require_once '../config/version.php';
+require_once '../config/session_config.php';
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -20,7 +21,16 @@ require_once '../config/version.php';
     <link rel="stylesheet" href="../static/app.css?v=<?= AXIS_VERSION ?>">
 </head>
 
-<body class="no-sidebar">
+<body class="no-sidebar" data-theme="light">
+    <script>
+        (function(){
+            try {
+                var t = localStorage.getItem('axis_theme') || 'light';
+                document.documentElement.setAttribute('data-theme', t);
+                document.body.setAttribute('data-theme', t);
+            } catch(e) {}
+        })();
+    </script>
     <div class="blob-bg blob-one"></div>
     <div class="blob-bg blob-two"></div>
 
@@ -48,20 +58,19 @@ require_once '../config/version.php';
             </p>
             <hr style="border:0; border-top:1px solid #e2e8f0; margin: 30px 0;">
 
-            <h3 style="font-size:18px; color:#1e293b; margin-bottom:10px;">Versão</h3>
+            <h3 style="font-size:18px; color: var(--text-main); margin-bottom:10px;">Versão</h3>
             <p class="about-text"><?= AXIS_VERSION ?></p>
 
             <?php if (isset($releaseNotes) && !empty($releaseNotes)): ?>
-                <div
-                    style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin: 20px 0;">
+                <div class="release-notes-box" style="border-radius: 12px; padding: 20px; margin: 20px 0;">
                     <h4
-                        style="margin: 0 0 15px 0; font-size: 14px; color: #1e293b; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">
+                        style="margin: 0 0 15px 0; font-size: 14px; color: var(--text-main); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">
                         Notas da última atualização
                     </h4>
                     <ul style="list-style: none; padding: 0; margin: 0;">
                         <?php foreach ($releaseNotes as $nota): ?>
                             <li
-                                style="display: flex; gap: 12px; color: #475569; font-size: 14px; margin-bottom: 10px; line-height: 1.5; align-items: flex-start;">
+                                style="display: flex; gap: 12px; color: var(--text-muted); font-size: 14px; margin-bottom: 10px; line-height: 1.5; align-items: flex-start;">
                                 <i class="fa-solid fa-check"
                                     style="color: var(--primary); margin-top: 4px; font-size: 12px;"></i>
                                 <span><?= htmlspecialchars($nota) ?></span>
@@ -71,11 +80,11 @@ require_once '../config/version.php';
                 </div>
             <?php endif; ?>
 
-            <h3 style="font-size:18px; color:#1e293b; margin-bottom:10px;">Desenvolvedor</h3>
+            <h3 style="font-size:18px; color: var(--text-main); margin-bottom:10px;">Desenvolvedor</h3>
             <p class="about-text">Cássio Durigon &copy; <?php echo date('Y'); ?></p>
 
             <div class="legal-section">
-                <h3 style="font-size:16px; color:#1e293b; margin-bottom:15px; font-weight: 600;">Central de Ajuda &
+                <h3 style="font-size:16px; color: var(--text-main); margin-bottom:15px; font-weight: 600;">Central de Ajuda &
                     Legal</h3>
 
                 <div style="display: flex; gap: 15px; flex-wrap: wrap;">
@@ -84,10 +93,20 @@ require_once '../config/version.php';
                         Política de Privacidade
                     </a>
 
-                    <button onclick="abrirModalFeedback()" class="btn-soft btn-soft-primary">
-                        <i class="fa-solid fa-comment-dots"></i>
-                        Reportar Bug ou Sugestão
-                    </button>
+                    <?php if (isset($_SESSION['user_id'])): ?>
+                        <button onclick="abrirModalFeedback()" class="btn-soft btn-soft-primary">
+                            <i class="fa-solid fa-comment-dots"></i>
+                            Reportar Bug ou Sugestão
+                        </button>
+                    <?php else: ?>
+                        <div style="display:flex; flex-direction:column; gap:10px;">
+                            <span style="font-size:14px; color: var(--text-muted);">Você precisa fazer login para enviar um report.</span>
+                            <a href="../auth/login.php" class="btn-soft btn-soft-primary" style="width: fit-content;">
+                                <i class="fa-solid fa-right-to-bracket"></i>
+                                Ir para Login
+                            </a>
+                        </div>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>
@@ -96,17 +115,17 @@ require_once '../config/version.php';
     <div id="modal-feedback-overlay"
         style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.6); z-index: 2000; justify-content: center; align-items: center; backdrop-filter: blur(4px);">
         <div
-            style="background: white; width: 90%; max-width: 500px; padding: 30px; border-radius: 24px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); position: relative; animation: fadeUp 0.3s ease;">
+            style="background: var(--bg-card); width: 90%; max-width: 500px; padding: 30px; border-radius: 24px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); position: relative; animation: fadeUp 0.3s ease;">
 
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
                 <h3 style="margin: 0; font-family: 'Poppins', sans-serif; font-size: 20px; color: var(--text-main);">
                     Enviar Feedback</h3>
                 <button type="button" onclick="fecharModalFeedback()"
-                    style="background: transparent; border: none; font-size: 18px; color: #64748b; cursor: pointer; padding: 5px;"><i
+                    style="background: transparent; border: none; font-size: 18px; color: var(--text-muted); cursor: pointer; padding: 5px;"><i
                         class="fa-solid fa-xmark"></i></button>
             </div>
 
-            <p style="font-size: 14px; color: #64748b; margin-bottom: 20px; line-height: 1.5;">
+            <p style="font-size: 14px; color: var(--text-muted); margin-bottom: 20px; line-height: 1.5;">
                 Encontrou um erro ou tem uma ideia? Envie abaixo e isso será convertido em uma tarefa para a equipe.
             </p>
 

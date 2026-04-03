@@ -172,7 +172,16 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
     </style>
 </head>
 
-<body class="sidebar-closed">
+<body class="sidebar-closed" data-theme="light">
+    <script>
+        (function(){
+            try {
+                var t = localStorage.getItem('axis_theme') || 'light';
+                document.documentElement.setAttribute('data-theme', t);
+                document.body.setAttribute('data-theme', t);
+            } catch(e) {}
+        })();
+    </script>
     <div id="update-notification" class="update-overlay hidden">
         <div class="update-card">
             <div class="update-icon-wrapper">
@@ -201,17 +210,13 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
         </div>
         <div class="header-actions">
 
-            <a href="sobre.php" class="btn-header-rounded" title="Sobre o Axis" style="margin-right: 10px;">
-                <i class="fa-solid fa-circle-info"></i>
-                <span style="display: inline-block;">Sobre</span>
-            </a>
 
             <div class="profile-container" onclick="toggleProfileMenu(event)">
                 <div class="profile-trigger"
                     style="cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 6px 12px 6px 16px; border-radius: 30px; transition: background 0.2s;">
 
                     <span class="profile-name" id="header-nome"
-                        style="font-size: 14px; font-weight: 600; color: #334155;">
+                        style="font-size: 14px; font-weight: 600; color: var(--text-main);">
                         <?php echo $userNome; ?>
                     </span>
 
@@ -224,16 +229,22 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                         <?php endif; ?>
                     </div>
 
-                    <i class="fa-solid fa-chevron-down" style="font-size: 12px; color: #94a3b8;"></i>
+                    <i class="fa-solid fa-chevron-down" style="font-size: 12px; color: var(--text-muted);"></i>
                 </div>
 
                 <div id="profile-dropdown" class="profile-dropdown-menu">
                     <div class="profile-item" onclick="window.location.href='perfil.php'">
                         <i class="fa-regular fa-user"></i> Meu Perfil
                     </div>
+                    <div class="profile-item" onclick="window.location.href='sobre.php'">
+                        <i class="fa-solid fa-circle-info"></i> Sobre o Axis
+                    </div>
+                    <div class="profile-item" onclick="window.toggleTheme()">
+                        <i id="theme-icon" class="fa-solid fa-sun"></i> Mudar Tema
+                    </div>
                     <div class="profile-divider"></div>
                     <div class="profile-item" onclick="window.location.href='../auth/logout.php'"
-                        style="color: #ef4444;">
+                        style="color: var(--text-main);">
                         <i class="fa-solid fa-arrow-right-from-bracket"></i> Sair
                     </div>
                 </div>
@@ -284,16 +295,16 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                     </div>
                     <div style="display:flex; justify-content:space-between; width:100%; text-align:center;">
                         <div>
-                            <span style="font-size:10px; color:#94a3b8; display:block;">HOJE</span>
-                            <strong style="font-size:15px; color:#334155;" id="kpi-tempo-hoje">00:00</strong>
+                            <span style="font-size:10px; color: var(--text-muted); display:block;">HOJE</span>
+                            <strong style="font-size:15px; color: var(--text-main);" id="kpi-tempo-hoje">00:00</strong>
                         </div>
                         <div style="border-left:1px solid #f1f5f9; border-right:1px solid #f1f5f9; padding:0 15px;">
-                            <span style="font-size:10px; color:#94a3b8; display:block;">SEMANA</span>
-                            <strong style="font-size:15px; color:#334155;" id="kpi-tempo-semana">00:00</strong>
+                            <span style="font-size:10px; color: var(--text-muted); display:block;">SEMANA</span>
+                            <strong style="font-size:15px; color: var(--text-main);" id="kpi-tempo-semana">00:00</strong>
                         </div>
                         <div>
-                            <span style="font-size:10px; color:#94a3b8; display:block;">TOTAL</span>
-                            <strong style="font-size:15px; color:#7c3aed;" id="kpi-tempo-total">00:00</strong>
+                            <span style="font-size:10px; color: var(--text-muted); display:block;">TOTAL</span>
+                            <strong style="font-size:15px; color:var(--primary);" id="kpi-tempo-total">00:00</strong>
                         </div>
                     </div>
                 </div>
@@ -302,7 +313,7 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                     <div class="kpi-icon bg-orange"><i class="fa-solid fa-fire"></i></div>
                     <div class="kpi-info">
                         <span class="kpi-label">Em Aberto (Alta Prioridade) <i class="fa-solid fa-circle-info"
-                                style="font-size:11px; color:#cbd5e1; margin-left:4px;"></i></span>
+                                style="font-size:11px; color: var(--text-muted); margin-left:4px;"></i></span>
                         <h3 class="kpi-value" id="kpi-alta-prio">0</h3>
                     </div>
                 </div>
@@ -312,7 +323,7 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                 <div class="chart-card">
                     <h4 class="card-title">Produtividade (Últimos 7 dias)</h4>
                     <div class="bar-chart-container" id="chart-week-bars">
-                        <div style="text-align:center;color:#94a3b8;padding:20px">Carregando dados...</div>
+                        <div style="text-align:center;color: var(--text-muted);padding:20px">Carregando dados...</div>
                     </div>
                 </div>
 
@@ -349,29 +360,29 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                             </label>
                         </div>
                         <div
-                            style="font-size:11px; font-weight:700; color:#94a3b8; margin: 5px 0 5px 10px; text-transform:uppercase;">
+                            style="font-size:11px; font-weight:700; color: var(--text-muted); margin: 5px 0 5px 10px; text-transform:uppercase;">
                             Status</div>
-                        <div class="filter-option active" onclick="toggleFilter('Pendente', this)"><span>Pendente</span>
+                        <div class="filter-option active" onclick="toggleFilter('Pendente', this)" data-status="Pendente"><span>Pendente</span>
                             <div class="check-circle"></div>
                         </div>
-                        <div class="filter-option active" onclick="toggleFilter('Em andamento', this)"><span>Em
+                        <div class="filter-option active" onclick="toggleFilter('Em andamento', this)" data-status="Em andamento"><span>Em
                                 andamento</span>
                             <div class="check-circle"></div>
                         </div>
-                        <div class="filter-option active" onclick="toggleFilter('Aguardando terceiro', this)">
+                        <div class="filter-option active" onclick="toggleFilter('Aguardando terceiro', this)" data-status="Aguardando terceiro">
                             <span>Aguardando</span>
                             <div class="check-circle"></div>
                         </div>
-                        <div class="filter-option" onclick="toggleFilter('Concluída', this)"><span>Concluída</span>
+                        <div class="filter-option" onclick="toggleFilter('Concluída', this)" data-status="Concluída"><span>Concluída</span>
                             <div class="check-circle"></div>
                         </div>
                         <div
-                            style="font-size:11px; font-weight:700; color:#94a3b8; margin: 10px 0 5px 10px; text-transform:uppercase; border-top:1px solid #f1f5f9; padding-top:10px;">
+                            style="font-size:11px; font-weight:700; color: var(--text-muted); margin: 10px 0 5px 10px; text-transform:uppercase; border-top:1px solid #f1f5f9; padding-top:10px;">
                             Tags
                         </div>
 
                         <div id="filter-tags-container" class="filter-tags-grid">
-                            <span style="font-size:11px; color:#cbd5e1; padding:0 5px;">Nenhuma tag</span>
+                            <span style="font-size:11px; color: var(--text-muted); padding:0 5px;">Nenhuma tag</span>
                         </div>
                     </div>
                 </div>
@@ -395,7 +406,7 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
             </div>
             <div class="add-container">
                 <button class="btn-new" onclick="abrirModalCriacao()"><span>+</span> Nova Tarefa</button>
-                <div id="status-footer">Sincronizado</div>
+                
             </div>
         </section>
         <section id="view-agenda" class="view-section" style="display:none;">
@@ -406,11 +417,11 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                         Minha Agenda</h2>
 
                     <h3
-                        style="font-size:13px; color:#64748b; margin:0 0 10px 0; font-weight:700; text-transform:uppercase; letter-spacing:0.5px;">
+                        style="font-size:13px; color: var(--text-muted); margin:0 0 10px 0; font-weight:700; text-transform:uppercase; letter-spacing:0.5px;">
                         Hoje</h3>
 
                     <div id="lista-agenda-hoje" class="agenda-list-wrapper no-scrollbar">
-                        <div style="text-align:center; padding:20px; color:#94a3b8;">Carregando...</div>
+                        <div style="text-align:center; padding:20px; color: var(--text-muted);">Carregando...</div>
                     </div>
                 </div>
 
@@ -464,7 +475,7 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                 <div class="modal-meta-grid">
                     <div class="form-group">
                         <label class="required">Prioridade</label>
-                        <input type="number" id="task-prioridade" required value="1">
+                        <input type="number" id="task-prioridade" min="1" required value="1">
                     </div>
                     <div class="form-group">
                         <label class="required">Status</label>
@@ -479,7 +490,7 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                         <label>Tags</label>
                         <div id="modal-tags-selection"
                             style="display:flex; flex-wrap:wrap; gap:8px; padding:10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; min-height:45px;">
-                            <span style="font-size:12px; color:#94a3b8;">Carregando tags...</span>
+                            <span style="font-size:12px; color: var(--text-muted);">Carregando tags...</span>
                         </div>
                     </div>
                     <div class="form-group">

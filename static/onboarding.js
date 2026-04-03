@@ -11,6 +11,9 @@ function toggleDay(element, diaIndex) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    const savedTheme = localStorage.getItem('axis_theme') || 'light';
+    document.body.setAttribute('data-theme', savedTheme);
+    document.documentElement.setAttribute('data-theme', savedTheme);
     const form = document.getElementById('form-onboarding');
 
     if (form) {

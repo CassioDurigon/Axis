@@ -40,14 +40,14 @@ if (!isset($_SESSION['user_id'])) {
             </div>
 
             <form id="form-onboarding">
-                <label class="text-center mb-10" style="color:#64748b;">Qual seu horário de trabalho?</label>
+                <label class="text-center mb-10" style="color: var(--text-muted);">Qual seu horário de trabalho?</label>
 
                 <div class="time-inputs-wrapper">
                     <div class="text-center">
                         <label class="form-section-label">Manhã</label>
                         <div class="time-group-large">
                             <input type="time" id="ob-inicio" value="08:00" required>
-                            <span style="color:#94a3b8; font-size: 14px;">até</span>
+                            <span style="color: var(--text-muted); font-size: 14px;">até</span>
                             <input type="time" id="ob-almoco-inicio" value="12:00" required>
                         </div>
                     </div>
@@ -56,14 +56,14 @@ if (!isset($_SESSION['user_id'])) {
                         <label class="form-section-label">Tarde</label>
                         <div class="time-group-large">
                             <input type="time" id="ob-almoco-fim" value="13:30" required>
-                            <span style="color:#94a3b8; font-size: 14px;">até</span>
+                            <span style="color: var(--text-muted); font-size: 14px;">até</span>
                             <input type="time" id="ob-fim" value="18:00" required>
                         </div>
                     </div>
                 </div>
 
                 <div class="mt-30">
-                    <label class="text-center mb-10" style="color:#64748b;">Em quais dias?</label>
+                    <label class="text-center mb-10" style="color: var(--text-muted);">Em quais dias?</label>
                     <div class="days-wrapper">
                         <div class="day-option selected" onclick="toggleDay(this, 1)">S</div>
                         <div class="day-option selected" onclick="toggleDay(this, 2)">T</div>

@@ -5,6 +5,9 @@ let lembretesArray = []; // Array para armazenar os cards de lembretes
 let tagsArray = [];
 
 document.addEventListener('DOMContentLoaded', () => {
+    const savedTheme = localStorage.getItem('axis_theme') || 'light';
+    document.body.setAttribute('data-theme', savedTheme);
+    document.documentElement.setAttribute('data-theme', savedTheme);
     carregarDados();
 
     const form = document.getElementById('form-perfil-lista');

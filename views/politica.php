@@ -21,11 +21,11 @@ require_once '../config/version.php';
             max-width: 800px;
             margin: 40px auto;
             padding: 40px;
-            background: rgba(255, 255, 255, 0.85);
+            background: var(--bg-card);
             backdrop-filter: blur(12px);
             border-radius: 24px;
             box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
-            border: 1px solid rgba(255, 255, 255, 0.6);
+            border: 1px solid var(--border-color);
             color: var(--text-primary);
         }
 
@@ -38,7 +38,7 @@ require_once '../config/version.php';
         .policy-content p,
         .policy-content li {
             line-height: 1.6;
-            color: #475569;
+            color: var(--text-muted);
             margin-bottom: 15px;
         }
 
@@ -62,14 +62,23 @@ require_once '../config/version.php';
     </style>
 </head>
 
-<body>
+<body data-theme="light">
+    <script>
+        (function(){
+            try {
+                var t = localStorage.getItem('axis_theme') || 'light';
+                document.documentElement.setAttribute('data-theme', t);
+                document.body.setAttribute('data-theme', t);
+            } catch(e) {}
+        })();
+    </script>
     <div class="policy-container">
         <a href="javascript:history.back()" class="back-link"><i class="fa-solid fa-arrow-left"></i> Voltar</a>
 
         <div class="text-center mb-25">
             <img src="../assets/img/logo.svg" width="48" height="48" alt="Axis Logo">
             <h1 style="margin: 10px 0;">Política de Privacidade</h1>
-            <p style="color: #64748b; font-size: 0.9rem;">Última atualização:
+            <p style="color: var(--text-muted); font-size: 0.9rem;">Última atualização:
                 <?= date('d/m/Y') ?>
             </p>
         </div>
@@ -110,7 +119,7 @@ require_once '../config/version.php';
         </div>
 
         <div style="margin-top: 40px; text-align: center; border-top: 1px solid #e2e8f0; padding-top: 20px;">
-            <p style="font-size: 0.85rem; color: #94a3b8;">Axis &copy;
+            <p style="font-size: 0.85rem; color: var(--text-muted);">Axis &copy;
                 <?= date('Y') ?>
             </p>
         </div>

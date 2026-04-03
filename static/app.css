@@ -3260,3 +3260,310 @@ body[data-theme="dark"] .minutos-restantes {
  color: #f8fafc !important;
 }
 /* ---------------------------------- */
+
+
+/* -- CORREÇÃO INPUTS DO MODAL (DARK MODE) -- */
+body[data-theme="dark"] #modal-box input,
+body[data-theme="dark"] #modal-box textarea,
+body[data-theme="dark"] #modal-box select,
+body[data-theme="dark"] .custom-select-wrapper select,
+body[data-theme="dark"] .form-control {
+ background-color: var(--bg-body) !important;
+ color: var(--text-main) !important;
+ border: 1px solid var(--border-color) !important;
+ color-scheme: dark; /* Para o calendário/relógio nativo ficar escuro */
+}
+
+/* O placeholder precisa ficar visível */
+body[data-theme="dark"] #modal-box input::placeholder,
+body[data-theme="dark"] #modal-box textarea::placeholder {
+ color: var(--text-muted) !important;
+ opacity: 0.7;
+}
+
+/* Foco nos inputs no escuro */
+body[data-theme="dark"] #modal-box input:focus,
+body[data-theme="dark"] #modal-box textarea:focus,
+body[data-theme="dark"] #modal-box select:focus {
+ border-color: var(--primary) !important;
+ box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2) !important;
+ background-color: #0f172a !important; /* Ligeiramente mais escuro para destaque */
+}
+
+body[data-theme="dark"] .participante-badge,
+body[data-theme="dark"] .user-pill,
+body[data-theme="dark"] .colab-item {
+ background-color: var(--bg-body) !important;
+ border: 1px solid var(--border-color) !important;
+ color: var(--text-main) !important;
+}
+/* ------------------------------------------- */
+
+body[data-theme="dark"] .collaborator-badge {
+ background-color: var(--bg-body) !important;
+ border: 1px solid var(--border-color) !important;
+ color: var(--text-main) !important;
+}
+
+/* -- OVERRIDE NUCLEAR DE INPUTS (DARK MODE) -- */
+body[data-theme="dark"] input,
+body[data-theme="dark"] input[type="text"],
+body[data-theme="dark"] input[type="number"],
+body[data-theme="dark"] input[type="date"],
+body[data-theme="dark"] input[type="time"],
+body[data-theme="dark"] input[type="url"],
+body[data-theme="dark"] input[type="month"],
+body[data-theme="dark"] input[type="email"],
+body[data-theme="dark"] input[type="password"],
+body[data-theme="dark"] textarea,
+body[data-theme="dark"] select,
+body[data-theme="dark"] .form-control,
+body[data-theme="dark"] .input-custom {
+ background-color: var(--bg-body) !important;
+ color: var(--text-main) !important;
+ border: 1px solid var(--border-color) !important;
+ color-scheme: dark !important; 
+ -webkit-appearance: none; /* Previne backgrounds nativos da Apple/iOS */
+}
+
+/* Garante o dropdown do Select visível */
+body[data-theme="dark"] select option {
+ background-color: var(--bg-body) !important;
+ color: var(--text-main) !important;
+}
+
+/* Foco destacado */
+body[data-theme="dark"] input:focus,
+body[data-theme="dark"] textarea:focus,
+body[data-theme="dark"] select:focus {
+ background-color: #0f172a !important;
+ border-color: var(--primary) !important;
+}
+
+/* Placeholder suave */
+body[data-theme="dark"] input::placeholder,
+body[data-theme="dark"] textarea::placeholder {
+ color: rgba(248, 250, 252, 0.4) !important;
+}
+
+/* -- CONTRASTE DA AGENDA -- */
+body[data-theme="dark"] .evento-card-compact span,
+body[data-theme="dark"] .evento-card span,
+body[data-theme="dark"] .agenda-time-badge,
+body[data-theme="dark"] .badge-tempo,
+body[data-theme="dark"] .minutos-restantes {
+ color: #f8fafc !important; /* Força branco em todos os spans de tempo da agenda */
+ text-shadow: 0 1px 2px rgba(0,0,0,0.8); /* Garante leitura sobre qualquer cor */
+}
+
+/* Se houver algum badge com fundo na agenda */
+body[data-theme="dark"] .evento-card-compact .badge-tempo {
+ background-color: rgba(0,0,0,0.3) !important; 
+}
+/* ------------------------------------------- */
+
+
+/* -- Ajustes visuais Agenda (Dark) -- */
+body[data-theme="dark"] .calendar-controls {
+    background: var(--bg-body) !important;
+    border: 1px solid var(--border-color) !important;
+}
+
+body[data-theme="dark"] .calendar-controls span,
+body[data-theme="dark"] #calendar-current-month {
+    color: var(--text-main) !important;
+}
+
+body[data-theme="dark"] .calendar-controls button {
+    color: var(--text-main) !important;
+}
+
+body[data-theme="dark"] .calendar-controls button:hover {
+    background: rgba(255,255,255,0.08) !important;
+}
+
+/* Badge "Agora" e status da agenda com contraste melhor */
+body[data-theme="dark"] #view-agenda .status-badge.bg-em-andamento {
+    background: #1d4ed8 !important;
+    color: #f8fafc !important;
+    border-color: #60a5fa !important;
+}
+
+body[data-theme="dark"] #view-agenda .badge-encerrado {
+    background: #334155 !important;
+    color: #e2e8f0 !important;
+    border: 1px solid #475569 !important;
+}
+
+/* Tempo restante legível sobre qualquer card */
+body[data-theme="dark"] .badge-tempo-restante,
+body[data-theme="dark"] .agenda-time-badge,
+body[data-theme="dark"] .badge-tempo,
+body[data-theme="dark"] .minutos-restantes {
+    background: rgba(15, 23, 42, 0.65) !important;
+    color: #f8fafc !important;
+    border: 1px solid rgba(148,163,184,0.4) !important;
+    text-shadow: none !important;
+}
+
+/* -- CORREÇÃO DE CONTAINERS E PÍLULAS DO PERFIL (DARK MODE) -- */
+body[data-theme="dark"] .horario-row,
+body[data-theme="dark"] .tag-item-perfil,
+body[data-theme="dark"] .lembrete-item,
+body[data-theme="dark"] .notificacao-item,
+body[data-theme="dark"] .user-pill,
+body[data-theme="dark"] .badge-perfil {
+ background-color: var(--bg-body) !important;
+ border: 1px solid var(--border-color) !important;
+ color: var(--text-main) !important;
+}
+
+/* Tratamento para o texto 'até' e textos soltos nos wrappers brancos que ficaram invisíveis */
+body[data-theme="dark"] #container-horarios span,
+body[data-theme="dark"] .active-form-container span {
+ color: var(--text-muted) !important;
+}
+
+/* Hover e botão de excluir dentro das pílulas */
+body[data-theme="dark"] .btn-excluir-pill,
+body[data-theme="dark"] .tag-item-perfil button,
+body[data-theme="dark"] .lembrete-item button {
+ color: #ef4444 !important; /* Mantém o vermelho para o lixo/x */
+ background: transparent !important;
+}
+
+/* -- AJUSTE PRECISO PERFIL (DARK MODE) -- */
+body[data-theme="dark"] .active-form-container {
+  background: var(--bg-card) !important;
+  border: 1px solid var(--border-color) !important;
+  color: var(--text-main) !important;
+}
+
+body[data-theme="dark"] .linha-horario {
+  background: var(--bg-body) !important;
+  border: 1px solid var(--border-color) !important;
+  box-shadow: none !important;
+}
+
+body[data-theme="dark"] .tags-creation-box,
+body[data-theme="dark"] .tag-lembrete,
+body[data-theme="dark"] .tag-alerta {
+  background: var(--bg-body) !important;
+  border-color: var(--border-color) !important;
+  color: var(--text-main) !important;
+  box-shadow: none !important;
+}
+
+body[data-theme="dark"] .tag-lembrete span,
+body[data-theme="dark"] .tag-alerta span,
+body[data-theme="dark"] .span-ate {
+  color: var(--text-muted) !important;
+}
+
+body[data-theme="dark"] .btn-close-tag {
+  background-color: rgba(99, 102, 241, 0.18) !important;
+  color: #c7d2fe !important;
+}
+
+body[data-theme="dark"] .btn-remove-item {
+  background: rgba(239, 68, 68, 0.14) !important;
+  color: #fca5a5 !important;
+}
+
+body[data-theme="dark"] .btn-remove-item:hover,
+body[data-theme="dark"] .btn-close-tag:hover {
+  background: rgba(239, 68, 68, 0.22) !important;
+  color: #fecaca !important;
+}
+
+body[data-theme="dark"] .input-color-custom::-webkit-color-swatch {
+  border-color: var(--border-color) !important;
+}
+
+
+/* -- AJUSTE FINO MODAL DARK (estado sem foco + visualização) -- */
+body[data-theme="dark"] #modal-box,
+body[data-theme="dark"] #modal-box.editing-mode {
+  background: var(--bg-card) !important;
+  color: var(--text-main) !important;
+  border-color: var(--border-color) !important;
+}
+
+body[data-theme="dark"] #modal-box.editing-mode input:not([type="hidden"]),
+body[data-theme="dark"] #modal-box.editing-mode select,
+body[data-theme="dark"] #modal-box.editing-mode textarea,
+body[data-theme="dark"] #modal-box.editing-mode #busca-colab,
+body[data-theme="dark"] #modal-box input:not([type="hidden"]),
+body[data-theme="dark"] #modal-box select,
+body[data-theme="dark"] #modal-box textarea {
+  background-color: var(--bg-body) !important;
+  color: var(--text-main) !important;
+  border: 1px solid var(--border-color) !important;
+  box-shadow: none !important;
+}
+
+body[data-theme="dark"] #modal-box input:disabled,
+body[data-theme="dark"] #modal-box select:disabled,
+body[data-theme="dark"] #modal-box textarea:disabled {
+  background-color: #0f172a !important;
+  color: var(--text-muted) !important;
+  border: 1px solid var(--border-color) !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+}
+
+body[data-theme="dark"] #modal-box #modal-tags-selection {
+  background: var(--bg-body) !important;
+  border-color: var(--border-color) !important;
+}
+
+/* -- AJUSTE MODAL DE ATUALIZAÇÃO (DARK MODE) -- */
+body[data-theme="dark"] .update-overlay {
+    background: rgba(2, 6, 23, 0.82) !important;
+}
+
+body[data-theme="dark"] .update-card {
+    background: #1e293b !important;
+    border: 1px solid #334155 !important;
+    box-shadow: 0 28px 60px rgba(0, 0, 0, 0.55) !important;
+}
+
+body[data-theme="dark"] .update-icon-wrapper {
+    background: rgba(99, 102, 241, 0.14) !important;
+    border-color: rgba(129, 140, 248, 0.35) !important;
+    color: #a5b4fc !important;
+}
+
+body[data-theme="dark"] .update-title {
+    color: #f8fafc !important;
+}
+
+body[data-theme="dark"] .update-text {
+    color: #cbd5e1 !important;
+}
+
+body[data-theme="dark"] .update-notes-container {
+    background: #0f172a !important;
+    border: 1px solid #334155 !important;
+    box-shadow: inset 0 1px 3px rgba(0,0,0,0.35) !important;
+}
+
+body[data-theme="dark"] .update-notes-container li {
+    color: #e2e8f0 !important;
+    border-bottom: 1px solid #1e293b !important;
+}
+
+body[data-theme="dark"] .update-notes-container::-webkit-scrollbar-thumb {
+    background-color: #475569 !important;
+}
+
+body[data-theme="dark"] .btn-update-large {
+    background: #6366f1 !important;
+    color: #ffffff !important;
+    border: 1px solid #818cf8 !important;
+    box-shadow: 0 8px 20px rgba(79, 70, 229, 0.4) !important;
+}
+
+body[data-theme="dark"] .btn-update-large:hover {
+    background: #4f46e5 !important;
+}

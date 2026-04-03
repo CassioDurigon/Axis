@@ -13,7 +13,8 @@ if (file_exists('../config/config_google.php')) {
 }
 
 if (!isset($_SESSION['user_id'])) {
-    echo json_encode([]);
+    http_response_code(401);
+    echo json_encode(['error' => 'SessaoExpirada']);
     exit;
 }
 
@@ -148,6 +149,12 @@ if ($tokens && !empty($tokens['google_access_token']) && defined('GOOGLE_CLIENT_
     curl_close($chList);
 
     $calendars = [];
+    if ($httpCode === 401) {
+        http_response_code(401);
+        echo json_encode(['error' => 'TokenExpired']);
+        exit;
+    }
+
     if ($httpCode === 200) {
         $calendarsData = json_decode($respList, true);
         if (isset($calendarsData['items'])) {

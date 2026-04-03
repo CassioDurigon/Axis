@@ -108,6 +108,7 @@ const AppState = {
     userTags: [],
     filas: { novas: [], editadas: [], deletadas: [], time_logs: [] },
     pendingTimeLogs: [],
+    failedSyncs: [],
     user: { id: window.currentUserId || 0, nome: 'Usuário', foto: '', horarios: [], alertas_agenda: '5' },
     timers: { sync: null, agendaUpdate: null },
     calendarDate: new Date()
@@ -118,10 +119,6 @@ const AppState = {
 // ==========================================
 
 const SyncService = {
-    saveStorage: () => { },
-    schedule: () => { },
-    check: () => { },
-
     showBlockingLoader: () => {
         let el = document.getElementById('axis-fullscreen-loader');
         if (!el) {
@@ -152,10 +149,9 @@ const SyncService = {
         setTimeout(() => toast.classList.remove('show'), 2200);
     },
 
-    execute: async () => {},
 
     syncNow: async (payload, opts = {}) => {
-        const { silent = false, blockUI = true, successToast = true } = opts;
+        const { silent = false, blockUI = true, successToast = true, queueOnFail = true } = opts;
         const shouldBlock = !silent && blockUI;
         const shouldToastSuccess = !silent && successToast;
         if (shouldBlock) SyncService.showBlockingLoader();
@@ -176,12 +172,14 @@ const SyncService = {
             let result;
             try { result = JSON.parse(text); } catch (e) {
                 console.error('ERRO BACKEND:', text);
-                SyncService.showToast('Erro ao salvar, tente novamente', 'error');
+                SyncService.showToast('Erro ao salvar. Tentando novamente...', 'error');
+                if (queueOnFail) AppState.failedSyncs.push(payload);
                 return { ok: false };
             }
 
             if (!res.ok || result.status !== 'success') {
-                SyncService.showToast('Erro ao salvar, tente novamente', 'error');
+                SyncService.showToast('Erro ao salvar. Tentando novamente...', 'error');
+                if (queueOnFail) AppState.failedSyncs.push(payload);
                 return { ok: false, result };
             }
 
@@ -199,7 +197,8 @@ const SyncService = {
             return { ok: true, result };
         } catch (error) {
             console.error('Erro de rede:', error);
-            SyncService.showToast('Erro ao salvar, tente novamente', 'error');
+            SyncService.showToast('Erro ao salvar. Tentando novamente...', 'error');
+            if (queueOnFail) AppState.failedSyncs.push(payload);
             return { ok: false, error };
         } finally {
             if (shouldBlock) SyncService.hideBlockingLoader();
@@ -715,15 +714,16 @@ const ModalUI = {
 
         AppState.userTags.forEach(tag => {
             const isSelected = idsSelecionados.includes(parseInt(tag.id));
+            const isDark = document.body.getAttribute('data-theme') === 'dark';
             const el = document.createElement('div');
 
-            // Estilo "Chip" selecionável
+            // Estilo "Chip" selecionável (theme-aware)
             el.className = 'tag-option-chip';
             el.style.cssText = `
                 cursor: pointer; padding: 5px 10px; border-radius: 20px; font-size: 12px; font-weight: 600;
-                border: 1px solid ${isSelected ? tag.cor : '#e2e8f0'};
-                background: ${isSelected ? tag.cor : 'white'};
-                color: ${isSelected ? '#fff' : '#64748b'};
+                border: 1px solid ${isSelected ? tag.cor : (isDark ? 'var(--border-color)' : '#e2e8f0')};
+                background: ${isSelected ? tag.cor : (isDark ? 'var(--bg-body)' : 'white')};
+                color: ${isSelected ? '#fff' : (isDark ? 'var(--text-main)' : '#64748b')};
                 transition: all 0.2s;
             `;
             el.textContent = tag.nome;
@@ -732,9 +732,10 @@ const ModalUI = {
                 // Toggle visual simples (a lógica real de envio varre o DOM ou mantém estado)
                 el.dataset.selected = el.dataset.selected === 'true' ? 'false' : 'true';
                 const selected = el.dataset.selected === 'true';
-                el.style.background = selected ? tag.cor : 'white';
-                el.style.color = selected ? '#fff' : '#64748b';
-                el.style.borderColor = selected ? tag.cor : '#e2e8f0';
+                const dark = document.body.getAttribute('data-theme') === 'dark';
+                el.style.background = selected ? tag.cor : (dark ? 'var(--bg-body)' : 'white');
+                el.style.color = selected ? '#fff' : (dark ? 'var(--text-main)' : '#64748b');
+                el.style.borderColor = selected ? tag.cor : (dark ? 'var(--border-color)' : '#e2e8f0');
             };
 
             // Marca estado inicial no dataset
@@ -1615,7 +1616,7 @@ window.updateThemeToggleIcon = () => {
     const el = document.getElementById('theme-icon');
     if (!el) return;
     const current = document.body.getAttribute('data-theme') || 'light';
-    el.className = current === 'dark' ? 'fa-solid fa-moon' : 'fa-solid fa-sun';
+    el.className = current === 'light' ? 'fa-solid fa-moon' : 'fa-solid fa-sun';
 };
 
 window.toggleTheme = () => {
@@ -1943,7 +1944,13 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // Start Intervals
-    setInterval(SyncService.fetchRemote, CONSTANTS.HEARTBEAT_INTERVAL);
+    setInterval(async () => {
+        if (AppState.failedSyncs.length > 0) {
+            const payload = AppState.failedSyncs.shift();
+            const result = await SyncService.syncNow(payload, { silent: true, queueOnFail: false });
+            if (!result.ok) if (queueOnFail) AppState.failedSyncs.push(payload);
+        }
+    }, 10000);
     // UI Timer Update & Status Icon (A cada 1 segundo)
     setInterval(() => {
         const agora = new Date();

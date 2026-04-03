@@ -121,3 +121,18 @@ body {
         transform: translateY(0);
     }
 }
+
+:root[data-theme="dark"] {
+    --primary: #818cf8;
+    --primary-hover: #6366f1;
+    --primary-light-bg: rgba(129, 140, 248, 0.18);
+    --bg-body: #111827;
+    --bg-card: #1f2937;
+    --glass-purple: rgba(17, 24, 39, 0.75);
+    --glass-border: rgba(255, 255, 255, 0.12);
+    --border-color: #374151;
+    --text-main: #f1f5f9;
+    --text-muted: #cbd5e1;
+    --shadow-sm: 0 4px 6px -1px rgba(0,0,0,0.45);
+    --shadow-md: 0 10px 15px -3px rgba(0,0,0,0.55);
+}
