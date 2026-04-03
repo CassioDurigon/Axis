@@ -16,7 +16,8 @@ const CONSTANTS = {
         EDITADAS: 'filaEditadas',
         DELETADAS: 'filaDeletadas',
         TIME_LOGS: 'filaTimeLogs',
-        LAST_TAB: 'axis_ultima_aba'
+        LAST_TAB: 'axis_ultima_aba',
+        FILTERS: 'axis_filtros'
     }
 };
 
@@ -89,7 +90,7 @@ const Utils = {
 const AppState = {
     // ... (mantido)
     ui: {
-        filtrosAtivos: ['Pendente', 'Em andamento', 'Aguardando terceiro'],
+        filtrosAtivos: JSON.parse(localStorage.getItem(CONSTANTS.STORAGE_KEYS.FILTERS)) || [],
         filtrosTags: [],
         ocultarTerceiros: false, // NOVO FILTRO
         colOrdenacao: 'prioridade',
@@ -105,12 +106,8 @@ const AppState = {
     // ... (resto mantido)
     tarefas: [],
     userTags: [],
-    filas: {
-        novas: JSON.parse(localStorage.getItem(CONSTANTS.STORAGE_KEYS.NOVAS)) || [],
-        editadas: JSON.parse(localStorage.getItem(CONSTANTS.STORAGE_KEYS.EDITADAS)) || [],
-        deletadas: JSON.parse(localStorage.getItem(CONSTANTS.STORAGE_KEYS.DELETADAS)) || [],
-        time_logs: JSON.parse(localStorage.getItem(CONSTANTS.STORAGE_KEYS.TIME_LOGS)) || []
-    },
+    filas: { novas: [], editadas: [], deletadas: [], time_logs: [] },
+    pendingTimeLogs: [],
     user: { id: window.currentUserId || 0, nome: 'Usuário', foto: '', horarios: [], alertas_agenda: '5' },
     timers: { sync: null, agendaUpdate: null },
     calendarDate: new Date()
@@ -121,148 +118,113 @@ const AppState = {
 // ==========================================
 
 const SyncService = {
-    saveStorage: () => {
-        localStorage.setItem(CONSTANTS.STORAGE_KEYS.NOVAS, JSON.stringify(AppState.filas.novas));
-        localStorage.setItem(CONSTANTS.STORAGE_KEYS.EDITADAS, JSON.stringify(AppState.filas.editadas));
-        localStorage.setItem(CONSTANTS.STORAGE_KEYS.DELETADAS, JSON.stringify(AppState.filas.deletadas));
-        localStorage.setItem(CONSTANTS.STORAGE_KEYS.TIME_LOGS, JSON.stringify(AppState.filas.time_logs));
-    },
+    saveStorage: () => { },
+    schedule: () => { },
+    check: () => { },
 
-    schedule: () => {
-        const footer = document.getElementById('status-footer');
-        if (footer) footer.textContent = "Sincronizando...";
-        if (AppState.timers.sync) clearTimeout(AppState.timers.sync);
-        AppState.timers.sync = setTimeout(SyncService.execute, CONSTANTS.SYNC_DEBOUNCE);
-    },
-
-    check: () => {
-        const { novas, editadas, deletadas, time_logs } = AppState.filas;
-        if (novas.length > 0 || editadas.length > 0 || deletadas.length > 0 || time_logs.length > 0) {
-            SyncService.schedule();
+    showBlockingLoader: () => {
+        let el = document.getElementById('axis-fullscreen-loader');
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'axis-fullscreen-loader';
+            el.innerHTML = `<div class="axis-loader-box"><div class="axis-loader-spinner"></div><div>Salvando...</div></div>`;
+            document.body.appendChild(el);
         }
+        el.classList.add('show');
     },
 
-    execute: async () => {
-        const { novas, editadas, deletadas, time_logs } = AppState.filas;
-        const footer = document.getElementById('status-footer');
+    hideBlockingLoader: () => {
+        const el = document.getElementById('axis-fullscreen-loader');
+        if (el) el.classList.remove('show');
+    },
 
-        // Verifica se há algo em QUALQUER uma das 4 filas
-        if (!novas.length && !editadas.length && !deletadas.length && (!time_logs || !time_logs.length)) {
-            if (footer) footer.textContent = "Sincronizado";
-            return;
+    showToast: (msg = 'Salvo com sucesso', type = 'success') => {
+        let toast = document.getElementById('axis-toast');
+        if (!toast) {
+            toast = document.createElement('div');
+            toast.id = 'axis-toast';
+            document.body.appendChild(toast);
         }
+        toast.textContent = msg;
+        toast.classList.remove('error');
+        if (type === 'error') toast.classList.add('error');
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 2200);
+    },
 
-        // Tira "foto" (snapshot) do que será enviado para não perder dados novos que entrarem durante o envio
-        const snapNovas = [...novas];
-        const snapEditadas = [...editadas];
-        const snapDeletadas = [...deletadas];
-        const snapLogs = time_logs ? [...time_logs] : [];
+    execute: async () => {},
 
-        if (footer) footer.textContent = "Sincronizando...";
+    syncNow: async (payload, opts = {}) => {
+        const { silent = false, blockUI = true, successToast = true } = opts;
+        const shouldBlock = !silent && blockUI;
+        const shouldToastSuccess = !silent && successToast;
+        if (shouldBlock) SyncService.showBlockingLoader();
 
         try {
             const res = await fetch('../core/sync.php', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    novas: snapNovas,
-                    editadas: snapEditadas,
-                    deletadas: snapDeletadas,
-                    time_logs: snapLogs // Envia os novos logs
-                })
+                body: JSON.stringify(payload)
             });
 
-            // Tenta ler como texto primeiro para capturar erros fatais do PHP (HTML de erro)
+            if (res.status === 401) {
+                window.location.href = '../auth/login.php?msg=SessaoExpirada';
+                return { ok: false, unauthorized: true };
+            }
+
             const text = await res.text();
             let result;
-            try {
-                result = JSON.parse(text);
-            } catch (e) {
-                console.error("ERRO FATAL NO BACKEND (PHP):", text);
-                if (footer) footer.textContent = "Erro no Servidor";
-                return;
+            try { result = JSON.parse(text); } catch (e) {
+                console.error('ERRO BACKEND:', text);
+                SyncService.showToast('Erro ao salvar, tente novamente', 'error');
+                return { ok: false };
             }
 
-            if (res.status === 401) {
-                alert("Sessão expirada. Faça login novamente.");
-                window.location.href = '../auth/login.php';
-                return;
+            if (!res.ok || result.status !== 'success') {
+                SyncService.showToast('Erro ao salvar, tente novamente', 'error');
+                return { ok: false, result };
             }
 
-            if (result.status === 'success') {
-                // === LIMPEZA DAS FILAS (Sucesso) ===
-
-                // Remove apenas os itens que estavam no snapshot (mantém os que foram adicionados durante o sync)
-                AppState.filas.novas = AppState.filas.novas.filter(t => !snapNovas.map(x => x.idTemp).includes(t.idTemp));
-                AppState.filas.deletadas = AppState.filas.deletadas.filter(id => !snapDeletadas.includes(id));
-                AppState.filas.editadas = AppState.filas.editadas.filter(t => !snapEditadas.map(x => x.id).includes(t.id));
-
-                // Limpa logs enviados (filtra pelo índice ou quantidade enviada)
-                if (AppState.filas.time_logs) {
-                    AppState.filas.time_logs = AppState.filas.time_logs.filter((l, i) => i >= snapLogs.length);
-                }
-
-                // === ATUALIZAÇÃO DE IDs (Temp -> Real) ===
-                if (result.novos_ids && result.novos_ids.length > 0) {
-                    result.novos_ids.forEach(map => {
-                        // Atualiza na lista visual
-                        const task = AppState.tarefas.find(t => t.idTemp == map.temp);
-                        if (task) {
-                            task.id = parseInt(map.real);
-                            delete task.idTemp;
-                        }
-                        // Atualiza na fila de editadas se houver pendência lá
-                        const editPending = AppState.filas.editadas.find(t => t.idTemp == map.temp);
-                        if (editPending) {
-                            editPending.id = parseInt(map.real);
-                            delete editPending.idTemp;
-                        }
-                    });
-                    TaskUI.renderList();
-                }
-
-                // Salva o estado limpo e atualiza UI
-                SyncService.saveStorage();
-                if (footer) footer.textContent = "Sincronizado";
-
-                // Atualiza Dashboard se estiver visível
-                if (document.getElementById('view-dashboard').style.display !== 'none') {
-                    DashboardService.load();
-                }
-
-                // Chama recursivamente caso tenha sobrado algo nas filas
-                SyncService.check();
-            } else {
-                console.error("Erro lógico no Sync:", result);
-                if (footer) footer.textContent = "Erro ao salvar";
+            if (result.novos_ids && result.novos_ids.length) {
+                result.novos_ids.forEach(map => {
+                    const task = AppState.tarefas.find(t => t.idTemp == map.temp);
+                    if (task) {
+                        task.id = parseInt(map.real);
+                        delete task.idTemp;
+                    }
+                });
             }
-        } catch (e) {
-            console.error("Erro de Rede:", e);
-            if (footer) footer.textContent = "Offline";
+            if (silent) SyncService.showToast('Ajuste salvo!', 'success');
+            else if (shouldToastSuccess) SyncService.showToast('Salvo com sucesso', 'success');
+            return { ok: true, result };
+        } catch (error) {
+            console.error('Erro de rede:', error);
+            SyncService.showToast('Erro ao salvar, tente novamente', 'error');
+            return { ok: false, error };
+        } finally {
+            if (shouldBlock) SyncService.hideBlockingLoader();
         }
     },
 
     fetchRemote: async () => {
-        // Bloqueia atualização se estiver editando ou com filas pendentes
         if (AppState.ui.modoEdicao && document.getElementById('modal-overlay').style.display === 'flex') return;
-        if (AppState.filas.novas.length > 0 || AppState.filas.editadas.length > 0 || AppState.filas.deletadas.length > 0) return;
 
         const active = document.activeElement;
         if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) return;
 
         try {
             const res = await fetch('../api/get_tarefas.php');
+            if (res.status === 401) {
+                window.location.href = '../auth/login.php?msg=SessaoExpirada';
+                return;
+            }
             if (!res.ok) return;
             const data = await res.json();
 
-            // Detecta se a API retornou o novo formato {tarefas, user_tags} ou o antigo array
             const listaTarefas = Array.isArray(data) ? data : (data.tarefas || []);
-
-            // Atualiza a lista mestre de tags do usuário (usada no ModalUI.renderTagsSelection)
             AppState.userTags = Array.isArray(data) ? [] : (data.user_tags || []);
             FilterUI.render();
 
-            // Mapeia as tarefas e garante que o array 'tags' exista
             AppState.tarefas = listaTarefas.map(t => ({
                 ...t,
                 id: parseInt(t.id),
@@ -271,12 +233,12 @@ const SyncService = {
                 meu_timer_status: t.meu_timer_status || 'stopped',
                 meu_timer_last_start: t.meu_timer_last_start,
                 participantes: t.participantes || [],
-                tags: t.tags || [] // Garante array vazio se não houver tags
+                tags: t.tags || []
             }));
 
             TaskUI.renderList();
         } catch (error) {
-            console.error("Heartbeat error", error);
+            console.error('Heartbeat error', error);
         }
     }
 };
@@ -408,45 +370,36 @@ const TaskManager = {
         return AppState.tarefas.find(t => (isTemp ? t.idTemp == id : t.id == id));
     },
 
-    update: (tarefa, isTemp) => {
-        if (isTemp) {
-            const idx = AppState.filas.novas.findIndex(t => t.idTemp == tarefa.idTemp);
-            idx !== -1 ? AppState.filas.novas[idx] = tarefa : AppState.filas.novas.push(tarefa);
-        } else {
-            const idx = AppState.filas.editadas.findIndex(t => t.id == tarefa.id);
-            idx !== -1 ? AppState.filas.editadas[idx] = tarefa : AppState.filas.editadas.push(tarefa);
-        }
-        SyncService.saveStorage();
-        SyncService.schedule();
+    update: async (tarefa, isTemp, opts = {}) => {
+        const payload = {
+            novas: isTemp ? [tarefa] : [],
+            editadas: isTemp ? [] : [tarefa],
+            deletadas: [],
+            time_logs: [...AppState.pendingTimeLogs]
+        };
+        const result = await SyncService.syncNow(payload, { silent: opts.silent === true, blockUI: opts.blockUI !== false, successToast: opts.successToast !== false });
+        if (result.ok) AppState.pendingTimeLogs = [];
+        return result;
     },
 
-    toggleTimer: (id, isTemp) => {
+    toggleTimer: async (id, isTemp) => {
         const t = TaskManager.getById(id, isTemp);
         if (!t) return;
         if (typeof t.meu_tempo === 'undefined') t.meu_tempo = 0;
         const agora = new Date();
 
         if (t.meu_timer_status === 'running') {
-            // --- PARANDO O TIMER (CRIAR LOG) ---
             if (t.meu_timer_last_start) {
                 const start = new Date(t.meu_timer_last_start.replace(' ', 'T'));
                 const diff = Math.floor((agora - start) / 1000);
-
                 if (diff > 0) {
                     t.meu_tempo += diff;
-                    // Cria log para o dashboard
-                    AppState.filas.time_logs.push({
-                        tarefa_id: t.id || null, // Se for temp, o backend ignora por segurança ou sync corrige
-                        segundos: diff,
-                        data_criacao: Utils.formatDateISO(agora)
-                    });
+                    AppState.pendingTimeLogs.push({ tarefa_id: t.id || null, segundos: diff, origem: 'timer' });
                 }
             }
             t.meu_timer_status = 'stopped';
             t.meu_timer_last_start = null;
         } else {
-            // --- INICIANDO TIMER ---
-            // Para outros timers
             AppState.tarefas.forEach(other => {
                 if (other !== t && other.meu_timer_status === 'running') {
                     if (other.meu_timer_last_start) {
@@ -454,24 +407,21 @@ const TaskManager = {
                         const oDiff = Math.floor((agora - oStart) / 1000);
                         if (oDiff > 0) {
                             other.meu_tempo += oDiff;
-                            // Cria log para o outro timer também
-                            AppState.filas.time_logs.push({
-                                tarefa_id: other.id || null,
-                                segundos: oDiff,
-                                data_criacao: Utils.formatDateISO(agora)
-                            });
+                            AppState.pendingTimeLogs.push({ tarefa_id: other.id || null, segundos: oDiff, origem: 'timer' });
                         }
                     }
                     other.meu_timer_status = 'stopped';
                     other.meu_timer_last_start = null;
-                    TaskManager.update(other, !!other.idTemp);
                 }
             });
             t.meu_timer_status = 'running';
             t.meu_timer_last_start = Utils.formatDateISO(agora);
+            if (t.status !== 'Concluída') t.status = 'Em andamento';
         }
-        TaskManager.update(t, isTemp);
+
         TaskUI.renderList();
+        await TaskManager.update(t, isTemp, { silent: true });
+        DashboardService.load();
     },
 
     delete: () => { /* ...Código original... */
@@ -491,16 +441,9 @@ const TaskManager = {
 
         AppState.tarefas = AppState.tarefas.filter(item => (isTemp ? item.idTemp != realId : item.id != realId));
 
-        if (isTemp) {
-            AppState.filas.novas = AppState.filas.novas.filter(item => item.idTemp != realId);
-        } else {
-            if (!AppState.filas.deletadas.includes(realId)) AppState.filas.deletadas.push(realId);
-        }
-
-        SyncService.saveStorage();
         TaskUI.renderList();
-        SyncService.schedule();
         ModalUI.close();
+        SyncService.syncNow({ novas: [], editadas: [], deletadas: [realId], time_logs: [...AppState.pendingTimeLogs] });
     }
 };
 
@@ -512,7 +455,6 @@ const TaskUI = {
         listaEl.innerHTML = '';
 
         let visible = AppState.tarefas
-            .filter(t => !AppState.filas.deletadas.includes(t.id))
             .filter(t => AppState.ui.filtrosAtivos.includes(t.status));
 
         // Filtro: Ocultar Terceiros
@@ -611,7 +553,7 @@ const TaskUI = {
 
         li.innerHTML = `
             <div class="col-prioridade">
-                <input type="number" class="input-prioridade" value="${t.prioridade}" 
+                <input type="number" min="1" class="input-prioridade" value="${t.prioridade}" 
                     onclick="event.stopPropagation()" 
                     onchange="window.atualizarPrioridade('${idRef}', ${isTemp}, this.value)">
             </div>
@@ -996,7 +938,7 @@ const ModalUI = {
     },
 
 
-    saveForm: (e) => {
+    saveForm: async (e) => {
         e.preventDefault();
         const idVal = document.getElementById('task-id').value;
         const isTemp = idVal.startsWith('TEMP_');
@@ -1055,8 +997,8 @@ const ModalUI = {
                 criado_em: Utils.formatDateISO(new Date()),
                 tags: tagsVisuais // Atualização otimista da UI
             };
-            AppState.filas.novas.push(nova);
             AppState.tarefas.push(nova);
+            await TaskManager.update(nova, true);
         } else {
             const idx = isTemp
                 ? AppState.tarefas.findIndex(t => t.idTemp == realId)
@@ -1080,12 +1022,10 @@ const ModalUI = {
                     tags: tagsVisuais // Atualização otimista da UI
                 };
                 AppState.tarefas[idx] = tarefaAtualizada;
-                TaskManager.update(tarefaAtualizada, isTemp);
+                await TaskManager.update(tarefaAtualizada, isTemp);
             }
         }
 
-        SyncService.saveStorage();
-        SyncService.schedule();
         TaskUI.renderList();
         ModalUI.close();
         if (document.getElementById('view-dashboard').style.display !== 'none') {
@@ -1156,7 +1096,7 @@ const AgendaService = {
         const hojeIso = Utils.getLocalISODate();
 
         fetch(`../api/api_agenda.php?start=${hojeIso}&end=${hojeIso} 23:59:59`)
-            .then(r => r.json())
+            .then(r => { if (r.status === 401) { window.location.href = '../auth/login.php?msg=SessaoExpirada'; throw new Error('401'); } return r.json(); })
             .then(data => {
                 // Garante que é array, mesmo se a API falhar
                 const eventos = Array.isArray(data) ? data : [];
@@ -1244,7 +1184,7 @@ const AgendaService = {
             let tempoTexto = `Em ${minutos} min`;
 
             // Mantém o visual de tag colorida
-            return `<span style="font-size:11px; color:${corTexto}; background:${Utils.hexToRgbaSafe(cor, 0.15)}; padding:2px 8px; border-radius:4px; font-weight:600; border: 1px solid ${Utils.hexToRgbaSafe(cor, 0.2)};">${tempoTexto}</span>`;
+            return `<span class="badge-tempo-restante" style="font-size:11px; color:${corTexto}; background:${Utils.hexToRgbaSafe(cor, 0.15)}; padding:2px 8px; border-radius:4px; font-weight:600; border: 1px solid ${Utils.hexToRgbaSafe(cor, 0.2)};">${tempoTexto}</span>`;
         }
 
         // REGRA 3: AGORA
@@ -1274,7 +1214,7 @@ const AgendaService = {
         const strEnd = `${y}-${String(m + 1).padStart(2, '0')}-${String(last.getDate()).padStart(2, '0')}`;
 
         fetch(`../api/api_agenda.php?start=${strStart}&end=${strEnd}`)
-            .then(r => r.json())
+            .then(r => { if (r.status === 401) { window.location.href = '../auth/login.php?msg=SessaoExpirada'; throw new Error('401'); } return r.json(); })
             .then(data => {
                 // Validação crítica: Se não for array, trata como vazio
                 const eventos = Array.isArray(data) ? data : [];
@@ -1591,6 +1531,7 @@ const NotificationService = {
         try {
             const hojeIso = Utils.getLocalISODate();
             const resAgenda = await fetch(`../api/api_agenda.php?start=${hojeIso}&end=${hojeIso} 23:59:59`);
+            if (resAgenda.status === 401) { window.location.href = '../auth/login.php?msg=SessaoExpirada'; return; }
             const eventos = await resAgenda.json();
 
             const alertasConfig = AppState.user.alertas_agenda
@@ -1669,6 +1610,23 @@ window.toggleProfileMenu = (e) => {
     document.getElementById('profile-dropdown')?.classList.toggle('show');
 };
 
+
+window.updateThemeToggleIcon = () => {
+    const el = document.getElementById('theme-icon');
+    if (!el) return;
+    const current = document.body.getAttribute('data-theme') || 'light';
+    el.className = current === 'dark' ? 'fa-solid fa-moon' : 'fa-solid fa-sun';
+};
+
+window.toggleTheme = () => {
+    const current = document.body.getAttribute('data-theme') || 'light';
+    const next = current === 'dark' ? 'light' : 'dark';
+    document.body.setAttribute('data-theme', next);
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('axis_theme', next);
+    window.updateThemeToggleIcon();
+};
+
 window.toggleFilterMenu = (e) => {
     e.stopPropagation();
     document.getElementById('filter-menu')?.classList.toggle('show');
@@ -1714,24 +1672,38 @@ window.ativarModoEdicao = () => {
 
 window.deletarTarefaAtual = TaskManager.delete;
 window.toggleTimer = TaskManager.toggleTimer;
-window.atualizarPrioridade = (id, isTemp, val) => {
+window.atualizarPrioridade = async (id, isTemp, val) => {
+    const n = parseInt(val);
+    if (isNaN(n) || n < 1) { SyncService.showToast('A prioridade deve ser no mínimo 1.', 'error'); return; }
     const t = TaskManager.getById(id, isTemp);
-    if (t && t.prioridade !== parseInt(val)) {
-        t.prioridade = parseInt(val);
-        TaskManager.update(t, isTemp);
+    if (t && t.prioridade !== n) {
+        t.prioridade = n;
+        await TaskManager.update(t, isTemp, { silent: true });
         if (AppState.ui.colOrdenacao === 'prioridade') TaskUI.renderList();
     }
 };
-window.selecionarStatus = (id, isTemp, status) => {
+window.selecionarStatus = async (id, isTemp, status) => {
     const t = TaskManager.getById(id, isTemp);
-    if (t) {
-        t.status = status;
-        TaskManager.update(t, isTemp);
-        TaskUI.renderList();
-        DashboardService.load();
-        if (AppState.timers.sync) clearTimeout(AppState.timers.sync);
-        SyncService.execute();
+    if (!t) return;
+
+    if (status === 'Concluída' && t.meu_timer_status === 'running') {
+        const agora = new Date();
+        if (t.meu_timer_last_start) {
+            const start = new Date(t.meu_timer_last_start.replace(' ', 'T'));
+            const diff = Math.floor((agora - start) / 1000);
+            if (diff > 0) {
+                t.meu_tempo = (parseInt(t.meu_tempo || 0) + diff);
+                AppState.pendingTimeLogs.push({ tarefa_id: t.id || null, segundos: diff, origem: 'timer' });
+            }
+        }
+        t.meu_timer_status = 'stopped';
+        t.meu_timer_last_start = null;
     }
+
+    t.status = status;
+    TaskUI.renderList();
+    await TaskManager.update(t, isTemp, { silent: true });
+    DashboardService.load();
 };
 window.toggleDropdown = (e, ddId, rowId) => {
     e.stopPropagation();
@@ -1756,6 +1728,7 @@ window.toggleFilter = (status, el) => {
         AppState.ui.filtrosAtivos.push(status);
         el.classList.add('active');
     }
+    localStorage.setItem(CONSTANTS.STORAGE_KEYS.FILTERS, JSON.stringify(AppState.ui.filtrosAtivos));
     TaskUI.renderList();
 };
 window.alterarOrdenacao = (col) => {
@@ -1869,14 +1842,19 @@ window.forceSystemReload = () => {
 // --- APP STARTUP ---
 document.addEventListener('DOMContentLoaded', () => {
 
+    const savedTheme = localStorage.getItem('axis_theme') || 'light';
+    document.body.setAttribute('data-theme', savedTheme);
+    document.documentElement.setAttribute('data-theme', savedTheme);
+
     // Load Initial Data from PHP Injection
     if (window.tarefasIniciais) {
         AppState.tarefas = window.tarefasIniciais.map(t => ({
             ...t,
             id: parseInt(t.id),
             prioridade: parseInt(t.prioridade || 99),
-            tempo_total: parseInt(t.tempo_total || 0),
-            timer_status: t.timer_status || 'stopped',
+            meu_tempo: parseInt(t.meu_tempo || 0),
+            meu_timer_status: t.meu_timer_status || 'stopped',
+            meu_timer_last_start: t.meu_timer_last_start || null,
             participantes: t.participantes || [],
             tags: t.tags || []
         }));
@@ -1886,8 +1864,12 @@ document.addEventListener('DOMContentLoaded', () => {
         AppState.userTags = window.tagsIniciais;
     }
 
+    document.querySelectorAll('#filter-menu .filter-option').forEach(opt => {
+        const status = opt.getAttribute('data-status');
+        if (status) opt.classList.toggle('active', AppState.ui.filtrosAtivos.includes(status));
+    });
+
     // Initialize Components
-    SyncService.check();
     NotificationService.init();
     TaskUI.renderList();
     FilterUI.render();
