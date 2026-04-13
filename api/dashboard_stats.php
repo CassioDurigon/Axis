@@ -26,6 +26,18 @@ try {
     $stmtConcluidas->execute([$uid]);
     $stats['conclusao'] = $stmtConcluidas->fetch(PDO::FETCH_ASSOC);
 
+    $stmtListaConcluidas = $pdo->prepare("
+        SELECT t.titulo, t.data_conclusao
+        FROM tarefas t
+        JOIN tarefa_participantes tp ON t.id = tp.tarefa_id
+        WHERE tp.usuario_id = ?
+          AND t.status = 'Concluída'
+          AND YEARWEEK(t.data_conclusao, 1) = YEARWEEK(CURDATE(), 1)
+        ORDER BY t.data_conclusao DESC
+    ");
+    $stmtListaConcluidas->execute([$uid]);
+    $stats['lista_concluidas_semana'] = $stmtListaConcluidas->fetchAll(PDO::FETCH_ASSOC);
+
     // 2. TEMPO FOCADO DETALHADO (Hoje, Semana, Total)
     // Tempo Hoje (via Logs)
     $stmtHoje = $pdo->prepare("SELECT SUM(segundos) FROM tarefa_time_logs WHERE usuario_id = ? AND DATE(data_log) = CURDATE()");

@@ -107,79 +107,16 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../static/global.css?v=<?= AXIS_VERSION ?>">
     <link rel="stylesheet" href="../static/app.css?v=<?= AXIS_VERSION ?>">
-    <style>
-        .view-section {
-            animation: fadeIn 0.3s ease-in-out;
-        }
-
-        @keyframes fadeIn {
-            from {
-                opacity: 0;
-                transform: translateY(5px);
-            }
-
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        /* Estilo Toggle Switch */
-        .toggle-switch {
-            position: relative;
-            display: inline-block;
-            width: 34px;
-            height: 20px;
-        }
-
-        .toggle-switch input {
-            opacity: 0;
-            width: 0;
-            height: 0;
-        }
-
-        .slider {
-            position: absolute;
-            cursor: pointer;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background-color: #ccc;
-            transition: .4s;
-            border-radius: 34px;
-        }
-
-        .slider:before {
-            position: absolute;
-            content: "";
-            height: 14px;
-            width: 14px;
-            left: 3px;
-            bottom: 3px;
-            background-color: white;
-            transition: .4s;
-            border-radius: 50%;
-        }
-
-        input:checked+.slider {
-            background-color: var(--primary);
-        }
-
-        input:checked+.slider:before {
-            transform: translateX(14px);
-        }
-    </style>
 </head>
 
 <body class="sidebar-closed" data-theme="light">
     <script>
-        (function(){
+        (function () {
             try {
                 var t = localStorage.getItem('axis_theme') || 'light';
                 document.documentElement.setAttribute('data-theme', t);
                 document.body.setAttribute('data-theme', t);
-            } catch(e) {}
+            } catch (e) { }
         })();
     </script>
     <div id="update-notification" class="update-overlay hidden">
@@ -278,12 +215,21 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
             <h2 class="mb-25">Visão Geral</h2>
 
             <div class="dashboard-kpi-grid">
-                <div class="kpi-card">
-                    <div class="kpi-icon bg-blue"><i class="fa-solid fa-check-double"></i></div>
-                    <div class="kpi-info">
-                        <span class="kpi-label">Tarefas concluídas (Semana)</span>
-                        <h3 class="kpi-value" id="kpi-concluidas-semana">0</h3>
+                <div class="kpi-card"
+                    style="flex-direction: column; align-items: flex-start; gap: 10px; max-height: 200px;">
+                    <div
+                        style="display:flex; gap:15px; align-items:center; width:100%; border-bottom:1px solid #f1f5f9; padding-bottom:8px;">
+                        <div class="kpi-icon bg-blue" style="width:36px; height:36px; font-size:16px;"><i
+                                class="fa-solid fa-check-double"></i></div>
+                        <span class="kpi-label" style="font-weight:700; color:var(--text-main);">Concluídas
+                            (Semana)</span>
+                        <h3 class="kpi-value" id="kpi-concluidas-semana" style="margin-left:auto; font-size:18px;">0
+                        </h3>
                     </div>
+                    <ul id="lista-concluidas-semana" class="no-scrollbar"
+                        style="list-style:none; padding:0; margin:0; width:100%; overflow-y:auto; font-size:12px; color:var(--text-muted); display:flex; flex-direction:column; gap:6px;">
+                        <li>Carregando...</li>
+                    </ul>
                 </div>
 
                 <div class="kpi-card" style="flex-direction: column; align-items: flex-start; gap: 10px;">
@@ -300,7 +246,8 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                         </div>
                         <div style="border-left:1px solid #f1f5f9; border-right:1px solid #f1f5f9; padding:0 15px;">
                             <span style="font-size:10px; color: var(--text-muted); display:block;">SEMANA</span>
-                            <strong style="font-size:15px; color: var(--text-main);" id="kpi-tempo-semana">00:00</strong>
+                            <strong style="font-size:15px; color: var(--text-main);"
+                                id="kpi-tempo-semana">00:00</strong>
                         </div>
                         <div>
                             <span style="font-size:10px; color: var(--text-muted); display:block;">TOTAL</span>
@@ -362,18 +309,22 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                         <div
                             style="font-size:11px; font-weight:700; color: var(--text-muted); margin: 5px 0 5px 10px; text-transform:uppercase;">
                             Status</div>
-                        <div class="filter-option active" onclick="toggleFilter('Pendente', this)" data-status="Pendente"><span>Pendente</span>
+                        <div class="filter-option active" onclick="toggleFilter('Pendente', this)"
+                            data-status="Pendente"><span>Pendente</span>
                             <div class="check-circle"></div>
                         </div>
-                        <div class="filter-option active" onclick="toggleFilter('Em andamento', this)" data-status="Em andamento"><span>Em
+                        <div class="filter-option active" onclick="toggleFilter('Em andamento', this)"
+                            data-status="Em andamento"><span>Em
                                 andamento</span>
                             <div class="check-circle"></div>
                         </div>
-                        <div class="filter-option active" onclick="toggleFilter('Aguardando terceiro', this)" data-status="Aguardando terceiro">
+                        <div class="filter-option active" onclick="toggleFilter('Aguardando terceiro', this)"
+                            data-status="Aguardando terceiro">
                             <span>Aguardando</span>
                             <div class="check-circle"></div>
                         </div>
-                        <div class="filter-option" onclick="toggleFilter('Concluída', this)" data-status="Concluída"><span>Concluída</span>
+                        <div class="filter-option" onclick="toggleFilter('Concluída', this)" data-status="Concluída">
+                            <span>Concluída</span>
                             <div class="check-circle"></div>
                         </div>
                         <div
@@ -406,7 +357,7 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
             </div>
             <div class="add-container">
                 <button class="btn-new" onclick="abrirModalCriacao()"><span>+</span> Nova Tarefa</button>
-                
+
             </div>
         </section>
         <section id="view-agenda" class="view-section" style="display:none;">

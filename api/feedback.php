@@ -42,20 +42,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Monta a Tarefa
         $icone = ($tipo === 'bug') ? '🐞' : '💡';
         $nomeTipo = ($tipo === 'sugestao') ? 'Sugestão' : 'Bug / Erro';
-        $tituloTarefa = "$icone [Feedback] " . $nomeTipo . " - " . explode(' ', $remetenteNome)[0];
+        
+        // Pega os primeiros 50 caracteres da mensagem para o título não ficar gigante
+        $resumoMensagem = mb_strimwidth(trim($mensagem), 0, 50, '...');
+        
+        $tituloTarefa = "$icone [Feedback] " . $nomeTipo . " - " . $resumoMensagem;
 
-        $descricaoCompleta = "Relato enviado via sistema:\n\n";
-        $descricaoCompleta .= $mensagem;
-        $descricaoCompleta .= "\n\n----------------\n";
+        $descricaoCompleta = "Relato enviado via sistema.";
+        $descricaoCompleta .= "\n----------------\n";
         $descricaoCompleta .= "Enviado por: " . $remetenteNome . " (ID: " . $remetenteId . ")\n";
         $descricaoCompleta .= "Data: " . date('d/m/Y H:i');
 
-        // Cria a tarefa
+       // Cria a tarefa
         $sql = "INSERT INTO tarefas (usuario_id, titulo, descricao, status, prioridade) 
         VALUES (?, ?, ?, 'Pendente', 1)";
 
         $stmtInsert = $pdo->prepare($sql);
         $stmtInsert->execute([$adminId, $tituloTarefa, $descricaoCompleta]);
+        $novaTarefaId = $pdo->lastInsertId();
+        $sqlTag = "INSERT INTO tarefa_tags (tarefa_id, tag_id) VALUES (?, ?)";
+        $stmtTag = $pdo->prepare($sqlTag);
+        $stmtTag->execute([$novaTarefaId, 1]);
 
         echo json_encode(['status' => 'success']);
 

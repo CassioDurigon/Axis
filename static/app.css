@@ -949,7 +949,8 @@ li.grid-row {
     font-weight: 600;
     cursor: pointer;
     border: 1px solid transparent;
-    opacity: 0.6; /* Apagado por padrão */
+    opacity: 0.6;
+    /* Apagado por padrão */
     transition: all 0.2s;
     user-select: none;
 }
@@ -962,8 +963,8 @@ li.grid-row {
 /* Quando selecionado */
 .filter-tag-item.active {
     opacity: 1;
-    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
-    border-color: rgba(0,0,0,0.1);
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+    border-color: rgba(0, 0, 0, 0.1);
 }
 
 /* =========================================
@@ -2214,9 +2215,9 @@ label.required::after {
     display: flex;
     flex-direction: column;
     height: 100%;
-    
 
-    
+
+
     overflow-y: auto !important;
     max-width: 100%;
 }
@@ -2286,7 +2287,7 @@ label.required::after {
     height: 100%;
     position: relative;
 
-    
+
     overflow-y: auto !important;
     max-width: 100%;
 }
@@ -2579,72 +2580,6 @@ body.no-scroll {
 }
 
 /* =========================================
-   16. NOTIFICAÇÕES TOAST (Alertas Bonitos)
-   ========================================= */
-#global-toast {
-    position: fixed;
-    top: 20px;
-    right: 20px;
-    background: white;
-    padding: 16px 24px;
-    border-radius: 16px;
-    box-shadow: 0 10px 40px -10px rgba(0, 0, 0, 0.2);
-    border: 1px solid #e2e8f0;
-    display: flex;
-    align-items: center;
-    gap: 15px;
-    z-index: 9999;
-    transform: translateX(150%);
-    /* Escondido para direita */
-    transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-    /* Efeito elástico */
-    min-width: 300px;
-}
-
-#global-toast.show {
-    transform: translateX(0);
-}
-
-/* Ícone do Toast */
-.toast-icon-box {
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    background: #dcfce7;
-    /* Verde sucesso */
-    color: #166534;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-}
-
-.toast-icon-box i {
-    font-size: 14px;
-}
-
-/* Variação de Erro */
-#global-toast.error .toast-icon-box {
-    background: #fee2e2;
-    color: #991b1b;
-}
-
-/* Texto */
-.toast-content h4 {
-    margin: 0 0 2px 0;
-    font-size: 14px;
-    font-weight: 700;
-    color: var(--text-main);
-    font-family: 'Poppins', sans-serif;
-}
-
-.toast-content p {
-    margin: 0;
-    font-size: 13px;
-    color: var(--text-muted);
-}
-
-/* =========================================
    17. DASHBOARD STYLES
    ========================================= */
 .dashboard-kpi-grid {
@@ -2877,9 +2812,11 @@ body.no-scroll {
 .input-color-custom::-webkit-color-swatch-wrapper {
     padding: 0;
 }
+
 .input-color-custom::-webkit-color-swatch {
     border: none;
-    border-radius: 12px; /* O arredondamento acontece aqui */
+    border-radius: 12px;
+    /* O arredondamento acontece aqui */
     border: 1px solid #cbd5e1;
 }
 
@@ -2895,9 +2832,13 @@ body.no-scroll {
     justify-content: center;
     z-index: 12000;
 }
-#axis-fullscreen-loader.show { display: flex; }
+
+#axis-fullscreen-loader.show {
+    display: flex;
+}
+
 .axis-loader-box {
-    background: rgba(255,255,255,0.95);
+    background: rgba(255, 255, 255, 0.95);
     border: 1px solid #e2e8f0;
     border-radius: 16px;
     padding: 20px 24px;
@@ -2906,8 +2847,9 @@ body.no-scroll {
     align-items: center;
     gap: 12px;
     font-weight: 600;
-    box-shadow: 0 20px 40px rgba(2,6,23,0.2);
+    box-shadow: 0 20px 40px rgba(2, 6, 23, 0.2);
 }
+
 .axis-loader-spinner {
     width: 18px;
     height: 18px;
@@ -2927,39 +2869,62 @@ body.no-scroll {
     border-radius: 8px;
     font-size: 12px;
     font-weight: 600;
-    box-shadow: 0 8px 24px rgba(2,6,23,.25);
+    box-shadow: 0 8px 24px rgba(2, 6, 23, .25);
     opacity: 0;
     transform: translateY(10px);
     transition: all .2s ease;
     z-index: 13000;
 }
+
 #axis-toast.show {
     opacity: 1;
     transform: translateY(0);
 }
+
 #axis-toast.error {
     background: #b91c1c;
 }
 
 /* Mobile cards (tabela -> card) */
 @media (max-width: 768px) {
-  .table-header { display: none !important; }
-  #lista-tarefas { display: grid; gap: 10px; }
-  .tarefa-row {
-    display: grid !important;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px 10px;
-    padding: 12px;
-    border: 1px solid #e2e8f0;
-    border-radius: 12px;
-    background: #fff;
-  }
-  .tarefa-row > div { min-width: 0; }
-  .col-nome { grid-column: 1 / -1; font-weight: 700; }
-  .col-link, .col-status, .col-prazo, .col-participantes, .col-timer, .col-prioridade, .col-tag {
-    justify-content: flex-start;
-    text-align: left;
-  }
+    .table-header {
+        display: none !important;
+    }
+
+    #lista-tarefas {
+        display: grid;
+        gap: 10px;
+    }
+
+    .tarefa-row {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px 10px;
+        padding: 12px;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        background: #fff;
+    }
+
+    .tarefa-row>div {
+        min-width: 0;
+    }
+
+    .col-nome {
+        grid-column: 1 / -1;
+        font-weight: 700;
+    }
+
+    .col-link,
+    .col-status,
+    .col-prazo,
+    .col-participantes,
+    .col-timer,
+    .col-prioridade,
+    .col-tag {
+        justify-content: flex-start;
+        text-align: left;
+    }
 }
 
 
@@ -2986,8 +2951,8 @@ body[data-theme="dark"] .agenda-calendar-column,
 body[data-theme="dark"] .evento-card-compact,
 body[data-theme="dark"] #modal-box,
 body[data-theme="dark"] .profile-dropdown-menu {
-    background: rgba(30,30,30,0.85) !important;
-    border-color: rgba(255,255,255,0.12) !important;
+    background: rgba(30, 30, 30, 0.85) !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
     color: #f1f1f1 !important;
 }
 
@@ -3021,6 +2986,7 @@ body[data-theme="dark"] label {
     font-size: 14px;
     line-height: 1;
 }
+
 body[data-theme="dark"] .theme-toggle-btn {
     background: #1f2937;
     color: #f1f1f1;
@@ -3074,7 +3040,10 @@ body[data-theme="dark"] .form-group select {
     border: 1px solid var(--border-color) !important;
 }
 
-.calendar-grid-days { overflow-y: auto !important; max-width: 100%; }
+.calendar-grid-days {
+    overflow-y: auto !important;
+    max-width: 100%;
+}
 
 
 body[data-theme="dark"] .main-content-card,
@@ -3135,12 +3104,12 @@ body[data-theme="dark"] .filter-popover {
     background-color: var(--bg-card) !important;
     border: 1px solid var(--border-color) !important;
     color: var(--text-main) !important;
-    box-shadow: 0 10px 25px rgba(0,0,0,0.5) !important;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5) !important;
 }
 
 body[data-theme="dark"] .dropdown-options div:hover,
 body[data-theme="dark"] .filter-option:hover {
-    background-color: rgba(255,255,255,0.05) !important;
+    background-color: rgba(255, 255, 255, 0.05) !important;
 }
 
 /* QA-48: sidebar/header/button dark */
@@ -3185,15 +3154,15 @@ body[data-theme="dark"] input[type="month"] {
 
 body[data-theme="dark"] .btn-soft,
 body[data-theme="dark"] .btn-secondary {
-    background-color: rgba(255,255,255,0.1) !important;
+    background-color: rgba(255, 255, 255, 0.1) !important;
     color: var(--text-main) !important;
     border: 1px solid var(--border-color) !important;
 }
 
 body[data-theme="dark"] .badge-tempo-restante {
-    background-color: rgba(255,255,255,0.15) !important;
+    background-color: rgba(255, 255, 255, 0.15) !important;
     color: #f1f5f9 !important;
-    border-color: rgba(255,255,255,0.2) !important;
+    border-color: rgba(255, 255, 255, 0.2) !important;
 }
 
 body[data-theme="dark"] .radio-option-card {
@@ -3209,8 +3178,9 @@ body[data-theme="dark"] .btn-secondary {
     color: var(--text-main) !important;
     border-color: var(--border-color) !important;
 }
+
 body[data-theme="dark"] .btn-secondary:hover {
-    background-color: rgba(255,255,255,0.05) !important;
+    background-color: rgba(255, 255, 255, 0.05) !important;
 }
 
 /* QA follow-up: perfil dark hardening */
@@ -3230,35 +3200,36 @@ body[data-theme="dark"] .input-custom,
 body[data-theme="dark"] .form-group input,
 body[data-theme="dark"] .form-group select,
 body[data-theme="dark"] input[type="month"] {
- background-color: var(--bg-body) !important;
- color: var(--text-main) !important;
- border: 1px solid var(--border-color) !important;
- color-scheme: dark;
+    background-color: var(--bg-body) !important;
+    color: var(--text-main) !important;
+    border: 1px solid var(--border-color) !important;
+    color-scheme: dark;
 }
 
 body[data-theme="dark"] .btn-secondary,
 body[data-theme="dark"] .radio-option-card {
- background-color: var(--bg-body) !important;
- color: var(--text-main) !important;
- border-color: var(--border-color) !important;
+    background-color: var(--bg-body) !important;
+    color: var(--text-main) !important;
+    border-color: var(--border-color) !important;
 }
 
 body[data-theme="dark"] .btn-secondary:hover,
 body[data-theme="dark"] .radio-option-card:hover,
 body[data-theme="dark"] .radio-option-card:has(input:checked) {
- background-color: rgba(255,255,255,0.05) !important;
- border-color: var(--primary) !important;
+    background-color: rgba(255, 255, 255, 0.05) !important;
+    border-color: var(--primary) !important;
 }
 
 body[data-theme="dark"] .lbl-simple {
- color: var(--text-muted) !important;
+    color: var(--text-muted) !important;
 }
 
 body[data-theme="dark"] .badge-tempo,
 body[data-theme="dark"] .minutos-restantes {
- background-color: rgba(255,255,255,0.15) !important;
- color: #f8fafc !important;
+    background-color: rgba(255, 255, 255, 0.15) !important;
+    color: #f8fafc !important;
 }
+
 /* ---------------------------------- */
 
 
@@ -3268,41 +3239,44 @@ body[data-theme="dark"] #modal-box textarea,
 body[data-theme="dark"] #modal-box select,
 body[data-theme="dark"] .custom-select-wrapper select,
 body[data-theme="dark"] .form-control {
- background-color: var(--bg-body) !important;
- color: var(--text-main) !important;
- border: 1px solid var(--border-color) !important;
- color-scheme: dark; /* Para o calendário/relógio nativo ficar escuro */
+    background-color: var(--bg-body) !important;
+    color: var(--text-main) !important;
+    border: 1px solid var(--border-color) !important;
+    color-scheme: dark;
+    /* Para o calendário/relógio nativo ficar escuro */
 }
 
 /* O placeholder precisa ficar visível */
 body[data-theme="dark"] #modal-box input::placeholder,
 body[data-theme="dark"] #modal-box textarea::placeholder {
- color: var(--text-muted) !important;
- opacity: 0.7;
+    color: var(--text-muted) !important;
+    opacity: 0.7;
 }
 
 /* Foco nos inputs no escuro */
 body[data-theme="dark"] #modal-box input:focus,
 body[data-theme="dark"] #modal-box textarea:focus,
 body[data-theme="dark"] #modal-box select:focus {
- border-color: var(--primary) !important;
- box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2) !important;
- background-color: #0f172a !important; /* Ligeiramente mais escuro para destaque */
+    border-color: var(--primary) !important;
+    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2) !important;
+    background-color: #0f172a !important;
+    /* Ligeiramente mais escuro para destaque */
 }
 
 body[data-theme="dark"] .participante-badge,
 body[data-theme="dark"] .user-pill,
 body[data-theme="dark"] .colab-item {
- background-color: var(--bg-body) !important;
- border: 1px solid var(--border-color) !important;
- color: var(--text-main) !important;
+    background-color: var(--bg-body) !important;
+    border: 1px solid var(--border-color) !important;
+    color: var(--text-main) !important;
 }
+
 /* ------------------------------------------- */
 
 body[data-theme="dark"] .collaborator-badge {
- background-color: var(--bg-body) !important;
- border: 1px solid var(--border-color) !important;
- color: var(--text-main) !important;
+    background-color: var(--bg-body) !important;
+    border: 1px solid var(--border-color) !important;
+    color: var(--text-main) !important;
 }
 
 /* -- OVERRIDE NUCLEAR DE INPUTS (DARK MODE) -- */
@@ -3319,31 +3293,32 @@ body[data-theme="dark"] textarea,
 body[data-theme="dark"] select,
 body[data-theme="dark"] .form-control,
 body[data-theme="dark"] .input-custom {
- background-color: var(--bg-body) !important;
- color: var(--text-main) !important;
- border: 1px solid var(--border-color) !important;
- color-scheme: dark !important; 
- -webkit-appearance: none; /* Previne backgrounds nativos da Apple/iOS */
+    background-color: var(--bg-body) !important;
+    color: var(--text-main) !important;
+    border: 1px solid var(--border-color) !important;
+    color-scheme: dark !important;
+    appearance: none;
+    /* Previne backgrounds nativos da Apple/iOS */
 }
 
 /* Garante o dropdown do Select visível */
 body[data-theme="dark"] select option {
- background-color: var(--bg-body) !important;
- color: var(--text-main) !important;
+    background-color: var(--bg-body) !important;
+    color: var(--text-main) !important;
 }
 
 /* Foco destacado */
 body[data-theme="dark"] input:focus,
 body[data-theme="dark"] textarea:focus,
 body[data-theme="dark"] select:focus {
- background-color: #0f172a !important;
- border-color: var(--primary) !important;
+    background-color: #0f172a !important;
+    border-color: var(--primary) !important;
 }
 
 /* Placeholder suave */
 body[data-theme="dark"] input::placeholder,
 body[data-theme="dark"] textarea::placeholder {
- color: rgba(248, 250, 252, 0.4) !important;
+    color: rgba(248, 250, 252, 0.4) !important;
 }
 
 /* -- CONTRASTE DA AGENDA -- */
@@ -3352,14 +3327,17 @@ body[data-theme="dark"] .evento-card span,
 body[data-theme="dark"] .agenda-time-badge,
 body[data-theme="dark"] .badge-tempo,
 body[data-theme="dark"] .minutos-restantes {
- color: #f8fafc !important; /* Força branco em todos os spans de tempo da agenda */
- text-shadow: 0 1px 2px rgba(0,0,0,0.8); /* Garante leitura sobre qualquer cor */
+    color: #f8fafc !important;
+    /* Força branco em todos os spans de tempo da agenda */
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+    /* Garante leitura sobre qualquer cor */
 }
 
 /* Se houver algum badge com fundo na agenda */
 body[data-theme="dark"] .evento-card-compact .badge-tempo {
- background-color: rgba(0,0,0,0.3) !important; 
+    background-color: rgba(0, 0, 0, 0.3) !important;
 }
+
 /* ------------------------------------------- */
 
 
@@ -3379,7 +3357,7 @@ body[data-theme="dark"] .calendar-controls button {
 }
 
 body[data-theme="dark"] .calendar-controls button:hover {
-    background: rgba(255,255,255,0.08) !important;
+    background: rgba(255, 255, 255, 0.08) !important;
 }
 
 /* Badge "Agora" e status da agenda com contraste melhor */
@@ -3402,7 +3380,7 @@ body[data-theme="dark"] .badge-tempo,
 body[data-theme="dark"] .minutos-restantes {
     background: rgba(15, 23, 42, 0.65) !important;
     color: #f8fafc !important;
-    border: 1px solid rgba(148,163,184,0.4) !important;
+    border: 1px solid rgba(148, 163, 184, 0.4) !important;
     text-shadow: none !important;
 }
 
@@ -3413,80 +3391,81 @@ body[data-theme="dark"] .lembrete-item,
 body[data-theme="dark"] .notificacao-item,
 body[data-theme="dark"] .user-pill,
 body[data-theme="dark"] .badge-perfil {
- background-color: var(--bg-body) !important;
- border: 1px solid var(--border-color) !important;
- color: var(--text-main) !important;
+    background-color: var(--bg-body) !important;
+    border: 1px solid var(--border-color) !important;
+    color: var(--text-main) !important;
 }
 
 /* Tratamento para o texto 'até' e textos soltos nos wrappers brancos que ficaram invisíveis */
 body[data-theme="dark"] #container-horarios span,
 body[data-theme="dark"] .active-form-container span {
- color: var(--text-muted) !important;
+    color: var(--text-muted) !important;
 }
 
 /* Hover e botão de excluir dentro das pílulas */
 body[data-theme="dark"] .btn-excluir-pill,
 body[data-theme="dark"] .tag-item-perfil button,
 body[data-theme="dark"] .lembrete-item button {
- color: #ef4444 !important; /* Mantém o vermelho para o lixo/x */
- background: transparent !important;
+    color: #ef4444 !important;
+    /* Mantém o vermelho para o lixo/x */
+    background: transparent !important;
 }
 
 /* -- AJUSTE PRECISO PERFIL (DARK MODE) -- */
 body[data-theme="dark"] .active-form-container {
-  background: var(--bg-card) !important;
-  border: 1px solid var(--border-color) !important;
-  color: var(--text-main) !important;
+    background: var(--bg-card) !important;
+    border: 1px solid var(--border-color) !important;
+    color: var(--text-main) !important;
 }
 
 body[data-theme="dark"] .linha-horario {
-  background: var(--bg-body) !important;
-  border: 1px solid var(--border-color) !important;
-  box-shadow: none !important;
+    background: var(--bg-body) !important;
+    border: 1px solid var(--border-color) !important;
+    box-shadow: none !important;
 }
 
 body[data-theme="dark"] .tags-creation-box,
 body[data-theme="dark"] .tag-lembrete,
 body[data-theme="dark"] .tag-alerta {
-  background: var(--bg-body) !important;
-  border-color: var(--border-color) !important;
-  color: var(--text-main) !important;
-  box-shadow: none !important;
+    background: var(--bg-body) !important;
+    border-color: var(--border-color) !important;
+    color: var(--text-main) !important;
+    box-shadow: none !important;
 }
 
 body[data-theme="dark"] .tag-lembrete span,
 body[data-theme="dark"] .tag-alerta span,
 body[data-theme="dark"] .span-ate {
-  color: var(--text-muted) !important;
+    color: var(--text-muted) !important;
 }
 
 body[data-theme="dark"] .btn-close-tag {
-  background-color: rgba(99, 102, 241, 0.18) !important;
-  color: #c7d2fe !important;
+    background-color: rgba(99, 102, 241, 0.18) !important;
+    color: #c7d2fe !important;
 }
 
 body[data-theme="dark"] .btn-remove-item {
-  background: rgba(239, 68, 68, 0.14) !important;
-  color: #fca5a5 !important;
+    background: rgba(239, 68, 68, 0.14) !important;
+    color: #fca5a5 !important;
 }
 
 body[data-theme="dark"] .btn-remove-item:hover,
 body[data-theme="dark"] .btn-close-tag:hover {
-  background: rgba(239, 68, 68, 0.22) !important;
-  color: #fecaca !important;
+    background: rgba(239, 68, 68, 0.22) !important;
+    color: #fecaca !important;
 }
 
 body[data-theme="dark"] .input-color-custom::-webkit-color-swatch {
-  border-color: var(--border-color) !important;
+    border-color: var(--border-color) !important;
 }
 
 
 /* -- AJUSTE FINO MODAL DARK (estado sem foco + visualização) -- */
 body[data-theme="dark"] #modal-box,
 body[data-theme="dark"] #modal-box.editing-mode {
-  background: var(--bg-card) !important;
-  color: var(--text-main) !important;
-  border-color: var(--border-color) !important;
+    background: var(--bg-card) !important;
+    color: var(--text-main) !important;
+    border-color: var(--border-color) !important;
 }
 
 body[data-theme="dark"] #modal-box.editing-mode input:not([type="hidden"]),
@@ -3496,25 +3475,25 @@ body[data-theme="dark"] #modal-box.editing-mode #busca-colab,
 body[data-theme="dark"] #modal-box input:not([type="hidden"]),
 body[data-theme="dark"] #modal-box select,
 body[data-theme="dark"] #modal-box textarea {
-  background-color: var(--bg-body) !important;
-  color: var(--text-main) !important;
-  border: 1px solid var(--border-color) !important;
-  box-shadow: none !important;
+    background-color: var(--bg-body) !important;
+    color: var(--text-main) !important;
+    border: 1px solid var(--border-color) !important;
+    box-shadow: none !important;
 }
 
 body[data-theme="dark"] #modal-box input:disabled,
 body[data-theme="dark"] #modal-box select:disabled,
 body[data-theme="dark"] #modal-box textarea:disabled {
-  background-color: #0f172a !important;
-  color: var(--text-muted) !important;
-  border: 1px solid var(--border-color) !important;
-  box-shadow: none !important;
-  opacity: 1 !important;
+    background-color: #0f172a !important;
+    color: var(--text-muted) !important;
+    border: 1px solid var(--border-color) !important;
+    box-shadow: none !important;
+    opacity: 1 !important;
 }
 
 body[data-theme="dark"] #modal-box #modal-tags-selection {
-  background: var(--bg-body) !important;
-  border-color: var(--border-color) !important;
+    background: var(--bg-body) !important;
+    border-color: var(--border-color) !important;
 }
 
 /* -- AJUSTE MODAL DE ATUALIZAÇÃO (DARK MODE) -- */
@@ -3545,7 +3524,7 @@ body[data-theme="dark"] .update-text {
 body[data-theme="dark"] .update-notes-container {
     background: #0f172a !important;
     border: 1px solid #334155 !important;
-    box-shadow: inset 0 1px 3px rgba(0,0,0,0.35) !important;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35) !important;
 }
 
 body[data-theme="dark"] .update-notes-container li {
@@ -3566,4 +3545,239 @@ body[data-theme="dark"] .btn-update-large {
 
 body[data-theme="dark"] .btn-update-large:hover {
     background: #4f46e5 !important;
+}
+
+/* =========================================
+   16. NOTIFICAÇÕES TOAST (UNIFICADO)
+   ========================================= */
+
+#global-toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: white;
+    padding: 16px 24px;
+    border-radius: 16px;
+    box-shadow: 0 10px 40px -10px rgba(0, 0, 0, 0.2);
+    border: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    z-index: 9999;
+    transform: translateX(150%);
+    transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    min-width: 300px;
+}
+
+#global-toast.show {
+    transform: translateX(0);
+}
+
+.toast-icon-box {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: #dcfce7;
+    color: #166534;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.toast-icon-box i {
+    font-size: 14px;
+}
+
+#global-toast.error .toast-icon-box {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.toast-content h4 {
+    margin: 0 0 2px 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-main);
+    font-family: 'Poppins', sans-serif;
+}
+
+.toast-content p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-muted);
+}
+
+/* --- TOAST NO DARK MODE --- */
+body[data-theme="dark"] #global-toast {
+    background-color: var(--bg-card) !important;
+    border: 1px solid var(--border-color) !important;
+    box-shadow: 0 10px 40px -10px rgba(0, 0, 0, 0.6) !important;
+}
+
+body[data-theme="dark"] .toast-icon-box {
+    background-color: rgba(34, 197, 94, 0.15) !important;
+    color: #4ade80 !important;
+}
+
+body[data-theme="dark"] #global-toast.error .toast-icon-box {
+    background-color: rgba(239, 68, 68, 0.15) !important;
+    color: #f87171 !important;
+}
+
+body[data-theme="dark"] #global-toast .toast-content h4 {
+    color: var(--text-main) !important;
+}
+
+body[data-theme="dark"] #global-toast .toast-content p {
+    color: var(--text-muted) !important;
+}
+
+
+/* =========================================
+   17. AJUSTES GERAIS E ANIMAÇÕES
+   ========================================= */
+
+/* Animações e Toggle Switch */
+.view-section {
+    animation: fadeIn 0.3s ease-in-out;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(5px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.toggle-switch {
+    position: relative;
+    display: inline-block;
+    width: 34px;
+    height: 20px;
+}
+
+.toggle-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: #ccc;
+    transition: .4s;
+    border-radius: 34px;
+}
+
+.slider:before {
+    position: absolute;
+    content: "";
+    height: 14px;
+    width: 14px;
+    left: 3px;
+    bottom: 3px;
+    background-color: white;
+    transition: .4s;
+    border-radius: 50%;
+}
+
+input:checked+.slider {
+    background-color: var(--primary);
+}
+
+input:checked+.slider:before {
+    transform: translateX(14px);
+}
+
+/* Restaura o visual da bolinha do Radio Button no Dark Mode */
+body[data-theme="dark"] input[type="radio"] {
+    appearance: radio !important;
+    -webkit-appearance: radio !important;
+    width: 16px !important;
+    height: 16px !important;
+    margin: 0 !important;
+}
+
+/* Evita rolagem horizontal acidental */
+html,
+body {
+    overflow-x: hidden;
+}
+
+
+/* =========================================
+   18. CORREÇÕES DE SELECTS E AGENDA
+   ========================================= */
+
+/* --- BLINDAGEM DA SETA DO SELECT (Evita seta dupla) --- */
+select {
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") !important;
+    background-repeat: no-repeat !important;
+    background-position: right 15px center !important;
+    background-size: 16px !important;
+    padding-right: 40px !important;
+}
+
+body[data-theme="dark"] select,
+body[data-theme="dark"] #modal-box.editing-mode select,
+body[data-theme="dark"] .active-form-container select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23cbd5e1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") !important;
+    background-repeat: no-repeat !important;
+    background-position: right 15px center !important;
+    background-size: 16px !important;
+}
+
+/* --- CORREÇÃO DA LINHA FANTASMA DA AGENDA --- */
+.agenda-dashboard-grid {
+    height: calc(100vh - 190px) !important;
+}
+
+.calendar-grid-body {
+    grid-auto-rows: minmax(100px, max-content) !important;
+    border-left: none !important;
+    /* Tira a borda infinita do container pai */
+}
+
+/* Coloca a borda na esquerda apenas das células de Domingo (1ª coluna) */
+.calendar-day-cell:nth-child(7n + 1) {
+    border-left: 1px solid #e2e8f0 !important;
+}
+
+body[data-theme="dark"] .calendar-day-cell:nth-child(7n + 1) {
+    border-left: 1px solid var(--border-color) !important;
+}
+
+/* --- VISUAL DO "+ X MAIS" EVENTOS --- */
+.cal-event-more {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-align: center;
+    cursor: default;
+    margin-top: 2px;
+    padding: 2px;
+    border-radius: 4px;
+    transition: all 0.2s;
+}
+
+.cal-event-more:hover {
+    background: rgba(0, 0, 0, 0.05);
+    color: var(--primary);
+}
+
+body[data-theme="dark"] .cal-event-more:hover {
+    background: rgba(255, 255, 255, 0.05);
 }

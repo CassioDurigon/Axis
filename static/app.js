@@ -85,6 +85,21 @@ const Utils = {
 };
 
 // ==========================================
+// 1.5 AUTH SERVICE (Centraliza a queda de sessão)
+// ==========================================
+const AuthService = {
+    forceLogout: () => {
+        // Interrompe todos os setIntervals rodando no fundo (heartbeats, timers)
+        let highestTimeoutId = setTimeout(";");
+        for (let i = 0; i < highestTimeoutId; i++) {
+            clearTimeout(i);
+        }
+        // Redireciona para o LOGOUT (para matar qualquer resquício de sessão)
+        window.location.href = '../auth/logout.php?msg=SessaoExpirada';
+    }
+};
+
+// ==========================================
 // 2. STATE MANAGEMENT (Atualizado)
 // ==========================================
 const AppState = {
@@ -164,7 +179,7 @@ const SyncService = {
             });
 
             if (res.status === 401) {
-                window.location.href = '../auth/login.php?msg=SessaoExpirada';
+                if (res.status === 401) { AuthService.forceLogout(); return; }
                 return { ok: false, unauthorized: true };
             }
 
@@ -214,7 +229,7 @@ const SyncService = {
         try {
             const res = await fetch('../api/get_tarefas.php');
             if (res.status === 401) {
-                window.location.href = '../auth/login.php?msg=SessaoExpirada';
+                if (res.status === 401) { AuthService.forceLogout(); return; }
                 return;
             }
             if (!res.ok) return;
@@ -265,9 +280,25 @@ const DashboardUI = {
             return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
         };
 
-        // 1. KPI: Concluídas na Semana
-        // Garante que mostre 0 se vier null/undefined
-        document.getElementById('kpi-concluidas-semana').textContent = data.conclusao.concluidas_semana || 0;
+        // 1. KPI: Concluídas na Semana & Lista de Nomes
+        const kpiCount = document.getElementById('kpi-concluidas-semana');
+        const listaHtml = document.getElementById('lista-concluidas-semana');
+
+        if (kpiCount && data.conclusao) {
+            kpiCount.textContent = data.conclusao.concluidas_semana || 0;
+        }
+
+        if (listaHtml && data.lista_concluidas_semana) {
+            listaHtml.innerHTML = '';
+            if (data.lista_concluidas_semana.length === 0) {
+                listaHtml.innerHTML = '<li style="text-align:center; padding:10px 0;">Nenhuma tarefa concluída na semana.</li>';
+            } else {
+                data.lista_concluidas_semana.forEach(t => {
+                    listaHtml.innerHTML += `<li style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${Utils.escapeHtml(t.titulo)}">✓ ${Utils.escapeHtml(t.titulo)}</li>`;
+                });
+            }
+        }
+
 
         // 2. KPI: Tempo Focado (Hoje / Semana / Total)
         // Usa o objeto 'tempo' que criamos na API
@@ -1097,7 +1128,7 @@ const AgendaService = {
         const hojeIso = Utils.getLocalISODate();
 
         fetch(`../api/api_agenda.php?start=${hojeIso}&end=${hojeIso} 23:59:59`)
-            .then(r => { if (r.status === 401) { window.location.href = '../auth/login.php?msg=SessaoExpirada'; throw new Error('401'); } return r.json(); })
+            .then(r => { if (r.status === 401) { if (res.status === 401) { AuthService.forceLogout(); return; } throw new Error('401'); } return r.json(); })
             .then(data => {
                 // Garante que é array, mesmo se a API falhar
                 const eventos = Array.isArray(data) ? data : [];
@@ -1215,7 +1246,7 @@ const AgendaService = {
         const strEnd = `${y}-${String(m + 1).padStart(2, '0')}-${String(last.getDate()).padStart(2, '0')}`;
 
         fetch(`../api/api_agenda.php?start=${strStart}&end=${strEnd}`)
-            .then(r => { if (r.status === 401) { window.location.href = '../auth/login.php?msg=SessaoExpirada'; throw new Error('401'); } return r.json(); })
+            .then(r => { if (r.status === 401) { if (res.status === 401) { AuthService.forceLogout(); return; } throw new Error('401'); } return r.json(); })
             .then(data => {
                 // Validação crítica: Se não for array, trata como vazio
                 const eventos = Array.isArray(data) ? data : [];
@@ -1231,8 +1262,7 @@ const AgendaService = {
         container.innerHTML = '';
         const firstDayIdx = new Date(y, m, 1).getDay();
         const daysInMonth = new Date(y, m + 1, 0).getDate();
-        // Garante 6 linhas para estabilidade visual (42 células)
-        const totalCells = 42;
+        const totalCells = Math.ceil((daysInMonth + firstDayIdx) / 7) * 7;
         const hoje = new Date();
 
         for (let i = 0; i < totalCells; i++) {
@@ -1251,10 +1281,13 @@ const AgendaService = {
                 const diaIso = `${y}-${String(m + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
 
                 // Filtra eventos deste dia
-                eventos.filter(e => e.data_iso === diaIso).forEach(ev => {
+                const eventosDoDia = eventos.filter(e => e.data_iso === diaIso);
+                const MAX_EVENTOS = 5;
+
+                // Função auxiliar para renderizar a bolinha do evento (reutilizando a lógica existente)
+                const renderEventDot = (ev) => {
                     const dot = document.createElement('div');
                     dot.className = 'cal-event-dot';
-                    // Cor fallback
                     const cor = ev.cor || '#4f46e5';
 
                     dot.style.setProperty('--event-color', cor);
@@ -1263,7 +1296,6 @@ const AgendaService = {
 
                     dot.innerHTML = `<span>${ev.is_all_day ? ev.titulo : ev.inicio + ' ' + ev.titulo}</span>`;
 
-                    // Tooltip
                     const tooltipClass = i < 7 ? 'tooltip-down' : '';
                     const timeTxt = ev.is_all_day ? 'Dia todo' : `${ev.inicio} ${ev.fim ? '- ' + ev.fim : ''}`;
 
@@ -1276,8 +1308,24 @@ const AgendaService = {
                         e.stopPropagation();
                         if (ev.link && ev.link !== '#') window.open(ev.link, '_blank');
                     };
-                    cell.appendChild(dot);
-                });
+                    return dot;
+                };
+
+                // Nova Lógica de Limite Visível
+                if (eventosDoDia.length <= MAX_EVENTOS) {
+                    // Se tiver até 5, renderiza todos normalmente
+                    eventosDoDia.forEach(ev => cell.appendChild(renderEventDot(ev)));
+                } else {
+                    // Se tiver mais de 5, renderiza os 4 primeiros
+                    for (let j = 0; j < 4; j++) {
+                        cell.appendChild(renderEventDot(eventosDoDia[j]));
+                    }
+                    // Adiciona o indicador de excedente
+                    const btnMore = document.createElement('div');
+                    btnMore.className = 'cal-event-more';
+                    btnMore.textContent = `+ ${eventosDoDia.length - 4} mais`;
+                    cell.appendChild(btnMore);
+                }
             } else {
                 cell.style.background = '#fcfcfc'; // Dias de outros meses
                 // Se passou do total de dias do mês e já preencheu a grade visual, para.
@@ -1532,7 +1580,7 @@ const NotificationService = {
         try {
             const hojeIso = Utils.getLocalISODate();
             const resAgenda = await fetch(`../api/api_agenda.php?start=${hojeIso}&end=${hojeIso} 23:59:59`);
-            if (resAgenda.status === 401) { window.location.href = '../auth/login.php?msg=SessaoExpirada'; return; }
+            if (resAgenda.status === 401) { if (res.status === 401) { AuthService.forceLogout(); return; } return; }
             const eventos = await resAgenda.json();
 
             const alertasConfig = AppState.user.alertas_agenda

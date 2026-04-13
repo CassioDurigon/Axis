@@ -149,7 +149,9 @@ if ($tokens && !empty($tokens['google_access_token']) && defined('GOOGLE_CLIENT_
     curl_close($chList);
 
     $calendars = [];
-    if ($httpCode === 401) {
+if ($httpCode === 401) {
+        $_SESSION = array();
+        session_destroy();
         http_response_code(401);
         echo json_encode(['error' => 'TokenExpired']);
         exit;
