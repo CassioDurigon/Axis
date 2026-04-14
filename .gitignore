@@ -1,4 +1,6 @@
+# Variáveis de ambiente
 .env
 
+# arquivos de configuração do Docker
 dockerfile
 docker-compose.yml
