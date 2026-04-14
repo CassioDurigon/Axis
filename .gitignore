@@ -4,3 +4,6 @@
 # arquivos de configuração do Docker
 dockerfile
 docker-compose.yml
+
+# Pasta de sessões
+sessions/
