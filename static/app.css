@@ -3781,3 +3781,22 @@ body[data-theme="dark"] .calendar-day-cell:nth-child(7n + 1) {
 body[data-theme="dark"] .cal-event-more:hover {
     background: rgba(255, 255, 255, 0.05);
 }
+
+/* =========================================
+   BOTÃO FLUTUANTE (NOVA TAREFA) - CENTRALIZADO
+   ========================================= */
+
+/* Fixa o container do botão perfeitamente ao centro na parte inferior da tela */
+#view-tarefas .add-container {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 90;
+    /* Garante que ele fique acima da lista de tarefas */
+}
+
+/* Adiciona uma sombra para ele se destacar enquanto flutua sobre as tarefas */
+.btn-new {
+    box-shadow: 0 10px 25px -5px rgba(79, 70, 229, 0.4) !important;
+}
