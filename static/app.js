@@ -81,6 +81,25 @@ const Utils = {
         const d = new Date();
         const offsetMs = d.getTimezoneOffset() * 60000;
         return new Date(d.getTime() - offsetMs).toISOString().split('T')[0];
+    },
+
+    // Adicione logo após Utils.getLocalISODate()
+    getWeekRange: (targetDayOfWeek) => {
+        const now = new Date();
+        const currentDay = now.getDay(); // 0 = Dom, 1 = Seg, 2 = Ter...
+
+        // Calcula a diferença para voltar ao dia selecionado mais recente
+        const diff = currentDay >= targetDayOfWeek ? currentDay - targetDayOfWeek : 7 - (targetDayOfWeek - currentDay);
+
+        const start = new Date(now);
+        start.setDate(now.getDate() - diff);
+        start.setHours(0, 0, 0, 0);
+
+        const end = new Date(start);
+        end.setDate(start.getDate() + 6);
+        end.setHours(23, 59, 59, 999);
+
+        return { start, end };
     }
 };
 
@@ -251,6 +270,10 @@ const SyncService = {
             }));
 
             TaskUI.renderList();
+
+            if (document.getElementById('view-dashboard') && document.getElementById('view-dashboard').style.display !== 'none') {
+                DashboardService.load();
+            }
         } catch (error) {
             console.error('Heartbeat error', error);
         }
@@ -271,8 +294,6 @@ const DashboardService = {
 
 const DashboardUI = {
     render: (data) => {
-        // Função Auxiliar: Formata segundos para HH:MM
-        // Ex: 3660s -> "01:01"
         const toHHMM = (segs) => {
             if (!segs || isNaN(segs)) return "00:00";
             const h = Math.floor(segs / 3600);
@@ -280,99 +301,129 @@ const DashboardUI = {
             return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
         };
 
-        // 1. KPI: Concluídas na Semana & Lista de Nomes
+        // 1. KPI: Concluídas na Semana (Calculado dinamicamente)
         const kpiCount = document.getElementById('kpi-concluidas-semana');
         const listaHtml = document.getElementById('lista-concluidas-semana');
+        const diaFiltro = parseInt(localStorage.getItem('axis_filtro_semana')) || 1;
+        const { start, end } = Utils.getWeekRange(diaFiltro);
 
-        if (kpiCount && data.conclusao) {
-            kpiCount.textContent = data.conclusao.concluidas_semana || 0;
-        }
+        const concluidasFiltradas = AppState.tarefas.filter(t => {
+            if (t.status !== 'Concluída' || !t.data_conclusao) return false;
+            const d = new Date(t.data_conclusao.replace(' ', 'T'));
+            return d >= start && d <= end;
+        });
 
-        if (listaHtml && data.lista_concluidas_semana) {
+        if (kpiCount) kpiCount.textContent = concluidasFiltradas.length;
+
+        if (listaHtml) {
             listaHtml.innerHTML = '';
-            if (data.lista_concluidas_semana.length === 0) {
-                listaHtml.innerHTML = '<li style="text-align:center; padding:10px 0;">Nenhuma tarefa concluída na semana.</li>';
+            const limit = 2; 
+
+            if (concluidasFiltradas.length === 0) {
+                listaHtml.innerHTML = '<li style="text-align:center; padding:10px 0;">Nenhuma tarefa.</li>';
             } else {
-                data.lista_concluidas_semana.forEach(t => {
+                for (let i = 0; i < Math.min(concluidasFiltradas.length, limit); i++) {
+                    const t = concluidasFiltradas[i];
                     listaHtml.innerHTML += `<li style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${Utils.escapeHtml(t.titulo)}">✓ ${Utils.escapeHtml(t.titulo)}</li>`;
-                });
+                }
+            }
+
+            if (concluidasFiltradas.length > limit) {
+                listaHtml.innerHTML += `
+                    <li class="btn-ver-mais-concluidas" onclick="window.abrirModalConcluidas()">
+                        + ${concluidasFiltradas.length - limit} mais...
+                    </li>`;
             }
         }
 
-
-        // 2. KPI: Tempo Focado (Hoje / Semana / Total)
-        // Usa o objeto 'tempo' que criamos na API
-        if (data.tempo) {
+        // 2. KPI: Tempo Focado (Vem do backend porque soma relatórios de tempo antigos)
+        if (data && data.tempo) {
             document.getElementById('kpi-tempo-hoje').textContent = toHHMM(data.tempo.hoje);
             document.getElementById('kpi-tempo-semana').textContent = toHHMM(data.tempo.semana);
             document.getElementById('kpi-tempo-total').textContent = toHHMM(data.tempo.total);
-        } else {
-            // Fallback caso a API antiga ainda esteja em cache
-            document.getElementById('kpi-tempo-total').textContent = toHHMM(data.tempo_total || 0);
         }
 
-        // 3. KPI: Alta Prioridade
-        // Filtra onde prioridade == 1
-        const altaPrio = data.por_prioridade.find(p => p.prioridade == 1);
-        document.getElementById('kpi-alta-prio').textContent = altaPrio ? altaPrio.qtd : 0;
-        // O tooltip (title="...") já está no HTML, não precisa injetar via JS aqui.
+        // 3. KPI: Alta Prioridade (Corrigido: Lê direto do AppState)
+        const altaPrioCount = AppState.tarefas.filter(t => t.status !== 'Concluída' && parseInt(t.prioridade) === 1).length;
+        document.getElementById('kpi-alta-prio').textContent = altaPrioCount;
 
-        // 4. Gráfico de Barras (Últimos 7 dias)
+        // 4. Gráfico de Barras (Corrigido: Conta diretamente pelo data_conclusao das tarefas)
         const chartContainer = document.getElementById('chart-week-bars');
         chartContainer.innerHTML = '';
 
-        // Gera labels para os últimos 7 dias
         const labels = [];
+        const chartData = {};
         const today = new Date();
+        
+        // Monta a estrutura dos últimos 7 dias zerados
         for (let i = 6; i >= 0; i--) {
-            const d = new Date(today);
+            const d = new Date();
             d.setDate(today.getDate() - i);
-            labels.push(d.toISOString().split('T')[0]);
+            const offsetMs = d.getTimezoneOffset() * 60000;
+            const dateStr = new Date(d.getTime() - offsetMs).toISOString().split('T')[0];
+            labels.push(dateStr);
+            chartData[dateStr] = 0;
         }
 
-        // Define escala máxima (mínimo de 5 para o gráfico não ficar feio se tiver poucos dados)
-        const maxVal = Math.max(...data.grafico_semana.map(d => d.qtd), 5);
+        // Preenche com as tarefas concluídas
+        AppState.tarefas.forEach(t => {
+            if (t.status === 'Concluída' && t.data_conclusao) {
+                const dateStr = t.data_conclusao.split(' ')[0];
+                if (chartData[dateStr] !== undefined) {
+                    chartData[dateStr]++;
+                }
+            }
+        });
+
+        const maxVal = Math.max(...Object.values(chartData), 5); // Escala mínima de 5
 
         labels.forEach(dateStr => {
-            // Busca se tem dados para este dia
-            const diaData = data.grafico_semana.find(d => d.dia === dateStr);
-            const qtd = diaData ? parseInt(diaData.qtd) : 0;
+            const qtd = chartData[dateStr];
             const heightPct = (qtd / maxVal) * 100;
-            const diaMes = dateStr.split('-')[2] + '/' + dateStr.split('-')[1];
+            const [, mes, dia] = dateStr.split('-');
+            const diaMes = `${dia}/${mes}`;
 
-            const barHtml = `
+            chartContainer.innerHTML += `
                 <div class="bar-group">
                     <span class="bar-value" style="opacity:${qtd > 0 ? 1 : 0}">${qtd}</span>
                     <div class="bar" style="height:${heightPct}%"></div>
                     <span class="bar-label">${diaMes}</span>
                 </div>
             `;
-            chartContainer.innerHTML += barHtml;
         });
 
-        // 5. Lista de Prazos Imediatos
+        // 5. Lista de Prazos Imediatos (Corrigido: Lê direto do AppState)
         const list = document.getElementById('dashboard-deadline-list');
         list.innerHTML = '';
 
-        if (!data.proximos_prazos || data.proximos_prazos.length === 0) {
+        // Filtra, ordena por data mais próxima e pega os 5 primeiros
+        let proximos = AppState.tarefas.filter(t => t.status !== 'Concluída' && t.data_prazo);
+        proximos.sort((a, b) => new Date(a.data_prazo.replace(' ', 'T')) - new Date(b.data_prazo.replace(' ', 'T')));
+        proximos = proximos.slice(0, 5);
+
+        if (proximos.length === 0) {
             list.innerHTML = '<li style="text-align:center; color:#94a3b8; padding:20px; font-size:13px;">Tudo em dia! 🎉</li>';
         } else {
-            data.proximos_prazos.forEach(t => {
-                // Tratamento seguro de data para evitar erro no Safari/Firefox
+            proximos.forEach(t => {
                 const dateObj = new Date(t.data_prazo.replace(' ', 'T'));
                 const dia = String(dateObj.getDate()).padStart(2, '0');
-                // Mês abreviado (jan, fev...)
                 const mes = dateObj.toLocaleString('pt-BR', { month: 'short' }).replace('.', '');
 
-                // Cálculo de dias restantes
-                const diffTime = dateObj - new Date();
-                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                const agora = new Date();
+                agora.setHours(0,0,0,0);
+                const dataPrazoZero = new Date(dateObj);
+                dataPrazoZero.setHours(0,0,0,0);
+
+                const diffDays = Math.ceil((dataPrazoZero - agora) / (1000 * 60 * 60 * 24));
 
                 let prazoTexto = diffDays < 0 ? 'Venceu!' : (diffDays === 0 ? 'Vence Hoje' : (diffDays === 1 ? 'Amanhã' : `Em ${diffDays} dias`));
                 let prazoClass = diffDays < 0 ? 'text-danger' : (diffDays === 0 ? 'text-warning' : '');
+                
+                // Formata a classe da tag de status do CSS
+                const statusClass = `bg-${t.status.toLowerCase().replace(/ /g, '-').replace(/[^a-z-]/g, 'a')}`;
 
                 list.innerHTML += `
-                    <li class="deadline-item" onclick="window.abrirModalVisualizacao(${t.id}, false)" style="cursor:pointer">
+                    <li class="deadline-item" onclick="window.abrirModalVisualizacao('${t.id || t.idTemp}', ${!!t.idTemp})" style="cursor:pointer">
                         <div style="display:flex; align-items:center">
                             <div class="deadline-date-box">
                                 <span class="deadline-day">${dia}</span>
@@ -383,7 +434,7 @@ const DashboardUI = {
                                 <p class="${prazoClass}">${prazoTexto}</p>
                             </div>
                         </div>
-                        <span class="status-badge" style="width:auto; font-size:10px; background:#f1f5f9; color:#64748b">${t.status}</span>
+                        <span class="status-badge ${statusClass}" style="width:auto; font-size:10px;">${t.status}</span>
                     </li>
                 `;
             });
@@ -1719,6 +1770,59 @@ window.ativarModoEdicao = () => {
     ModalUI.renderParticipants();
 };
 
+window.abrirModalConcluidas = () => {
+    const modal = document.getElementById('modal-concluidas-overlay');
+    const select = document.getElementById('select-dia-semana');
+    if (!modal) return;
+
+    // Atualiza o select com a preferência salva
+    select.value = localStorage.getItem('axis_filtro_semana') || "1";
+    window.renderListaModalConcluidas();
+    modal.style.display = 'flex';
+};
+
+window.fecharModalConcluidas = () => {
+    document.getElementById('modal-concluidas-overlay').style.display = 'none';
+};
+
+window.mudarFiltroSemana = (val) => {
+    localStorage.setItem('axis_filtro_semana', val); // Salva no browser
+    window.renderListaModalConcluidas();
+    DashboardService.load(); // Refaz o card por trás para atualizar o KPI
+};
+
+window.renderListaModalConcluidas = () => {
+    const lista = document.getElementById('lista-modal-concluidas');
+    const diaFiltro = parseInt(localStorage.getItem('axis_filtro_semana')) || 1;
+    const { start, end } = Utils.getWeekRange(diaFiltro);
+
+    const concluidas = AppState.tarefas.filter(t => {
+        if (t.status !== 'Concluída' || !t.data_conclusao) return false;
+        const d = new Date(t.data_conclusao.replace(' ', 'T'));
+        return d >= start && d <= end;
+    });
+
+    lista.innerHTML = '';
+
+    // Subtítulo de feedback visual das datas
+    const formataData = (d) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+    lista.innerHTML += `<div style="font-size:12px; color:var(--text-muted); margin-bottom:15px; text-align:center;">Período: <b>${formataData(start)}</b> a <b>${formataData(end)}</b></div>`;
+
+    if (concluidas.length === 0) {
+        lista.innerHTML += '<div style="text-align:center; padding:20px; color:#64748b;">Nenhuma tarefa concluída neste período.</div>';
+        return;
+    }
+
+    concluidas.forEach(t => {
+        const dataStr = new Date(t.data_conclusao.replace(' ', 'T')).toLocaleDateString('pt-BR');
+        lista.innerHTML += `
+            <li class="tarefa-row-mini">
+                <span class="t-nome"> ${Utils.escapeHtml(t.titulo)}</span>
+            </li>
+        `;
+    });
+};
+
 window.deletarTarefaAtual = TaskManager.delete;
 window.toggleTimer = TaskManager.toggleTimer;
 window.atualizarPrioridade = async (id, isTemp, val) => {
@@ -2046,6 +2150,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }
         }
+        // --- HEARTBEAT: ATUALIZA DADOS A CADA 30 SEGUNDOS --
+        setInterval(() => {
+            SyncService.fetchRemote();
+        }, CONSTANTS.HEARTBEAT_INTERVAL);
 
         // --- 2. ATUALIZA CRONÔMETROS DAS TAREFAS (Mantido) ---
         AppState.tarefas.forEach(t => {

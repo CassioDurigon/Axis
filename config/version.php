@@ -1,14 +1,13 @@
 <?php
 // Defina a versão atual
-define('AXIS_VERSION', '4.5.0');
+define('AXIS_VERSION', '4.6.0');
 
 $releaseNotes = [
-    "Correção definitiva da tela piscando: sincronia inteligente entre Google OAuth e Sessão PHP.",
-    "Agenda inteligente: limite de 5 eventos por dia e grid sem linhas vazias.",
-    "Dashboard aprimorado: agora você vê os nomes das tarefas concluídas na semana. - Sugestão de Luciano Fiorentin",
-    "Sistema de Feedback: reports agora geram tarefas para o administrador com prévia do assunto no título.",
-    "Ajustes finos de UI: melhorias nas setas de seleção, rádio buttons e notificações em modo escuro.",
-    "Performance: alguns ajustes técnicos que melhoram a navegação."
+    "Dashboard em tempo real: métricas de produtividade, prazos e prioridades agora atualizam instantaneamente sem precisar recarregar a página.",
+    "Histórico da semana: novo modal interativo no card de 'Concluídas' para visualizar todas as entregas, com filtro de ciclo semanal (ex: terça a terça) salvo automaticamente.",
+    "Visão Geral otimizada: o card de tarefas concluídas agora exibe uma prévia limpa, revelando o restante da lista apenas quando você quiser.",
+    "Dark Mode aprimorado: correção de legibilidade e melhoria de contraste no card de 'Prazos Imediatos', ganhando novas badges de status translúcidas.",
+    "Performance: migração estratégica do processamento de dados do Dashboard para o cliente, deixando a navegação muito mais rápida e fluida."
 ];
 
 define('AXIS_NOTES', json_encode($releaseNotes));

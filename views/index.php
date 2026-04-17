@@ -219,10 +219,14 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                     style="flex-direction: column; align-items: flex-start; gap: 10px; max-height: 200px;">
                     <div
                         style="display:flex; gap:15px; align-items:center; width:100%; border-bottom:1px solid #f1f5f9; padding-bottom:8px;">
-                        <div class="kpi-icon bg-blue" style="width:36px; height:36px; font-size:16px;"><i
-                                class="fa-solid fa-check-double"></i></div>
+                        <div class="kpi-icon bg-blue" style="width:36px; height:36px; font-size:16px;">
+                            <i class="fa-solid fa-check-double"></i>
+                        </div>
                         <span class="kpi-label" style="font-weight:700; color:var(--text-main);">Concluídas
                             (Semana)</span>
+                        <button onclick="window.abrirModalConcluidas()" class="btn-icon-config-card"
+                            title="Filtrar e visualizar"><i class="fa-solid fa-gear"></i></button>
+
                         <h3 class="kpi-value" id="kpi-concluidas-semana" style="margin-left:auto; font-size:18px;">0
                         </h3>
                     </div>
@@ -275,7 +279,7 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                 </div>
 
                 <div class="chart-card">
-                    <h4 class="card-title">Prazos Imediatos</h4>
+                    <h4 class="card-title">Tarefas com prazo/lembretes</h4>
                     <ul class="deadline-list" id="dashboard-deadline-list">
                     </ul>
                 </div>
@@ -485,6 +489,31 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                         onclick="ativarModoEdicao()" style="display: none;">Editar</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <div id="modal-concluidas-overlay" class="modal-overlay-custom" style="display:none;">
+        <div class="modal-box-custom">
+            <div class="flex-between mb-25">
+                <h2 style="margin:0; font-size: 20px; font-family: 'Poppins', sans-serif; color: var(--primary);">Histórico da Semana</h2>
+                <button type="button" onclick="fecharModalConcluidas()" class="btn-close-modal"><i class="fa-solid fa-x" style="font-size: 14px;"></i></button>
+            </div>
+            
+            <div class="form-group mb-15">
+                <label>Ciclo semanal começa na:</label>
+                <select id="select-dia-semana" onchange="window.mudarFiltroSemana(this.value)" style="padding: 0 10px;">
+                    <option value="0">Domingo</option>
+                    <option value="1">Segunda-feira</option>
+                    <option value="2">Terça-feira</option>
+                    <option value="3">Quarta-feira</option>
+                    <option value="4">Quinta-feira</option>
+                    <option value="5">Sexta-feira</option>
+                    <option value="6">Sábado</option>
+                </select>
+                <small style="color:var(--text-muted); font-size:11px; margin-top:5px; display:block;">Salvo automaticamente (apenas para você).</small>
+            </div>
+
+            <ul id="lista-modal-concluidas" class="tarefa-lista-modal"></ul>
         </div>
     </div>
 

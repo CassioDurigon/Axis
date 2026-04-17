@@ -3800,3 +3800,185 @@ body[data-theme="dark"] .cal-event-more:hover {
 .btn-new {
     box-shadow: 0 10px 25px -5px rgba(79, 70, 229, 0.4) !important;
 }
+
+/* =========================================
+   DASHBOARD: MODAL DE CONCLUÍDAS E BOTÕES
+   ========================================= */
+
+.btn-icon-config-card {
+    background: transparent;
+    border: none;
+    color: #cbd5e1;
+    cursor: pointer;
+    transition: color 0.2s, transform 0.2s;
+    margin-left: 5px;
+    padding: 5px;
+}
+
+.btn-icon-config-card:hover {
+    color: var(--primary);
+    transform: rotate(90deg);
+}
+
+.btn-ver-mais-concluidas {
+    text-align: center;
+    color: var(--primary);
+    font-weight: 600;
+    font-size: 11px;
+    cursor: pointer;
+    padding: 6px 0 !important;
+    transition: background 0.2s;
+    border-radius: 6px;
+    list-style: none;
+    margin-top: auto;
+}
+
+.btn-ver-mais-concluidas:hover {
+    background: var(--primary-light-bg);
+}
+
+/* Base Modal Personalizado */
+.modal-overlay-custom {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(15, 23, 42, 0.6);
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(4px);
+    animation: fadeIn 0.2s;
+}
+
+.modal-box-custom {
+    background: white;
+    width: 90%;
+    max-width: 450px;
+    padding: 30px;
+    border-radius: 20px;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+    border: 1px solid #e2e8f0;
+}
+
+.tarefa-lista-modal {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    max-height: 350px;
+    overflow-y: auto;
+    border: 1px solid #f1f5f9;
+    border-radius: 12px;
+}
+
+.tarefa-row-mini {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 15px;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: 13px;
+    color: var(--text-main);
+}
+
+.tarefa-row-mini:last-child {
+    border-bottom: none;
+}
+
+.tarefa-row-mini .t-nome {
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-right: 15px;
+}
+
+.tarefa-row-mini .t-data {
+    color: #64748b;
+    font-size: 11px;
+    flex-shrink: 0;
+    background: #f8fafc;
+    padding: 2px 8px;
+    border-radius: 6px;
+}
+
+/* Dark Mode Suporte */
+body[data-theme="dark"] .modal-box-custom {
+    background: var(--bg-card) !important;
+    border: 1px solid var(--border-color);
+}
+
+body[data-theme="dark"] .tarefa-row-mini {
+    border-color: var(--border-color);
+}
+
+body[data-theme="dark"] .tarefa-lista-modal {
+    border-color: var(--border-color);
+}
+
+body[data-theme="dark"] .tarefa-row-mini .t-data {
+    background: var(--bg-body);
+    color: var(--text-muted);
+}
+
+body[data-theme="dark"] .btn-ver-mais-concluidas:hover {
+    background: rgba(255, 255, 255, 0.05);
+}
+
+/* =========================================
+   CORREÇÕES DARK MODE - PRAZOS IMEDIATOS
+   ========================================= */
+
+/* 1. Caixinha da Data (Fundo e borda escuras) */
+body[data-theme="dark"] .deadline-date-box {
+    background-color: var(--bg-body) !important;
+    border-color: var(--border-color) !important;
+}
+
+/* Devolve o cinza para o mês para dar contraste com o dia branco */
+body[data-theme="dark"] .deadline-month {
+    color: #94a3b8 !important;
+}
+
+/* 2. Cor do texto "Em X dias" (Evita que a regra global do <p> deixe tudo branco) */
+body[data-theme="dark"] .deadline-info p {
+    color: #ef4444 !important;
+    /* Mantém o vermelho padrão */
+}
+
+body[data-theme="dark"] .deadline-info p.text-warning {
+    color: #fbbf24 !important;
+    /* Amarelo caso vença hoje */
+}
+
+/* 3. Borda divisória entre os itens da lista */
+body[data-theme="dark"] .deadline-item {
+    border-bottom-color: var(--border-color) !important;
+}
+
+/* 4. Badges de Status (Ajuste de contraste Premium para Dark Mode) */
+body[data-theme="dark"] .deadline-item .status-badge.bg-pendente {
+    background-color: rgba(217, 119, 6, 0.2) !important;
+    color: #fcd34d !important;
+    border-color: rgba(252, 211, 77, 0.3) !important;
+}
+
+body[data-theme="dark"] .deadline-item .status-badge.bg-em-andamento {
+    background-color: rgba(37, 99, 235, 0.2) !important;
+    color: #93c5fd !important;
+    border-color: rgba(96, 165, 250, 0.3) !important;
+}
+
+body[data-theme="dark"] .deadline-item .status-badge.bg-aguardando-terceiro {
+    background-color: rgba(71, 85, 105, 0.3) !important;
+    color: #cbd5e1 !important;
+    border-color: rgba(148, 163, 184, 0.3) !important;
+}
+
+body[data-theme="dark"] .deadline-item .status-badge.bg-concluida {
+    background-color: rgba(5, 150, 105, 0.2) !important;
+    color: #6ee7b7 !important;
+    border-color: rgba(110, 231, 183, 0.3) !important;
+}
