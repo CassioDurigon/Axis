@@ -10,7 +10,7 @@ const CONSTANTS = {
     VERSION_CHECK_INTERVAL: 60000,
     SYNC_CHECK_INTERVAL: 30000,
     SYNC_DEBOUNCE: 2000,
-    HEARTBEAT_INTERVAL: 30000,
+    HEARTBEAT_INTERVAL: 60000,
     STORAGE_KEYS: {
         NOVAS: 'filaNovas',
         EDITADAS: 'filaEditadas',
@@ -125,8 +125,8 @@ const AppState = {
     // ... (mantido)
     ui: {
         filtrosAtivos: JSON.parse(localStorage.getItem(CONSTANTS.STORAGE_KEYS.FILTERS)) || [],
-        filtrosTags: [],
-        ocultarTerceiros: false, // NOVO FILTRO
+        filtrosTags: JSON.parse(localStorage.getItem('axis_filtros_tags')) || [],
+        ocultarTerceiros: localStorage.getItem('axis_filtros_minhas') === 'true',
         colOrdenacao: 'prioridade',
         ordemAsc: true,
         termoBusca: '',
@@ -144,6 +144,7 @@ const AppState = {
     pendingTimeLogs: [],
     failedSyncs: [],
     user: { id: window.currentUserId || 0, nome: 'Usuário', foto: '', horarios: [], alertas_agenda: '5' },
+    lastRawData: null,
     timers: { sync: null, agendaUpdate: null },
     calendarDate: new Date()
 };
@@ -247,12 +248,20 @@ const SyncService = {
 
         try {
             const res = await fetch('../api/get_tarefas.php');
-            if (res.status === 401) {
-                if (res.status === 401) { AuthService.forceLogout(); return; }
+            if (res.status === 401) { AuthService.forceLogout(); return; }
+            if (!res.ok) return;
+
+            // Lemos como texto primeiro para fazer o diffing
+            const textData = await res.text();
+
+            // SE NADA MUDOU NO BANCO, ABORTA A RENDERIZAÇÃO!
+            if (textData === AppState.lastRawData) {
                 return;
             }
-            if (!res.ok) return;
-            const data = await res.json();
+
+            // Se mudou, atualizamos o cache e renderizamos
+            AppState.lastRawData = textData;
+            const data = JSON.parse(textData);
 
             const listaTarefas = Array.isArray(data) ? data : (data.tarefas || []);
             AppState.userTags = Array.isArray(data) ? [] : (data.user_tags || []);
@@ -317,7 +326,7 @@ const DashboardUI = {
 
         if (listaHtml) {
             listaHtml.innerHTML = '';
-            const limit = 2; 
+            const limit = 2;
 
             if (concluidasFiltradas.length === 0) {
                 listaHtml.innerHTML = '<li style="text-align:center; padding:10px 0;">Nenhuma tarefa.</li>';
@@ -354,7 +363,7 @@ const DashboardUI = {
         const labels = [];
         const chartData = {};
         const today = new Date();
-        
+
         // Monta a estrutura dos últimos 7 dias zerados
         for (let i = 6; i >= 0; i--) {
             const d = new Date();
@@ -410,15 +419,15 @@ const DashboardUI = {
                 const mes = dateObj.toLocaleString('pt-BR', { month: 'short' }).replace('.', '');
 
                 const agora = new Date();
-                agora.setHours(0,0,0,0);
+                agora.setHours(0, 0, 0, 0);
                 const dataPrazoZero = new Date(dateObj);
-                dataPrazoZero.setHours(0,0,0,0);
+                dataPrazoZero.setHours(0, 0, 0, 0);
 
                 const diffDays = Math.ceil((dataPrazoZero - agora) / (1000 * 60 * 60 * 24));
 
                 let prazoTexto = diffDays < 0 ? 'Venceu!' : (diffDays === 0 ? 'Vence Hoje' : (diffDays === 1 ? 'Amanhã' : `Em ${diffDays} dias`));
                 let prazoClass = diffDays < 0 ? 'text-danger' : (diffDays === 0 ? 'text-warning' : '');
-                
+
                 // Formata a classe da tag de status do CSS
                 const statusClass = `bg-${t.status.toLowerCase().replace(/ /g, '-').replace(/[^a-z-]/g, 'a')}`;
 
@@ -570,6 +579,18 @@ const TaskUI = {
                 valB = b[AppState.ui.colOrdenacao];
             }
             const res = (typeof valA === 'string') ? valA.localeCompare(valB) : valA - valB;
+
+            // --- CORREÇÃO: CRITÉRIO DE DESEMPATE (SECUNDÁRIO) ---
+            // Se empatou na ordenação principal (ex: mesma prioridade),
+            // usa a regra do banco: ID decrescente (mais novas primeiro)
+            if (res === 0) {
+                // Se for tarefa nova, ela tem idTemp (que é um Date.now() gigante).
+                // Se for do banco, tem o id real. 
+                const idA = a.id || a.idTemp || 0;
+                const idB = b.id || b.idTemp || 0;
+                return idB - idA;
+            }
+
             return AppState.ui.ordemAsc ? res : -res;
         });
 
@@ -743,6 +764,9 @@ const FilterUI = {
         } else {
             AppState.ui.filtrosTags.push(id); // Adiciona
         }
+
+        // --- ADICIONE ESTA LINHA PARA SALVAR NO CACHE ---
+        localStorage.setItem('axis_filtros_tags', JSON.stringify(AppState.ui.filtrosTags));
 
         FilterUI.render(); // Atualiza visual dos botões
         TaskUI.renderList(); // Atualiza a lista de tarefas
@@ -1906,6 +1930,7 @@ window.alterarOrdenacao = (col) => {
 
 window.toggleApenasMinhas = (checked) => {
     AppState.ui.ocultarTerceiros = checked;
+    localStorage.setItem('axis_filtros_minhas', checked);
     TaskUI.renderList();
 };
 
@@ -1998,6 +2023,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const savedTheme = localStorage.getItem('axis_theme') || 'light';
     document.body.setAttribute('data-theme', savedTheme);
     document.documentElement.setAttribute('data-theme', savedTheme);
+
+    const checkMinhas = document.getElementById('check-apenas-minhas');
+    if (checkMinhas) {
+        checkMinhas.checked = AppState.ui.ocultarTerceiros;
+    }
 
     // Load Initial Data from PHP Injection
     if (window.tarefasIniciais) {
@@ -2150,10 +2180,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }
         }
-        // --- HEARTBEAT: ATUALIZA DADOS A CADA 30 SEGUNDOS --
-        setInterval(() => {
-            SyncService.fetchRemote();
-        }, CONSTANTS.HEARTBEAT_INTERVAL);
 
         // --- 2. ATUALIZA CRONÔMETROS DAS TAREFAS (Mantido) ---
         AppState.tarefas.forEach(t => {
@@ -2177,4 +2203,9 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
     }, 1000);
+
+    // --- HEARTBEAT: ATUALIZA DADOS A CADA 1 MINUTO --
+    setInterval(() => {
+        SyncService.fetchRemote();
+    }, 60000);
 });

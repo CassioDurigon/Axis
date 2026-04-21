@@ -15,13 +15,25 @@ if (!isset($_SESSION['user_id'])) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Configuração Inicial - Axis</title>
     <link rel="icon" href="../assets/img/logo.svg">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600;700&display=swap"
+        rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../static/global.css?v=<?php echo time(); ?>">
     <link rel="stylesheet" href="../static/app.css?v=<?php echo time(); ?>">
 </head>
 
 <body class="no-sidebar onboarding-page">
+
+    <script>
+        (function () {
+            try {
+                var t = localStorage.getItem('axis_theme') || 'light';
+                document.documentElement.setAttribute('data-theme', t);
+                document.body.setAttribute('data-theme', t);
+            } catch (e) { }
+        })();
+    </script>
 
     <div class="blob-onboarding blob-one"></div>
     <div class="blob-onboarding blob-two"></div>

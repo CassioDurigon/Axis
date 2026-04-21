@@ -442,15 +442,15 @@ label,
 
 /* Botão Flutuante (Nova Tarefa) */
 .add-container {
-    position: sticky;
-    bottom: 20px;
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 8px;
-    pointer-events: none;
-    z-index: 80;
-    margin-top: 40px;
+    z-index: 90;
 }
 
 .btn-new {
@@ -1451,10 +1451,6 @@ li.grid-row {
         width: auto;
         margin-right: 15px;
         display: inline-block;
-    }
-
-    .add-container {
-        bottom: 80px;
     }
 
     #modal-box {
@@ -3646,12 +3642,10 @@ body[data-theme="dark"] #global-toast .toast-content p {
 @keyframes fadeIn {
     from {
         opacity: 0;
-        transform: translateY(5px);
     }
 
     to {
         opacity: 1;
-        transform: translateY(0);
     }
 }
 
@@ -3981,4 +3975,89 @@ body[data-theme="dark"] .deadline-item .status-badge.bg-concluida {
     background-color: rgba(5, 150, 105, 0.2) !important;
     color: #6ee7b7 !important;
     border-color: rgba(110, 231, 183, 0.3) !important;
+}
+
+/* -------------------------------------------
+   CORREÇÃO: Dropdown de Colaboradores (Dark Mode)
+   ------------------------------------------- */
+body[data-theme="dark"] #lista-sugestoes {
+    background-color: var(--bg-card) !important;
+    border-color: var(--border-color) !important;
+}
+
+body[data-theme="dark"] #lista-sugestoes div {
+    background-color: var(--bg-card) !important;
+    color: var(--text-main) !important;
+    border-bottom-color: var(--border-color) !important;
+}
+
+body[data-theme="dark"] #lista-sugestoes div:hover {
+    background-color: var(--bg-body) !important;
+}
+
+/* -------------------------------------------
+   CORREÇÃO: Visual do Link na Tabela
+   ------------------------------------------- */
+.tarefa-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    background: #eef2ff;
+    color: var(--primary);
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    text-decoration: none;
+    border: 1px solid #c7d2fe;
+    transition: all 0.2s ease;
+}
+
+.tarefa-link:hover {
+    background: #e0e7ff;
+    border-color: #a5b4fc;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(99, 102, 241, 0.1);
+}
+
+/* Variante para o Dark Mode do link */
+body[data-theme="dark"] .tarefa-link {
+    background: rgba(99, 102, 241, 0.15) !important;
+    color: #a5b4fc !important;
+    border-color: rgba(99, 102, 241, 0.3) !important;
+}
+
+body[data-theme="dark"] .tarefa-link:hover {
+    background: rgba(99, 102, 241, 0.25) !important;
+}
+
+/* =========================================
+   CORREÇÕES: ONBOARDING NO DARK MODE
+   ========================================= */
+body[data-theme="dark"] .onboarding-card {
+    background-color: var(--bg-card) !important;
+    border-color: var(--border-color) !important;
+}
+
+body[data-theme="dark"] .time-group-large {
+    background-color: var(--bg-body) !important;
+    border-color: var(--border-color) !important;
+}
+
+body[data-theme="dark"] .day-option {
+    background-color: var(--bg-body) !important;
+    border-color: var(--border-color) !important;
+    color: var(--text-main) !important;
+}
+
+body[data-theme="dark"] .day-option.selected {
+    background-color: var(--primary) !important;
+    color: white !important;
+    border-color: var(--primary) !important;
+}
+
+body[data-theme="dark"] .onboarding-page .alert-info {
+    background-color: rgba(99, 102, 241, 0.15) !important;
+    border-color: rgba(99, 102, 241, 0.3) !important;
+    color: #a5b4fc !important;
 }
