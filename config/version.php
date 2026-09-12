@@ -1,13 +1,11 @@
 <?php
 
-define('AXIS_VERSION', '4.7.0');
+define('AXIS_VERSION', '4.8.0');
 
 $releaseNotes = [
-    "Corrigido problema de ordenação logo após salvar tarefas",
-    "Resolvido problema de ficar recarregando as tarefas a cada 30 segundos desnecessariamente",
-    "Corrigido alguns bugs visuais no tema dark",
-    "Melhorado o salvamento de filtros aplicados em tarefas, ao recarregar a página os filtros agora permanecem aplicados",
-    "Corrigido o problema ao enviar um feedback"
+    "Ajustado o domínio;",
+    "Correções técnicas para controle de cache;",
+    "Publicado em produção no google, para permitir que qualquer um faça login."
 ];
 
 define('AXIS_NOTES', json_encode($releaseNotes));
