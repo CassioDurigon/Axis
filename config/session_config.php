@@ -23,7 +23,7 @@ session_set_cookie_params([
     'lifetime' => $segundos,
     'path' => '/',
     'domain' => '',
-    'secure' => false, // Mude para true se usar HTTPS
+    'secure' => true, // Mude para true se usar HTTPS
     'httponly' => true,
     'samesite' => 'Lax'
 ]);
