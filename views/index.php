@@ -173,7 +173,7 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                     <div class="profile-item" onclick="window.location.href='perfil.php'">
                         <i class="fa-regular fa-user"></i> Meu Perfil
                     </div>
-                    <div class="profile-item" onclick="window.location.href='sobre.php'">
+                    <div class="profile-item" onclick="window.location.href='/views/sobre.php'">
                         <i class="fa-solid fa-circle-info"></i> Sobre o Axis
                     </div>
                     <div class="profile-item" onclick="window.toggleTheme()">
