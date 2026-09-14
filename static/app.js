@@ -1224,7 +1224,7 @@ const AgendaService = {
 
         if (filtered.length === 0) {
             container.innerHTML = `
-                <div style="text-align:center; padding: 30px; background:#f8fafc; border-radius:12px; border:1px dashed #cbd5e1;">
+                <div id="agenda-hoje-vazia">
                     <p style="color:#94a3b8; margin:0; font-size:13px;">Nada para hoje.</p>
                     <button onclick="window.open('https://calendar.google.com')" class="btn-secondary" style="margin-top:10px; font-size:11px;">Abrir Google</button>
                 </div>`;

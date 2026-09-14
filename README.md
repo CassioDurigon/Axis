@@ -294,6 +294,6 @@ docker compose up --build -d
 
 Use esse procedimento somente em desenvolvimento ou quando os dados tiverem sido preservados por backup.
 
-## Licença
+## Próximos passos
 
-Nenhum arquivo de licença foi identificado neste repositório. Defina e adicione uma licença antes de distribuir o projeto publicamente.
+[] Opção de deletar conta

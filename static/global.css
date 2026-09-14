@@ -179,3 +179,11 @@ body {
 .back-link:hover {
     text-decoration: underline;
 }
+
+#agenda-hoje-vazia {
+    text-align: center;
+    padding: 30px;
+    background: var(--bg-card);
+    border-radius: 12px;
+    border: 1px dashed var(--border-color);
+}
