@@ -10,6 +10,25 @@ if (!isset($_SESSION['user_id'])) {
 
 $usuario_id = $_SESSION['user_id'];
 $method = $_SERVER['REQUEST_METHOD'];
+axisGuard(['GET','POST','DELETE']);
+
+if ($method === 'DELETE') {
+    header('Cache-Control: no-store');
+    $data = axisJson();
+    if (!is_array($data) || ($data['confirmacao'] ?? null) !== 'EXCLUIR') {
+        http_response_code(400);
+        exit(json_encode(['error' => 'Digite EXCLUIR para confirmar.']));
+    }
+    require_once '../core/excluir_conta.php';
+    try {
+        excluirConta($pdo, (int) $usuario_id);
+    } catch (Throwable $e) {
+        axisError($e);
+    }
+    axisInvalidateSession();
+    echo json_encode(['status' => 'success']);
+    exit;
+}
 
 if ($method === 'GET') {
     // ... (Queries de User e Horarios mantidas) ...
@@ -47,10 +66,21 @@ if ($method === 'GET') {
 }
 
 if ($method === 'POST') {
-    $data = json_decode(file_get_contents('php://input'), true);
+    $data = axisJson();
+    require_once '../core/output.php';
+    require_once '../core/input_limits.php';
+    axisProfileLimits($data);
+    foreach (($data['tags'] ?? []) as $tag) {
+        if (!axisHexColor($tag['cor'] ?? null)) {
+            http_response_code(422);
+            exit(json_encode(['status' => 'error', 'message' => 'Cor inválida. Use #RGB ou #RRGGBB.']));
+        }
+    }
 
     try {
         $pdo->beginTransaction();
+        $lock = $pdo->prepare('SELECT id FROM usuarios WHERE id=? FOR UPDATE');
+        $lock->execute([$usuario_id]);
 
         // 1. Atualiza Usuário
         if (isset($data['nome'])) {
@@ -88,6 +118,7 @@ if ($method === 'POST') {
 
             foreach ($data['tags'] as $tag) {
                 if (!empty($tag['id'])) {
+                    axisOwned($pdo, 'tags', $tag['id'], (int)$usuario_id);
                     // Atualiza existente
                     $stmtUpdateTag->execute([$tag['nome'], $tag['cor'], $tag['id'], $usuario_id]);
                     $idsMantidos[] = $tag['id'];
@@ -114,9 +145,8 @@ if ($method === 'POST') {
 
         $pdo->commit();
         echo json_encode(['status' => 'success']);
-    } catch (Exception $e) {
-        $pdo->rollBack();
-        echo json_encode(['status' => 'error', 'message' => $e->getMessage()]);
+    } catch (Throwable $e) {
+        axisError($e);
     }
     exit;
 }

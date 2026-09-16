@@ -1,42 +1,47 @@
 <?php
-// session_config.php
+require_once __DIR__.'/../core/security.php';
+require_once __DIR__.'/../core/session_policy.php';
 
-// Define a duração para 7 dias
-$dias = 7;
-$segundos = $dias * 24 * 60 * 60;
-
-// 1. DEFINE UM CAMINHO PRIVADO PARA AS SESSÕES
-// Isso evita que o "lixeiro" padrão do servidor apague sua sessão a cada 24min.
-$sessPath = dirname(__DIR__) . '/sessions';
-if (!is_dir($sessPath)) {
-    mkdir($sessPath, 0777, true);
-}
+// Physical relocation is a deployment concern; never create or move directories here.
+$sessPath = getenv('AXIS_SESSION_PATH') ?: dirname(__DIR__).'/sessions';
+if (!is_dir($sessPath) || !is_writable($sessPath)) throw new RuntimeException('Session storage unavailable');
 session_save_path($sessPath);
-
-// 2. Configurações do Garbage Collector (Limpeza)
-ini_set('session.gc_probability', 1);
-ini_set('session.gc_divisor', 100); // 1% de chance de limpar a cada request
-ini_set('session.gc_maxlifetime', $segundos);
-
-// 3. Configura o Cookie
-session_set_cookie_params([
-    'lifetime' => $segundos,
-    'path' => '/',
-    'domain' => '',
-    'secure' => true, // Mude para true se usar HTTPS
-    'httponly' => true,
-    'samesite' => 'Lax'
-]);
-
-session_start();
-
-// Renovação automática: Se a sessão for antiga (> 1 dia), regenera o ID para segurança
-if (isset($_SESSION['CREATED'])) {
-    if (time() - $_SESSION['CREATED'] > 86400) { // 1 dia
-        session_regenerate_id(true);
-        $_SESSION['CREATED'] = time();
+ini_set('session.use_strict_mode', '1');
+ini_set('session.use_only_cookies', '1');
+ini_set('session.use_trans_sid', '0');
+ini_set('session.gc_probability', '1');
+ini_set('session.gc_divisor', '100');
+ini_set('session.gc_maxlifetime', (string)AXIS_SESSION_ABSOLUTE);
+// Insecure cookies require both explicit local environment and explicit opt-out.
+$secure = axisSessionSecureCookie();
+session_set_cookie_params(['lifetime'=>AXIS_SESSION_ABSOLUTE, 'path'=>'/', 'domain'=>'',
+    'secure'=>$secure, 'httponly'=>true, 'samesite'=>'Lax']);
+if (!session_start()) throw new RuntimeException('Session unavailable');
+$now = time();
+if (isset($_SESSION['user_id'])) {
+    if (axisSessionExpired($_SESSION, $now)) {
+        axisInvalidateSession();
+    } else {
+        require_once __DIR__.'/db_connect.php';
+        if (!$pdo) throw new RuntimeException('Database unavailable');
+        $active = $pdo->prepare('SELECT id FROM usuarios WHERE id=?');
+        $active->execute([$_SESSION['user_id']]);
+        if (!$active->fetchColumn()) axisInvalidateSession();
+        else {
+            $_SESSION['AUTH_STARTED'] ??= $_SESSION['CREATED'] ?? $now;
+            $_SESSION['LAST_ACTIVITY'] = $now;
+        }
     }
-} else {
-    $_SESSION['CREATED'] = time();
 }
-?>
+// Expired accounts may land directly on login: OAuth needs a fresh anonymous session.
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_id('');
+    if (!session_start()) throw new RuntimeException('Session unavailable');
+}
+if (session_status() === PHP_SESSION_ACTIVE) {
+    if ($now - ($_SESSION['CREATED'] ?? $now) >= 86400) {
+        if (!session_regenerate_id(true)) throw new RuntimeException('Session unavailable');
+        $_SESSION['CREATED'] = $now;
+    }
+    $_SESSION['CREATED'] ??= $now;
+}

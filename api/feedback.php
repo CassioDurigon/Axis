@@ -10,11 +10,16 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
+axisGuard(['POST']);
+require_once '../core/feedback_limit.php';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $input = json_decode(file_get_contents('php://input'), true);
+    $input = axisJson();
 
     $tipo = $input['tipo'] ?? 'sugestao';
     $mensagem = $input['mensagem'] ?? '';
+    axisString($mensagem, 5000, false);
+    if (!in_array($tipo, ['bug','sugestao'], true)) axisFail(422,'INVALID_FEEDBACK');
+    axisActor($input, (int)$_SESSION['user_id']);
 
     $remetenteNome = $_SESSION['user_nome'] ?? 'Anônimo';
     $remetenteId = $_SESSION['user_id'];
@@ -33,8 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $adminId = $stmtUser->fetchColumn();
 
         if (!$adminId) {
-            echo json_encode(['error' => 'Administrador não encontrado no banco de dados.']);
-            exit;
+            throw new RuntimeException('Feedback destination unavailable');
         }
 
         $icone = ($tipo === 'bug') ? '🐞' : '💡';
@@ -42,7 +46,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         
         // CORREÇÃO 1: Usando substr nativo, garantindo que não quebre em servidores sem mbstring
         $msgLimpa = trim($mensagem);
-        $resumoMensagem = (strlen($msgLimpa) > 50) ? substr($msgLimpa, 0, 47) . '...' : $msgLimpa;
+        preg_match_all('/./us', $msgLimpa, $characters);
+        $resumoMensagem = count($characters[0]) > 50 ? implode('',array_slice($characters[0],0,47)).'...' : $msgLimpa;
         
         $tituloTarefa = "$icone [Feedback] " . $nomeTipo . " - " . $resumoMensagem;
 
@@ -54,12 +59,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         // Inicia transação para garantir que a tarefa e o participante sejam criados juntos
         $pdo->beginTransaction();
+        axisFeedbackLimit($pdo, (int)$remetenteId);
 
         // Insere a Tarefa
-        $sql = "INSERT INTO tarefas (usuario_id, titulo, descricao, status, prioridade) 
-                VALUES (?, ?, ?, 'Pendente', 1)";
+        $sql = "INSERT INTO tarefas (usuario_id, titulo, descricao, status, prioridade, feedback_autor_id)
+                VALUES (?, ?, ?, 'Pendente', 1, ?)";
         $stmtInsert = $pdo->prepare($sql);
-        $stmtInsert->execute([$adminId, $tituloTarefa, $descricaoCompleta]);
+        $stmtInsert->execute([$adminId, $tituloTarefa, $descricaoCompleta, $remetenteId]);
         
         $novaTarefaId = $pdo->lastInsertId();
 
@@ -77,13 +83,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // CORREÇÃO 4: \Throwable captura Erros Fatais do PHP (falta de extensões) e PDOExceptions
     } catch (\Throwable $e) {
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
-        }
-        
-        // Retorna o erro exato para o Network no navegador (em produção, o ideal é gravar em log)
-        http_response_code(200); // Mantemos 200 para o JS conseguir ler o JSON de erro
-        echo json_encode(['error' => 'Erro interno: ' . $e->getMessage()]);
+        axisError($e);
     }
 }
-?>

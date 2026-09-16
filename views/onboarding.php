@@ -11,6 +11,8 @@ if (!isset($_SESSION['user_id'])) {
 <html lang="pt-BR">
 
 <head>
+    <meta name="csrf-token" content="<?php echo htmlspecialchars(axisCsrfToken(), ENT_QUOTES, 'UTF-8'); ?>">
+    <script src="../static/api-client.js"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Configuração Inicial - Axis</title>

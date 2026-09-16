@@ -22,10 +22,6 @@ const CONSTANTS = {
 };
 
 const Utils = {
-    escapeHtml: (unsafe) => {
-        if (typeof unsafe !== 'string') return unsafe;
-        return unsafe.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
-    },
     segundosParaHHMM: (totalSegundos) => {
         if (isNaN(totalSegundos) || totalSegundos < 0) return "00:00:00";
         const h = Math.floor(totalSegundos / 3600);
@@ -49,7 +45,7 @@ const Utils = {
         return `rgba(${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255}, ${alpha})`;
     },
     getReadableTextColor: (hex) => {
-        if (!hex) return '#1e293b';
+        if (!SafeDOM.hexColor(hex)) return '#1e293b';
         hex = hex.replace('#', '');
         if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
         let r = parseInt(hex.substring(0, 2), 16) / 255;
@@ -114,7 +110,7 @@ const AuthService = {
             clearTimeout(i);
         }
         // Redireciona para o LOGOUT (para matar qualquer resquício de sessão)
-        window.location.href = '../auth/logout.php?msg=SessaoExpirada';
+        window.location.href = '../auth/login.php?msg=SessaoExpirada';
     }
 };
 
@@ -192,7 +188,7 @@ const SyncService = {
         if (shouldBlock) SyncService.showBlockingLoader();
 
         try {
-            const res = await fetch('../core/sync.php', {
+            const res = await AxisAPI.fetch('../core/sync.php', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
@@ -206,15 +202,17 @@ const SyncService = {
             const text = await res.text();
             let result;
             try { result = JSON.parse(text); } catch (e) {
-                console.error('ERRO BACKEND:', text);
+                console.error('Resposta inválida ao sincronizar.');
                 SyncService.showToast('Erro ao salvar. Tentando novamente...', 'error');
                 if (queueOnFail) AppState.failedSyncs.push(payload);
                 return { ok: false };
             }
 
             if (!res.ok || result.status !== 'success') {
-                SyncService.showToast('Erro ao salvar. Tentando novamente...', 'error');
-                if (queueOnFail) AppState.failedSyncs.push(payload);
+                const retryable = res.status >= 500 || res.status === 429;
+                SyncService.showToast(retryable ? 'Erro ao salvar. Tentando novamente...' :
+                    'Alteração recusada. Recarregue a página e revise os dados.', 'error');
+                if (queueOnFail && retryable) AppState.failedSyncs.push(payload);
                 return { ok: false, result };
             }
 
@@ -333,15 +331,17 @@ const DashboardUI = {
             } else {
                 for (let i = 0; i < Math.min(concluidasFiltradas.length, limit); i++) {
                     const t = concluidasFiltradas[i];
-                    listaHtml.innerHTML += `<li style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${Utils.escapeHtml(t.titulo)}">✓ ${Utils.escapeHtml(t.titulo)}</li>`;
+                    const item = SafeDOM.element('li', '', `✓ ${t.titulo}`);
+                    item.style.cssText = 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
+                    item.title = t.titulo;
+                    listaHtml.appendChild(item);
                 }
             }
 
             if (concluidasFiltradas.length > limit) {
-                listaHtml.innerHTML += `
-                    <li class="btn-ver-mais-concluidas" onclick="window.abrirModalConcluidas()">
-                        + ${concluidasFiltradas.length - limit} mais...
-                    </li>`;
+                const more = SafeDOM.element('li', 'btn-ver-mais-concluidas', `+ ${concluidasFiltradas.length - limit} mais...`);
+                more.onclick = () => window.abrirModalConcluidas();
+                listaHtml.appendChild(more);
             }
         }
 
@@ -392,13 +392,13 @@ const DashboardUI = {
             const [, mes, dia] = dateStr.split('-');
             const diaMes = `${dia}/${mes}`;
 
-            chartContainer.innerHTML += `
-                <div class="bar-group">
-                    <span class="bar-value" style="opacity:${qtd > 0 ? 1 : 0}">${qtd}</span>
-                    <div class="bar" style="height:${heightPct}%"></div>
-                    <span class="bar-label">${diaMes}</span>
-                </div>
-            `;
+            const group = SafeDOM.element('div', 'bar-group');
+            const value = SafeDOM.element('span', 'bar-value', qtd);
+            value.style.opacity = qtd > 0 ? '1' : '0';
+            const bar = SafeDOM.element('div', 'bar');
+            bar.style.height = `${heightPct}%`;
+            group.append(value, bar, SafeDOM.element('span', 'bar-label', diaMes));
+            chartContainer.appendChild(group);
         });
 
         // 5. Lista de Prazos Imediatos (Corrigido: Lê direto do AppState)
@@ -431,21 +431,20 @@ const DashboardUI = {
                 // Formata a classe da tag de status do CSS
                 const statusClass = `bg-${t.status.toLowerCase().replace(/ /g, '-').replace(/[^a-z-]/g, 'a')}`;
 
-                list.innerHTML += `
-                    <li class="deadline-item" onclick="window.abrirModalVisualizacao('${t.id || t.idTemp}', ${!!t.idTemp})" style="cursor:pointer">
-                        <div style="display:flex; align-items:center">
-                            <div class="deadline-date-box">
-                                <span class="deadline-day">${dia}</span>
-                                <span class="deadline-month">${mes}</span>
-                            </div>
-                            <div class="deadline-info">
-                                <h5>${Utils.escapeHtml(t.titulo)}</h5>
-                                <p class="${prazoClass}">${prazoTexto}</p>
-                            </div>
-                        </div>
-                        <span class="status-badge ${statusClass}" style="width:auto; font-size:10px;">${t.status}</span>
-                    </li>
-                `;
+                const item = SafeDOM.element('li', 'deadline-item');
+                item.style.cursor = 'pointer';
+                item.onclick = () => window.abrirModalVisualizacao(t.id || t.idTemp, !!t.idTemp);
+                const content = SafeDOM.element('div');
+                content.style.cssText = 'display:flex; align-items:center';
+                const date = SafeDOM.element('div', 'deadline-date-box');
+                date.append(SafeDOM.element('span', 'deadline-day', dia), SafeDOM.element('span', 'deadline-month', mes));
+                const info = SafeDOM.element('div', 'deadline-info');
+                info.append(SafeDOM.element('h5', '', t.titulo), SafeDOM.element('p', prazoClass, prazoTexto));
+                content.append(date, info);
+                const status = SafeDOM.element('span', `status-badge ${statusClass}`, t.status);
+                status.style.cssText = 'width:auto; font-size:10px;';
+                item.append(content, status);
+                list.appendChild(item);
             });
         }
     }
@@ -621,101 +620,120 @@ const TaskUI = {
             if (!isNaN(diff)) segundos += diff;
         }
 
-        const collaborators = TaskUI.buildTeamHtml(t);
+        const collaborators = TaskUI.buildTeam(t);
         const statusClass = `bg-${t.status.toLowerCase().replace(/ /g, '-').replace(/[^a-z-]/g, 'a')}`;
 
-        let htmlPrazo = '<span class="link-placeholder">-</span>';
+        let prazoTexto = '';
         let classPrazo = '';
         if (t.data_prazo) {
             const d = new Date(t.data_prazo.replace(' ', 'T'));
-            htmlPrazo = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+            prazoTexto = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
             if (d < new Date() && t.status !== 'Concluída') {
                 classPrazo = 'prazo-vencido';
-                htmlPrazo += ' ⚠️';
+                prazoTexto += ' ⚠️';
             }
         }
 
         const podeEditarStatus = t.sou_dono || t.minha_permissao === 'editor';
-        const onclickStatus = podeEditarStatus ? `window.toggleDropdown(event, 'dd-${idRef}', '${domId}')` : '';
-        const cursorStatus = podeEditarStatus ? 'cursor:pointer' : 'cursor:default; opacity:0.8';
-
-        // --- GERAÇÃO HTML DA TAG ---
-        let htmlTag = '<span class="link-placeholder">-</span>';
+        const tagColumn = SafeDOM.element('div', 'col-tag');
+        tagColumn.style.textAlign = 'center';
         if (t.tags && t.tags.length > 0) {
             const tag = t.tags[0];
-            // Renderiza estilo badge/chip
-            htmlTag = `<span style="background:${Utils.hexToRgbaSafe(tag.cor, 0.2)}; color:${Utils.getReadableTextColor(tag.cor)}; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:600; border:1px solid ${tag.cor}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:90px; display:inline-block; vertical-align:middle;">${tag.nome}</span>`;
-
+            const cor = SafeDOM.color(tag.cor);
+            const badge = SafeDOM.element('span', '', tag.nome);
+            badge.style.cssText = 'padding:2px 8px; border-radius:6px; font-size:11px; font-weight:600; border:1px solid; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:90px; display:inline-block; vertical-align:middle;';
+            badge.style.background = Utils.hexToRgbaSafe(cor, 0.2);
+            badge.style.color = Utils.getReadableTextColor(cor);
+            badge.style.borderColor = cor;
+            tagColumn.appendChild(badge);
             if (t.tags.length > 1) {
-                htmlTag += `<span style="font-size:10px; color:#94a3b8; margin-left:4px; vertical-align:middle;">+${t.tags.length - 1}</span>`;
+                const more = SafeDOM.element('span', '', `+${t.tags.length - 1}`);
+                more.style.cssText = 'font-size:10px; color:#94a3b8; margin-left:4px; vertical-align:middle;';
+                tagColumn.appendChild(more);
             }
+        } else {
+            tagColumn.appendChild(SafeDOM.element('span', 'link-placeholder', '-'));
         }
 
         li.onclick = () => window.abrirModalVisualizacao(idRef, isTemp);
 
-        li.innerHTML = `
-            <div class="col-prioridade">
-                <input type="number" min="1" class="input-prioridade" value="${t.prioridade}" 
-                    onclick="event.stopPropagation()" 
-                    onchange="window.atualizarPrioridade('${idRef}', ${isTemp}, this.value)">
-            </div>
-            <div class="col-nome tarefa-titulo">${Utils.escapeHtml(t.titulo)}</div>
-            
-            <div class="col-tag" style="text-align:center;">${htmlTag}</div>
-
-            <div class="col-timer" onclick="event.stopPropagation()">
-                <div class="timer-display ${isRunning ? 'running' : ''}" id="timer-txt-${idRef}">${Utils.segundosParaHHMM(segundos)}</div>
-                <button class="btn-timer ${isRunning ? 'active' : ''}" onclick="window.toggleTimer('${idRef}', ${isTemp})">
-                    ${isRunning ? '<i class="fa-solid fa-pause"></i>' : '<i class="fa-solid fa-play icon-timer-play"></i>'}
-                </button>
-            </div>
-            <div class="col-participantes">${collaborators}</div>
-            <div class="col-prazo ${classPrazo}">${htmlPrazo}</div>
-            <div class="col-link">
-                ${t.link ? `<a href="${Utils.escapeHtml(t.link)}" class="tarefa-link" target="_blank" onclick="event.stopPropagation()">Link ↗</a>` : '<span class="link-placeholder">-</span>'}
-            </div>
-            <div class="col-status">
-                <div class="custom-select-wrapper">
-                    <div class="status-badge ${statusClass}" style="${cursorStatus}" onclick="${onclickStatus}">${t.status}</div>
-                    <div id="dd-${idRef}" class="dropdown-options">
-                        ${['Pendente', 'Em andamento', 'Aguardando terceiro', 'Concluída'].map(s =>
-            `<div class="dropdown-item" onclick="event.stopPropagation(); window.selecionarStatus('${idRef}', ${isTemp}, '${s}')">${s}</div>`
-        ).join('')}
-                    </div>
-                </div>
-            </div>
-        `;
+        const prioridade = SafeDOM.element('div', 'col-prioridade');
+        const input = SafeDOM.element('input', 'input-prioridade');
+        input.type = 'number'; input.min = '1'; input.value = t.prioridade;
+        input.onclick = event => event.stopPropagation();
+        input.onchange = () => window.atualizarPrioridade(idRef, isTemp, input.value);
+        prioridade.appendChild(input);
+        const timer = SafeDOM.element('div', 'col-timer');
+        timer.onclick = event => event.stopPropagation();
+        const display = SafeDOM.element('div', `timer-display ${isRunning ? 'running' : ''}`, Utils.segundosParaHHMM(segundos));
+        display.id = `timer-txt-${idRef}`;
+        const button = SafeDOM.element('button', `btn-timer ${isRunning ? 'active' : ''}`);
+        button.onclick = () => window.toggleTimer(idRef, isTemp);
+        button.appendChild(SafeDOM.element('i', isRunning ? 'fa-solid fa-pause' : 'fa-solid fa-play icon-timer-play'));
+        timer.append(display, button);
+        const team = SafeDOM.element('div', 'col-participantes');
+        team.appendChild(collaborators);
+        const prazo = SafeDOM.element('div', `col-prazo ${classPrazo}`);
+        if (prazoTexto) prazo.textContent = prazoTexto;
+        else prazo.appendChild(SafeDOM.element('span', 'link-placeholder', '-'));
+        const linkColumn = SafeDOM.element('div', 'col-link');
+        const url = SafeDOM.httpUrl(t.link);
+        if (url) {
+            const link = SafeDOM.element('a', 'tarefa-link', 'Link ↗');
+            link.href = url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+            link.onclick = event => event.stopPropagation();
+            linkColumn.appendChild(link);
+        } else linkColumn.appendChild(SafeDOM.element('span', 'link-placeholder', '-'));
+        const statusColumn = SafeDOM.element('div', 'col-status');
+        const wrapper = SafeDOM.element('div', 'custom-select-wrapper');
+        const status = SafeDOM.element('div', `status-badge ${statusClass}`, t.status);
+        status.style.cssText = podeEditarStatus ? 'cursor:pointer' : 'cursor:default; opacity:0.8';
+        if (podeEditarStatus) status.onclick = event => window.toggleDropdown(event, `dd-${idRef}`, domId);
+        const dropdown = SafeDOM.element('div', 'dropdown-options');
+        dropdown.id = `dd-${idRef}`;
+        ['Pendente', 'Em andamento', 'Aguardando terceiro', 'Concluída'].forEach(s => {
+            const option = SafeDOM.element('div', 'dropdown-item', s);
+            option.onclick = event => { event.stopPropagation(); window.selecionarStatus(idRef, isTemp, s); };
+            dropdown.appendChild(option);
+        });
+        wrapper.append(status, dropdown); statusColumn.appendChild(wrapper);
+        li.append(prioridade, SafeDOM.element('div', 'col-nome tarefa-titulo', t.titulo), tagColumn, timer, team, prazo, linkColumn, statusColumn);
         return li;
     },
 
-    // ... (buildTeamHtml igual) ...
-    buildTeamHtml: (t) => {
-        let html = '<div class="avatar-stack">';
+    buildTeam: (t) => {
+        const team = SafeDOM.element('div', 'avatar-stack');
         // Dono
         if (t.dono_nome) {
             const isMe = parseInt(t.usuario_id) === AppState.user.id;
-            const style = isMe ? 'border-color:#4f46e5' : '';
-            html += TaskUI.avatarHtml(t.dono_nome, t.dono_foto, style);
+            team.appendChild(TaskUI.avatar(t.dono_nome, t.dono_foto, isMe ? { borderColor: '#4f46e5' } : {}));
         }
         // Participantes
         if (t.participantes) {
             t.participantes.forEach(p => {
                 if (parseInt(p.id) !== parseInt(t.usuario_id)) {
-                    html += TaskUI.avatarHtml(p.nome, p.foto_url, '');
+                    team.appendChild(TaskUI.avatar(p.nome, p.foto_url));
                 }
             });
         }
-        return html + '</div>';
+        return team;
     },
 
-    avatarHtml: (nome, foto, style) => {
-        if (foto) {
-            // CORREÇÃO: Adicionado 'border-radius: 50%;' ao estilo inline da imagem
-            return `<img src="${foto}" style="${style} border-radius: 50%;" referrerpolicy="no-referrer" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
-                    <div class="avatar-placeholder" style="display:none; ${style}">${nome.charAt(0)}</div>`;
+    avatar: (nome, foto, style = {}) => {
+        const fragment = document.createDocumentFragment();
+        const fallback = SafeDOM.element('div', 'avatar-placeholder', String(nome || '').charAt(0));
+        Object.assign(fallback.style, style);
+        const url = SafeDOM.httpUrl(foto);
+        if (url) {
+            const img = SafeDOM.element('img');
+            img.src = url; img.referrerPolicy = 'no-referrer';
+            Object.assign(img.style, style, { borderRadius: '50%' });
+            fallback.style.display = 'none';
+            img.onerror = () => { img.style.display = 'none'; fallback.style.display = 'flex'; };
+            fragment.appendChild(img);
         }
-        // O placeholder já recebe arredondamento via CSS (.avatar-placeholder), não precisa mexer aqui.
-        return `<div class="avatar-placeholder" style="${style}">${nome.charAt(0)}</div>`;
+        fragment.appendChild(fallback);
+        return fragment;
     }
 };
 
@@ -732,17 +750,18 @@ const FilterUI = {
         container.innerHTML = '';
 
         AppState.userTags.forEach(tag => {
+            const cor = SafeDOM.color(tag.cor);
             const isActive = AppState.ui.filtrosTags.includes(parseInt(tag.id));
             const el = document.createElement('div');
             el.className = `filter-tag-item ${isActive ? 'active' : ''}`;
 
             // Estilo dinâmico baseado na cor da tag
-            const bgColor = isActive ? tag.cor : Utils.hexToRgbaSafe(tag.cor, 0.15);
-            const txtColor = isActive ? '#fff' : Utils.getReadableTextColor(tag.cor);
+            const bgColor = isActive ? cor : Utils.hexToRgbaSafe(cor, 0.15);
+            const txtColor = isActive ? '#fff' : Utils.getReadableTextColor(cor);
 
             el.style.backgroundColor = bgColor;
             el.style.color = txtColor;
-            if (!isActive) el.style.border = `1px solid ${tag.cor}`; // Borda colorida quando inativo
+            if (!isActive) el.style.border = `1px solid ${cor}`;
 
             el.textContent = tag.nome;
 
@@ -819,19 +838,17 @@ const ModalUI = {
         const idsSelecionados = tagsDaTarefa.map(t => parseInt(t.id));
 
         AppState.userTags.forEach(tag => {
+            const cor = SafeDOM.color(tag.cor);
             const isSelected = idsSelecionados.includes(parseInt(tag.id));
             const isDark = document.body.getAttribute('data-theme') === 'dark';
             const el = document.createElement('div');
 
             // Estilo "Chip" selecionável (theme-aware)
             el.className = 'tag-option-chip';
-            el.style.cssText = `
-                cursor: pointer; padding: 5px 10px; border-radius: 20px; font-size: 12px; font-weight: 600;
-                border: 1px solid ${isSelected ? tag.cor : (isDark ? 'var(--border-color)' : '#e2e8f0')};
-                background: ${isSelected ? tag.cor : (isDark ? 'var(--bg-body)' : 'white')};
-                color: ${isSelected ? '#fff' : (isDark ? 'var(--text-main)' : '#64748b')};
-                transition: all 0.2s;
-            `;
+            el.style.cssText = 'cursor:pointer; padding:5px 10px; border-radius:20px; font-size:12px; font-weight:600; border:1px solid; transition:all 0.2s;';
+            el.style.borderColor = isSelected ? cor : (isDark ? 'var(--border-color)' : '#e2e8f0');
+            el.style.background = isSelected ? cor : (isDark ? 'var(--bg-body)' : 'white');
+            el.style.color = isSelected ? '#fff' : (isDark ? 'var(--text-main)' : '#64748b');
             el.textContent = tag.nome;
 
             el.onclick = () => {
@@ -839,9 +856,9 @@ const ModalUI = {
                 el.dataset.selected = el.dataset.selected === 'true' ? 'false' : 'true';
                 const selected = el.dataset.selected === 'true';
                 const dark = document.body.getAttribute('data-theme') === 'dark';
-                el.style.background = selected ? tag.cor : (dark ? 'var(--bg-body)' : 'white');
+                el.style.background = selected ? cor : (dark ? 'var(--bg-body)' : 'white');
                 el.style.color = selected ? '#fff' : (dark ? 'var(--text-main)' : '#64748b');
-                el.style.borderColor = selected ? tag.cor : (dark ? 'var(--border-color)' : '#e2e8f0');
+                el.style.borderColor = selected ? cor : (dark ? 'var(--border-color)' : '#e2e8f0');
             };
 
             // Marca estado inicial no dataset
@@ -954,7 +971,10 @@ const ModalUI = {
         // Exibe mensagem se estiver editando e não for dono
         if (!blocked && minhaPermissaoAtual !== 'dono') {
             const role = minhaPermissaoAtual.charAt(0).toUpperCase() + minhaPermissaoAtual.slice(1);
-            banner.innerHTML = `<i class="fa-solid fa-circle-info" style="margin-right:5px"></i> <strong>Você é ${role}.</strong><br>Para alterar título, prazo ou adicionar colaboradores, contate o proprietário.`;
+            const icon = SafeDOM.element('i', 'fa-solid fa-circle-info');
+            icon.style.marginRight = '5px';
+            banner.replaceChildren(icon, ' ', SafeDOM.element('strong', '', `Você é ${role}.`),
+                document.createElement('br'), 'Para alterar título, prazo ou adicionar colaboradores, contate o proprietário.');
             banner.style.display = 'block';
         } else {
             banner.style.display = 'none';
@@ -1011,7 +1031,10 @@ const ModalUI = {
         if (tarefaEmEdicaoDono) {
             const div = document.createElement('div');
             div.className = 'collaborator-badge is-owner';
-            div.innerHTML = `${TaskUI.avatarHtml(tarefaEmEdicaoDono.nome, tarefaEmEdicaoDono.foto, '')} ${tarefaEmEdicaoDono.sou_dono ? 'Você' : tarefaEmEdicaoDono.nome.split(' ')[0]} <span style="opacity:0.7;margin-left:2px">(Dono)</span>`;
+            const ownerLabel = SafeDOM.element('span', '', '(Dono)');
+            ownerLabel.style.cssText = 'opacity:0.7;margin-left:2px';
+            div.append(TaskUI.avatar(tarefaEmEdicaoDono.nome, tarefaEmEdicaoDono.foto),
+                ` ${tarefaEmEdicaoDono.sou_dono ? 'Você' : tarefaEmEdicaoDono.nome.split(' ')[0]} `, ownerLabel);
             container.appendChild(div);
         }
 
@@ -1025,21 +1048,26 @@ const ModalUI = {
             const ehVoce = parseInt(u.id) === parseInt(meuId);
             const podeRemover = (modoEdicao && (souDonoDaTarefa || ehVoce));
 
-            const btnRemove = podeRemover ? `<span onclick="window.removerParticipante(${u.id})" style="cursor:pointer;margin-left:5px;color:#ef4444;font-weight:bold" title="${ehVoce ? 'Sair da tarefa' : 'Remover'}">&times;</span>` : '';
-
-            // Seletor de permissão (Só dono vê e edita)
-            let selectPermissao = '';
+            div.append(TaskUI.avatar(u.nome, u.foto_url), ` ${u.nome.split(' ')[0]} `);
             if (souDonoDaTarefa && modoEdicao) {
                 const p = u.permissao || 'editor';
-                selectPermissao = `
-                    <select class="mini-select-perm" onchange="window.alterarPermissaoColab(${u.id}, this.value)" onclick="event.stopPropagation()">
-                        <option value="editor" ${p === 'editor' ? 'selected' : ''}>Editor</option>
-                        <option value="leitor" ${p === 'leitor' ? 'selected' : ''}>Leitor</option>
-                    </select>
-                `;
+                const select = SafeDOM.element('select', 'mini-select-perm');
+                for (const [value, label] of [['editor', 'Editor'], ['leitor', 'Leitor']]) {
+                    const option = SafeDOM.element('option', '', label);
+                    option.value = value; select.appendChild(option);
+                }
+                select.value = p === 'leitor' ? 'leitor' : 'editor';
+                select.onchange = () => window.alterarPermissaoColab(u.id, select.value);
+                select.onclick = event => event.stopPropagation();
+                div.appendChild(select);
             }
-
-            div.innerHTML = `${TaskUI.avatarHtml(u.nome, u.foto_url, '')} ${u.nome.split(' ')[0]} ${selectPermissao} ${btnRemove}`;
+            if (podeRemover) {
+                const remove = SafeDOM.element('span', '', '×');
+                remove.style.cssText = 'cursor:pointer;margin-left:5px;color:#ef4444;font-weight:bold';
+                remove.title = ehVoce ? 'Sair da tarefa' : 'Remover';
+                remove.onclick = () => window.removerParticipante(u.id);
+                div.append(' ', remove);
+            }
             container.appendChild(div);
         });
     },
@@ -1057,6 +1085,11 @@ const ModalUI = {
 
         const titulo = document.getElementById('task-titulo').value;
         const status = document.getElementById('task-status').value;
+        const linkInput = document.getElementById('task-link');
+        if (linkInput.value && !SafeDOM.httpUrl(linkInput.value)) {
+            SyncService.showToast('Informe um link HTTP ou HTTPS válido.', 'error');
+            return;
+        }
 
         // --- COLETA DOS IDs DAS TAGS SELECIONADAS ---
         const tagsChips = document.querySelectorAll('#modal-tags-selection .tag-option-chip');
@@ -1202,7 +1235,7 @@ const AgendaService = {
 
         const hojeIso = Utils.getLocalISODate();
 
-        fetch(`../api/api_agenda.php?start=${hojeIso}&end=${hojeIso} 23:59:59`)
+        AxisAPI.fetch(`../api/api_agenda.php?start=${hojeIso}&end=${hojeIso} 23:59:59`, {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'})
             .then(r => { if (r.status === 401) { if (res.status === 401) { AuthService.forceLogout(); return; } throw new Error('401'); } return r.json(); })
             .then(data => {
                 // Garante que é array, mesmo se a API falhar
@@ -1235,25 +1268,25 @@ const AgendaService = {
             const div = document.createElement('div');
             div.className = 'evento-card-compact';
             // Fallback para cor se vier nula
-            const cor = ev.cor || '#4f46e5';
+            const cor = SafeDOM.color(ev.cor);
             const corTexto = Utils.getReadableTextColor(cor);
 
             div.style.setProperty('--event-color', cor);
-            div.onclick = () => window.open(ev.link || '#', '_blank');
+            div.onclick = () => SafeDOM.openLink(ev.link);
 
             // Lógica de estado visual (encerrado/pendente)
             if (ev.estado === 'encerrado') div.classList.add('encerrado');
 
-            const statusHtml = AgendaService.getStatusBadge(ev, cor, corTexto);
-
-            div.innerHTML = `
-                <div style="display:flex; justify-content:space-between; align-items:start; margin-bottom:4px;">
-                    <span class="evento-hora-texto" style="color:${ev.estado === 'encerrado' ? 'inherit' : corTexto}">${ev.is_all_day ? 'Dia todo' : ev.inicio}</span>
-                    ${statusHtml}
-                </div>
-                <div class="evento-titulo-texto">${Utils.escapeHtml(ev.titulo)}</div>
-                <div style="font-size:11px; color:#94a3b8; margin-top:4px;">${ev.origem || 'Agenda'}</div>
-            `;
+            const header = SafeDOM.element('div');
+            header.style.cssText = 'display:flex; justify-content:space-between; align-items:start; margin-bottom:4px;';
+            const hora = SafeDOM.element('span', 'evento-hora-texto', ev.is_all_day ? 'Dia todo' : ev.inicio);
+            hora.style.color = ev.estado === 'encerrado' ? 'inherit' : corTexto;
+            header.appendChild(hora);
+            const status = AgendaService.getStatusBadge(ev, cor, corTexto);
+            if (status) header.appendChild(status);
+            const origem = SafeDOM.element('div', '', ev.origem || 'Agenda');
+            origem.style.cssText = 'font-size:11px; color:#94a3b8; margin-top:4px;';
+            div.append(header, SafeDOM.element('div', 'evento-titulo-texto', ev.titulo), origem);
             fragment.appendChild(div);
         });
 
@@ -1275,7 +1308,7 @@ const AgendaService = {
     },
 
     getStatusBadge: (ev, cor, corTexto) => {
-        if (ev.estado === 'encerrado') return `<span class="badge-encerrado">Encerrado</span>`;
+        if (ev.estado === 'encerrado') return SafeDOM.element('span', 'badge-encerrado', 'Encerrado');
 
         let minutos = 0;
         if (!ev.is_all_day) {
@@ -1291,14 +1324,21 @@ const AgendaService = {
             let tempoTexto = `Em ${minutos} min`;
 
             // Mantém o visual de tag colorida
-            return `<span class="badge-tempo-restante" style="font-size:11px; color:${corTexto}; background:${Utils.hexToRgbaSafe(cor, 0.15)}; padding:2px 8px; border-radius:4px; font-weight:600; border: 1px solid ${Utils.hexToRgbaSafe(cor, 0.2)};">${tempoTexto}</span>`;
+            const badge = SafeDOM.element('span', 'badge-tempo-restante', tempoTexto);
+            badge.style.cssText = 'font-size:11px; padding:2px 8px; border-radius:4px; font-weight:600; border:1px solid;';
+            badge.style.color = corTexto;
+            badge.style.background = Utils.hexToRgbaSafe(cor, 0.15);
+            badge.style.borderColor = Utils.hexToRgbaSafe(cor, 0.2);
+            return badge;
         }
 
         // REGRA 3: AGORA
         // Só exibe "Agora" se minutos <= 0 (chegou a hora ou passou um pouco)
         // Mantemos a verificação do backend 'ocorrendo' como fallback, mas respeitamos o cálculo matemático primeiro.
         if (ev.estado === 'ocorrendo' || (!ev.is_all_day && minutos <= 0 && minutos > -60)) {
-            return `<span class="status-badge bg-em-andamento" style="font-size:10px; width:auto; padding:2px 8px;">Agora</span>`;
+            const badge = SafeDOM.element('span', 'status-badge bg-em-andamento', 'Agora');
+            badge.style.cssText = 'font-size:10px; width:auto; padding:2px 8px;';
+            return badge;
         }
 
         return '';
@@ -1320,7 +1360,7 @@ const AgendaService = {
         const strStart = `${y}-${String(m + 1).padStart(2, '0')}-01`;
         const strEnd = `${y}-${String(m + 1).padStart(2, '0')}-${String(last.getDate()).padStart(2, '0')}`;
 
-        fetch(`../api/api_agenda.php?start=${strStart}&end=${strEnd}`)
+        AxisAPI.fetch(`../api/api_agenda.php?start=${strStart}&end=${strEnd}`, {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'})
             .then(r => { if (r.status === 401) { if (res.status === 401) { AuthService.forceLogout(); return; } throw new Error('401'); } return r.json(); })
             .then(data => {
                 // Validação crítica: Se não for array, trata como vazio
@@ -1350,7 +1390,7 @@ const AgendaService = {
                     cell.classList.add('is-today');
                 }
 
-                cell.innerHTML = `<div class="day-number">${dayNum}</div>`;
+                cell.appendChild(SafeDOM.element('div', 'day-number', dayNum));
 
                 // Formatação segura da data para comparação
                 const diaIso = `${y}-${String(m + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
@@ -1363,25 +1403,25 @@ const AgendaService = {
                 const renderEventDot = (ev) => {
                     const dot = document.createElement('div');
                     dot.className = 'cal-event-dot';
-                    const cor = ev.cor || '#4f46e5';
+                    const cor = SafeDOM.color(ev.cor);
 
                     dot.style.setProperty('--event-color', cor);
                     dot.style.backgroundColor = Utils.hexToRgbaSafe(cor, 0.15);
                     dot.style.borderLeftColor = cor;
 
-                    dot.innerHTML = `<span>${ev.is_all_day ? ev.titulo : ev.inicio + ' ' + ev.titulo}</span>`;
+                    dot.appendChild(SafeDOM.element('span', '', ev.is_all_day ? ev.titulo : ev.inicio + ' ' + ev.titulo));
 
                     const tooltipClass = i < 7 ? 'tooltip-down' : '';
                     const timeTxt = ev.is_all_day ? 'Dia todo' : `${ev.inicio} ${ev.fim ? '- ' + ev.fim : ''}`;
 
                     const tooltip = document.createElement('div');
                     tooltip.className = `custom-event-tooltip ${tooltipClass}`;
-                    tooltip.innerHTML = `<div class="tooltip-header">${Utils.escapeHtml(ev.titulo)}</div><div class="tooltip-time">${timeTxt}</div>`;
+                    tooltip.append(SafeDOM.element('div', 'tooltip-header', ev.titulo), SafeDOM.element('div', 'tooltip-time', timeTxt));
 
                     dot.appendChild(tooltip);
                     dot.onclick = (e) => {
                         e.stopPropagation();
-                        if (ev.link && ev.link !== '#') window.open(ev.link, '_blank');
+                        SafeDOM.openLink(ev.link);
                     };
                     return dot;
                 };
@@ -1551,7 +1591,7 @@ const FeedbackUI = {
         const msg = document.getElementById('msg-feedback').value;
 
         try {
-            const res = await fetch('../api/feedback.php', {
+            const res = await AxisAPI.fetch('../api/feedback.php', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ tipo: tipo, mensagem: msg })
@@ -1654,7 +1694,7 @@ const NotificationService = {
         // --- 3. AGENDA (X minutos antes) ---
         try {
             const hojeIso = Utils.getLocalISODate();
-            const resAgenda = await fetch(`../api/api_agenda.php?start=${hojeIso}&end=${hojeIso} 23:59:59`);
+            const resAgenda = await AxisAPI.fetch(`../api/api_agenda.php?start=${hojeIso}&end=${hojeIso} 23:59:59`, {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
             if (resAgenda.status === 401) { if (res.status === 401) { AuthService.forceLogout(); return; } return; }
             const eventos = await resAgenda.json();
 
@@ -1830,7 +1870,10 @@ window.renderListaModalConcluidas = () => {
 
     // Subtítulo de feedback visual das datas
     const formataData = (d) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
-    lista.innerHTML += `<div style="font-size:12px; color:var(--text-muted); margin-bottom:15px; text-align:center;">Período: <b>${formataData(start)}</b> a <b>${formataData(end)}</b></div>`;
+    const period = SafeDOM.element('div');
+    period.style.cssText = 'font-size:12px; color:var(--text-muted); margin-bottom:15px; text-align:center;';
+    period.append('Período: ', SafeDOM.element('b', '', formataData(start)), ' a ', SafeDOM.element('b', '', formataData(end)));
+    lista.appendChild(period);
 
     if (concluidas.length === 0) {
         lista.innerHTML += '<div style="text-align:center; padding:20px; color:#64748b;">Nenhuma tarefa concluída neste período.</div>';
@@ -1839,11 +1882,9 @@ window.renderListaModalConcluidas = () => {
 
     concluidas.forEach(t => {
         const dataStr = new Date(t.data_conclusao.replace(' ', 'T')).toLocaleDateString('pt-BR');
-        lista.innerHTML += `
-            <li class="tarefa-row-mini">
-                <span class="t-nome"> ${Utils.escapeHtml(t.titulo)}</span>
-            </li>
-        `;
+        const item = SafeDOM.element('li', 'tarefa-row-mini');
+        item.appendChild(SafeDOM.element('span', 't-nome', ` ${t.titulo}`));
+        lista.appendChild(item);
     });
 };
 
@@ -1977,10 +2018,9 @@ window.buscarColaboradores = (termo) => {
                 disponiveis.forEach(u => {
                     const div = document.createElement('div');
                     div.style.cssText = 'padding:10px; cursor:pointer; border-bottom:1px solid #f1f5f9; display:flex; align-items:center; gap:10px; background:white; color:#334155;';
-                    div.innerHTML = `
-                        ${TaskUI.avatarHtml(u.nome, u.foto_url, 'width:24px;height:24px;font-size:10px;')} 
-                        <span style="font-size:13px; font-weight:500;">${u.nome}</span>
-                    `;
+                    const nome = SafeDOM.element('span', '', u.nome);
+                    nome.style.cssText = 'font-size:13px; font-weight:500;';
+                    div.append(TaskUI.avatar(u.nome, u.foto_url, { width: '24px', height: '24px', fontSize: '10px' }), nome);
                     div.onclick = (e) => {
                         e.stopPropagation();
                         AppState.ui.participantesSelecionados.push(u);
@@ -2118,7 +2158,11 @@ document.addEventListener('DOMContentLoaded', () => {
             const av = document.getElementById('header-avatar');
             const nm = document.getElementById('header-nome');
             if (nm) nm.textContent = d.nome;
-            if (av && d.foto) av.innerHTML = `<img src="${d.foto}" class="avatar-img">`;
+            if (av && SafeDOM.httpUrl(d.foto)) {
+                const img = SafeDOM.element('img', 'avatar-img');
+                img.src = SafeDOM.httpUrl(d.foto);
+                av.replaceChildren(img);
+            }
 
             // Força uma verificação de notificação assim que carregar o perfil
             NotificationService.checkAll();

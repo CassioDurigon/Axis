@@ -94,8 +94,7 @@ require_once '../config/version.php';
                     a conta estiver ativa e forem necessários ao funcionamento do serviço.</li>
             </ul>
             <p><strong>Solicitação de exclusão:</strong> Você pode solicitar a exclusão dos seus dados e da sua conta a
-                qualquer momento pelo e-mail <a href="mailto:admin@example.com">admin@example.com</a>.
-                A solicitação será processada e os dados serão excluídos em até <strong>3 (três) dias úteis</strong>.
+                qualquer momento na tela de "Perfil", mediante confirmação. A exclusão é imediata e irreversível, removendo todas as informações associadas à sua conta do Axis.
             </p>
             <h2>8. Uso Restrito dos Dados do Google</h2>
             <p>O acesso do Axis aos dados da sua conta Google (perfil e eventos do Google Calendar) está sujeito à

@@ -12,7 +12,66 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const form = document.getElementById('form-perfil-lista');
     if (form) form.addEventListener('submit', salvarPerfil);
+    configurarExclusaoConta();
 });
+
+function configurarExclusaoConta() {
+    const modal = document.getElementById('modal-excluir-conta');
+    const abrir = document.getElementById('abrir-exclusao-conta');
+    const cancelar = document.getElementById('cancelar-exclusao-conta');
+    const confirmar = document.getElementById('confirmar-exclusao-conta');
+    const input = document.getElementById('confirmacao-excluir-conta');
+    const erro = document.getElementById('excluir-conta-erro');
+    let excluindo = false;
+
+    abrir.addEventListener('click', () => {
+        input.value = '';
+        erro.textContent = '';
+        confirmar.disabled = true;
+        modal.showModal();
+    });
+    cancelar.addEventListener('click', () => modal.close());
+    modal.addEventListener('cancel', e => { if (excluindo) e.preventDefault(); });
+    modal.addEventListener('close', () => abrir.focus());
+    input.addEventListener('input', () => { confirmar.disabled = input.value !== 'EXCLUIR'; });
+    document.getElementById('form-excluir-conta').addEventListener('submit', async e => {
+        e.preventDefault();
+        if (excluindo || input.value !== 'EXCLUIR') return;
+        excluindo = true;
+        confirmar.disabled = cancelar.disabled = input.disabled = true;
+        confirmar.textContent = 'Excluindo...';
+        erro.textContent = '';
+        try {
+            const resposta = await AxisAPI.fetch('../api/api_perfil.php', {
+                method: 'DELETE',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': document.querySelector('meta[name="excluir-conta-csrf"]').content
+                },
+                body: JSON.stringify({ confirmacao: input.value })
+            });
+            const dados = await resposta.json();
+            if (!resposta.ok || dados.status !== 'success') {
+                throw new Error(dados.error || 'Não foi possível excluir a conta. Recarregue o perfil para tentar novamente.');
+            }
+            // A limpeza local não deve impedir a saída caso o navegador bloqueie o storage.
+            try {
+                for (const storage of [localStorage, sessionStorage]) {
+                    Object.keys(storage).filter(key => key.startsWith('axis_') ||
+                        ['filaNovas', 'filaEditadas', 'filaDeletadas', 'filaTimeLogs'].includes(key))
+                        .forEach(key => storage.removeItem(key));
+                }
+            } catch (_) { /* A conta já foi excluída no servidor. */ }
+            window.location.replace('../auth/login.php?conta_excluida=1');
+        } catch (e) {
+            erro.textContent = e.message || 'Falha de conexão. Recarregue a página para verificar sua conta.';
+            excluindo = false;
+            cancelar.disabled = input.disabled = false;
+            confirmar.disabled = input.value !== 'EXCLUIR';
+            confirmar.textContent = 'Excluir permanentemente';
+        }
+    });
+}
 
 // =============================================
 // LÓGICA DE DADOS (Carregar e Salvar)
@@ -87,7 +146,7 @@ function salvarPerfil(e) {
         tags: tagsArray
     };
 
-    fetch('../api/api_perfil.php', {
+    AxisAPI.fetch('../api/api_perfil.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(dados)
@@ -125,15 +184,14 @@ function renderizarCardsLembretes() {
     lembretesArray.forEach((lembrete, index) => {
         const div = document.createElement('div');
         div.className = 'tag-lembrete';
-        div.innerHTML = `
-            <div class="tag-lembrete-info">
-                <strong>${lembrete.titulo}</strong>
-                <span>A cada ${lembrete.valor} ${lembrete.tipo}</span>
-            </div>
-            <div class="btn-close-tag" onclick="removerLembreteCard(${index})">
-                <i class="fa-solid fa-xmark" style="font-size: 10px;"></i>
-            </div>
-        `;
+        const info = SafeDOM.element('div', 'tag-lembrete-info');
+        info.append(SafeDOM.element('strong', '', lembrete.titulo), SafeDOM.element('span', '', `A cada ${lembrete.valor} ${lembrete.tipo}`));
+        const remove = SafeDOM.element('div', 'btn-close-tag');
+        remove.onclick = () => window.removerLembreteCard(index);
+        const icon = SafeDOM.element('i', 'fa-solid fa-xmark');
+        icon.style.fontSize = '10px';
+        remove.appendChild(icon);
+        div.append(info, remove);
         container.appendChild(div);
     });
 }
@@ -186,17 +244,21 @@ window.adicionarLinhaHorario = function (dia = 1, inicio = '08:00', fim = '18:00
     const div = document.createElement('div');
     div.className = 'linha-horario';
 
-    let options = diasSemana.map((d, i) => `<option value="${i}" ${i == dia ? 'selected' : ''}>${d}</option>`).join('');
-
-    div.innerHTML = `
-        <select class="select-dia" style="flex:2;">${options}</select>
-        <input type="time" class="input-inicio" value="${inicio}" style="flex:1;">
-        <span class="span-ate">até</span>
-        <input type="time" class="input-fim" value="${fim}" style="flex:1;">
-        <button type="button" class="btn-remove-item" onclick="this.parentElement.remove()">
-            <i class="fa-solid fa-trash-can"></i>
-        </button>
-    `;
+    const select = SafeDOM.element('select', 'select-dia');
+    select.style.flex = '2';
+    diasSemana.forEach((nome, i) => {
+        const option = SafeDOM.element('option', '', nome);
+        option.value = i; option.selected = i == dia;
+        select.appendChild(option);
+    });
+    const start = SafeDOM.element('input', 'input-inicio');
+    start.type = 'time'; start.value = inicio; start.style.flex = '1';
+    const end = SafeDOM.element('input', 'input-fim');
+    end.type = 'time'; end.value = fim; end.style.flex = '1';
+    const remove = SafeDOM.element('button', 'btn-remove-item');
+    remove.type = 'button'; remove.onclick = () => div.remove();
+    remove.appendChild(SafeDOM.element('i', 'fa-solid fa-trash-can'));
+    div.append(select, start, SafeDOM.element('span', 'span-ate', 'até'), end, remove);
     container.appendChild(div);
 }
 
@@ -214,12 +276,11 @@ function renderizarTagsAlertas() {
     alertasAgenda.forEach(minutos => {
         const div = document.createElement('div');
         div.className = 'tag-alerta';
-        div.innerHTML = `
-            <span>${minutos} min antes</span>
-            <div class="btn-close-tag" onclick="removerTagAlerta(${minutos})">
-                <i class="fa-solid fa-xmark" style="font-size: 10px;"></i>
-            </div>
-        `;
+        const remove = SafeDOM.element('div', 'btn-close-tag');
+        remove.onclick = () => window.removerTagAlerta(minutos);
+        const icon = SafeDOM.element('i', 'fa-solid fa-xmark');
+        icon.style.fontSize = '10px'; remove.appendChild(icon);
+        div.append(SafeDOM.element('span', '', `${minutos} min antes`), remove);
         container.appendChild(div);
     });
     inputHidden.value = alertasAgenda.join(',');
@@ -263,17 +324,19 @@ function renderizarTagsPerfil() {
         div.className = 'tag-lembrete'; 
         
         // Texto legível sobre a cor de fundo
-        div.style.borderLeft = `4px solid ${tag.cor}`;
-        
-        div.innerHTML = `
-            <div class="tag-lembrete-info" style="flex-direction:row; align-items:center; gap:10px;">
-                <div style="width:16px; height:16px; background:${tag.cor}; border-radius:4px;"></div>
-                <strong>${tag.nome}</strong>
-            </div>
-            <div class="btn-close-tag" onclick="removerTagPerfil(${index})" title="Excluir Tag">
-                <i class="fa-solid fa-trash-can" style="font-size: 12px;"></i>
-            </div>
-        `;
+        const cor = SafeDOM.color(tag.cor);
+        div.style.borderLeft = `4px solid ${cor}`;
+        const info = SafeDOM.element('div', 'tag-lembrete-info');
+        info.style.cssText = 'flex-direction:row; align-items:center; gap:10px;';
+        const swatch = SafeDOM.element('div');
+        swatch.style.cssText = 'width:16px; height:16px; border-radius:4px;';
+        swatch.style.background = cor;
+        info.append(swatch, SafeDOM.element('strong', '', tag.nome));
+        const remove = SafeDOM.element('div', 'btn-close-tag');
+        remove.title = 'Excluir Tag'; remove.onclick = () => window.removerTagPerfil(index);
+        const icon = SafeDOM.element('i', 'fa-solid fa-trash-can');
+        icon.style.fontSize = '12px'; remove.appendChild(icon);
+        div.append(info, remove);
         container.appendChild(div);
     });
 }
@@ -284,6 +347,11 @@ window.adicionarTagPerfil = function() {
     
     const nome = inputNome.value.trim();
     const cor = inputCor.value;
+
+    if (!SafeDOM.hexColor(cor)) {
+        alert('Selecione uma cor hexadecimal válida.');
+        return;
+    }
 
     if (!nome) {
         alert("Digite um nome para a tag.");

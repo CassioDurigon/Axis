@@ -7,3 +7,7 @@ docker-compose.yml
 
 # Pasta de sessões
 sessions/
+
+#pastas de testes
+tests/
+migrations/

@@ -18,21 +18,21 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
+axisGuard(['POST']);
+axisJson();
+require_once '../core/http_limits.php';
 $userId = $_SESSION['user_id'];
 $eventosCombinados = [];
 
 // ==========================================
 // 1. DEFINIÇÃO DE DATAS
 // ==========================================
-try {
-    $startStr = $_GET['start'] ?? 'today midnight';
-    $endStr = $_GET['end'] ?? 'tomorrow midnight';
-    $startDateTime = new DateTime($startStr);
-    $endDateTime = new DateTime($endStr);
-} catch (Exception $e) {
-    $startDateTime = new DateTime('today midnight');
-    $endDateTime = new DateTime('tomorrow midnight');
-}
+$startStr = axisDate($_GET['start'] ?? date('Y-m-d'));
+$endStr = axisDate($_GET['end'] ?? date('Y-m-d', strtotime('tomorrow')));
+if ($startStr === null || $endStr === null) axisFail(422,'INVALID_DATE');
+$startDateTime = new DateTime($startStr);
+$endDateTime = new DateTime($endStr);
+if ($endDateTime <= $startDateTime || $endDateTime->getTimestamp()-$startDateTime->getTimestamp() > 62*86400) axisFail(422,'AGENDA_RANGE');
 
 // ==========================================
 // 2. BUSCA TAREFAS LOCAIS (AXIS)
@@ -46,6 +46,7 @@ try {
         WHERE (t.usuario_id = ? OR tp.usuario_id IS NOT NULL)
         AND t.data_prazo BETWEEN ? AND ?
         AND t.status != 'Concluída'
+        LIMIT 2501
     ";
 
     $stmt = $pdo->prepare($sqlAxis);
@@ -57,6 +58,7 @@ try {
     ]);
 
     $tarefasLocais = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    if (count($tarefasLocais) > 2500) axisFail(422,'AGENDA_TOO_MANY_EVENTS');
 
     foreach ($tarefasLocais as $t) {
         $dt = new DateTime($t['data_prazo']);
@@ -103,7 +105,8 @@ try {
             'cor' => $cor
         ];
     }
-} catch (Exception $e) {
+} catch (Throwable $e) {
+    axisError($e);
 }
 
 // ==========================================
@@ -128,7 +131,10 @@ if ($tokens && !empty($tokens['google_access_token']) && defined('GOOGLE_CLIENT_
                 'grant_type' => 'refresh_token'
             ]));
             curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            $response = json_decode(curl_exec($ch), true);
+            axisBoundCurl($ch, $refreshBody);
+            curl_exec($ch);
+            $response = axisRemoteJson($ch, $refreshBody);
+            if (!is_string($response['access_token'] ?? null) || !is_int($response['expires_in'] ?? null) || $response['expires_in'] <= 0) throw new RuntimeException('Invalid calendar identity');
             curl_close($ch);
 
             if (isset($response['access_token'])) {
@@ -141,27 +147,22 @@ if ($tokens && !empty($tokens['google_access_token']) && defined('GOOGLE_CLIENT_
     }
 
     // Busca Lista de Calendários
-    $chList = curl_init('https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=reader');
+    $chList = curl_init('https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=reader&maxResults=100');
     curl_setopt($chList, CURLOPT_HTTPHEADER, ['Authorization: Bearer ' . $accessToken]);
     curl_setopt($chList, CURLOPT_RETURNTRANSFER, true);
-    $respList = curl_exec($chList);
+    axisBoundCurl($chList, $respList);
+    curl_exec($chList);
     $httpCode = curl_getinfo($chList, CURLINFO_HTTP_CODE);
+    $calendarsData = axisRemoteJson($chList, $respList);
+    if (isset($calendarsData['nextPageToken'])) axisFail(422,'AGENDA_TOO_MANY_CALENDARS');
     curl_close($chList);
 
     $calendars = [];
-if ($httpCode === 401) {
-        $_SESSION = array();
-        session_destroy();
-        http_response_code(401);
-        echo json_encode(['error' => 'TokenExpired']);
-        exit;
-    }
-
     if ($httpCode === 200) {
-        $calendarsData = json_decode($respList, true);
         if (isset($calendarsData['items'])) {
-            foreach ($calendarsData['items'] as $cal) {
+            foreach (array_slice($calendarsData['items'],0,100) as $cal) {
                 if (!empty($cal['selected']) || !empty($cal['primary'])) {
+                    if (count($calendars) >= 10) axisFail(422,'AGENDA_TOO_MANY_CALENDARS');
                     $calendars[] = [
                         'id' => $cal['id'],
                         'color' => $cal['backgroundColor'] ?? '#4f46e5',
@@ -181,17 +182,21 @@ if ($httpCode === 401) {
     $timeMin = $startDateTime->format('c');
     $timeMax = $endDateTime->format('c');
 
+    $eventBodies = [];
     foreach ($calendars as $cal) {
         $url = "https://www.googleapis.com/calendar/v3/calendars/" . urlencode($cal['id']) . "/events?" . http_build_query([
             'timeMin' => $timeMin,
             'timeMax' => $timeMax,
             'singleEvents' => 'true',
-            'orderBy' => 'startTime'
+            'orderBy' => 'startTime',
+            'maxResults' => 250
         ]);
 
         $ch = curl_init($url);
         curl_setopt($ch, CURLOPT_HTTPHEADER, ['Authorization: Bearer ' . $accessToken]);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        $eventBodies[(int)spl_object_id($ch)] = '';
+        axisBoundCurl($ch, $eventBodies[(int)spl_object_id($ch)]);
         curl_multi_add_handle($mh, $ch);
         $curlHandles[] = ['handle' => $ch, 'meta' => $cal];
     }
@@ -199,15 +204,18 @@ if ($httpCode === 401) {
     $active = null;
     do {
         $mrc = curl_multi_exec($mh, $active);
+        if ($mrc !== CURLM_OK) throw new RuntimeException('Calendar transport failed');
+        if ($active && curl_multi_select($mh, 0.2) === -1) usleep(10000);
     } while ($active > 0);
 
     foreach ($curlHandles as $item) {
         $ch = $item['handle'];
         $calMeta = $item['meta'];
+        $data = axisRemoteJson($ch, $eventBodies[(int)spl_object_id($ch)]);
+        if (isset($data['nextPageToken'])) axisFail(422,'AGENDA_TOO_MANY_EVENTS');
         if (curl_getinfo($ch, CURLINFO_HTTP_CODE) === 200) {
-            $data = json_decode(curl_multi_getcontent($ch), true);
             if (isset($data['items']) && is_array($data['items'])) {
-                foreach ($data['items'] as $event) {
+                foreach (array_slice($data['items'],0,250) as $event) {
                     if (isset($event['status']) && $event['status'] === 'cancelled')
                         continue;
 

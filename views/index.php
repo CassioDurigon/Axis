@@ -2,6 +2,7 @@
 require '../config/db_connect.php';
 require '../config/session_config.php';
 require_once '../config/version.php';
+require_once '../core/output.php';
 
 if (!isset($_SESSION['user_id'])) {
     header('Location: ../auth/login.php');
@@ -90,12 +91,15 @@ if ($pdo) {
 }
 
 $userInicial = strtoupper(substr($userNome, 0, 1));
+$userFoto = axisHttpUrl($userFoto);
 
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
 
 <head>
+    <meta name="csrf-token" content="<?php echo htmlspecialchars(axisCsrfToken(), ENT_QUOTES, 'UTF-8'); ?>">
+    <script src="../static/api-client.js"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="app-version" content="<?= AXIS_VERSION ?>">
@@ -154,15 +158,15 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
 
                     <span class="profile-name" id="header-nome"
                         style="font-size: 14px; font-weight: 600; color: var(--text-main);">
-                        <?php echo $userNome; ?>
+                        <?php echo htmlspecialchars($userNome, ENT_QUOTES, 'UTF-8'); ?>
                     </span>
 
                     <div class="avatar-circle" id="header-avatar">
                         <?php if ($userFoto): ?>
-                            <img src="<?php echo $userFoto; ?>" alt="Avatar" class="avatar-img"
+                            <img src="<?php echo htmlspecialchars($userFoto, ENT_QUOTES, 'UTF-8'); ?>" alt="Avatar" class="avatar-img"
                                 referrerpolicy="no-referrer">
                         <?php else: ?>
-                            <?php echo $userInicial; ?>
+                            <?php echo htmlspecialchars($userInicial, ENT_QUOTES, 'UTF-8'); ?>
                         <?php endif; ?>
                     </div>
 
@@ -180,7 +184,7 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
                         <i id="theme-icon" class="fa-solid fa-sun"></i> Mudar Tema
                     </div>
                     <div class="profile-divider"></div>
-                    <div class="profile-item" onclick="window.location.href='../auth/logout.php'"
+                    <div class="profile-item" onclick="AxisAPI.logout()"
                         style="color: var(--text-main);">
                         <i class="fa-solid fa-arrow-right-from-bracket"></i> Sair
                     </div>
@@ -518,10 +522,11 @@ $userInicial = strtoupper(substr($userNome, 0, 1));
     </div>
 
     <script>
-        window.tarefasIniciais = <?php echo json_encode($tarefasDoBanco); ?>;
-        window.tagsIniciais = <?php echo json_encode($tagsIniciais ?? []); ?>;
-        window.currentUserId = <?php echo $_SESSION['user_id']; ?>;
+        window.tarefasIniciais = <?php echo json_encode($tarefasDoBanco, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+        window.tagsIniciais = <?php echo json_encode($tagsIniciais ?? [], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+        window.currentUserId = <?php echo (int) $_SESSION['user_id']; ?>;
     </script>
+    <script src="../static/safe-dom.js?v=<?= AXIS_VERSION ?>"></script>
     <script src="../static/app.js?v=<?= AXIS_VERSION ?>"></script>
 </body>
 

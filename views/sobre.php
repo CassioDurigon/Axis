@@ -6,6 +6,8 @@ require_once '../config/session_config.php';
 <html lang="pt-BR">
 
 <head>
+    <meta name="csrf-token" content="<?php echo htmlspecialchars(axisCsrfToken(), ENT_QUOTES, 'UTF-8'); ?>">
+    <script src="../static/api-client.js"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sobre - Axis</title>
@@ -73,7 +75,7 @@ require_once '../config/session_config.php';
                                 style="display: flex; gap: 12px; color: var(--text-muted); font-size: 14px; margin-bottom: 10px; line-height: 1.5; align-items: flex-start;">
                                 <i class="fa-solid fa-check"
                                     style="color: var(--primary); margin-top: 4px; font-size: 12px;"></i>
-                                <span><?= htmlspecialchars($nota) ?></span>
+                                <span><?= htmlspecialchars($nota, ENT_QUOTES, 'UTF-8') ?></span>
                             </li>
                         <?php endforeach; ?>
                     </ul>
@@ -166,6 +168,7 @@ require_once '../config/session_config.php';
         </div>
     </div>
 
+    <script src="../static/safe-dom.js?v=<?= AXIS_VERSION ?>"></script>
     <script src="../static/app.js?v=<?= AXIS_VERSION ?>"></script>
 </body>
 

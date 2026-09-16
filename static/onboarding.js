@@ -42,7 +42,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 novosHorarios.push({ dia_semana: dia, horario_inicio: almocoFim, horario_fim: fim });
             });
 
-            fetch('../api/api_perfil.php', {
+            AxisAPI.fetch('../api/api_perfil.php', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ horarios: novosHorarios })

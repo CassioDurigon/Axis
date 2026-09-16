@@ -2,6 +2,7 @@
 // api/get_tarefas.php
 require '../config/db_connect.php';
 require '../config/session_config.php';
+axisGuard(['GET']);
 
 header('Content-Type: application/json');
 
@@ -73,8 +74,6 @@ try {
         'user_tags' => $userTags
     ]);
 
-} catch (PDOException $e) {
-    http_response_code(500);
-    echo json_encode(['error' => 'Erro SQL: ' . $e->getMessage()]);
+ } catch (Throwable $e) {
+    axisError($e);
 }
-?>

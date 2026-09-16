@@ -2,33 +2,68 @@
 // core/sync.php
 require '../config/db_connect.php';
 require '../config/session_config.php';
+require_once '../core/output.php';
+require_once __DIR__ . '/participantes.php';
+header('Content-Type: application/json; charset=utf-8');
+ini_set('display_errors', 0);
 
 if (!isset($_SESSION['user_id'])) {
     http_response_code(401);
-    die(json_encode(['error' => 'Não autorizado']));
+    die(json_encode(['status' => 'error', 'code' => 'UNAUTHORIZED', 'message' => 'Não autorizado']));
 }
 
 $usuario_id = $_SESSION['user_id'];
-header('Content-Type: application/json');
-ini_set('display_errors', 0);
 
 if (!$pdo) {
     http_response_code(500);
-    echo json_encode(['status' => 'error', 'message' => 'Banco inacessível']);
+    echo json_encode(['status' => 'error', 'code' => 'SYNC_FAILED', 'message' => 'Não foi possível sincronizar.']);
     exit;
 }
 
-$json = file_get_contents('php://input');
-$dados = json_decode($json, true);
+axisGuard(['POST']);
+$dados = axisJson();
+require_once __DIR__.'/input_limits.php';
+axisSyncLimits($dados);
 
-if (!$dados) {
-    echo json_encode(['status' => 'error', 'message' => 'Nenhum dado recebido']);
+if (!is_array($dados)) {
+    http_response_code(400);
+    echo json_encode(['status' => 'error', 'code' => 'INVALID_PAYLOAD', 'message' => 'Payload inválido.']);
     exit;
+}
+
+foreach (['novas', 'editadas', 'deletadas', 'time_logs'] as $grupo) {
+    if (array_key_exists($grupo, $dados) && (!is_array($dados[$grupo]) || !array_is_list($dados[$grupo]))) {
+        http_response_code(400);
+        exit(json_encode(['status' => 'error', 'code' => 'INVALID_PAYLOAD', 'message' => 'Payload inválido.']));
+    }
+}
+
+// Rejeita URLs executáveis; texto livre continua sendo salvo sem escaping de HTML.
+foreach (['novas', 'editadas'] as $grupo) {
+    foreach (($dados[$grupo] ?? []) as $tarefa) {
+        if (!is_array($tarefa)) {
+            http_response_code(400);
+            exit(json_encode(['status' => 'error', 'code' => 'INVALID_PAYLOAD', 'message' => 'Payload inválido.']));
+        }
+        if (isset($tarefa['link']) && $tarefa['link'] !== '' && axisHttpUrl($tarefa['link']) === null) {
+            http_response_code(422);
+            exit(json_encode(['status' => 'error', 'code' => 'INVALID_URL', 'message' => 'Informe um link HTTP ou HTTPS válido.']));
+        }
+    }
 }
 
 // === FUNÇÕES AUXILIARES ===
 
 function processarTags($pdo, $usuario_id, $tarefaId, $tagIds) {
+    axisTaskAccess($pdo, $tarefaId, (int)$usuario_id);
+    axisList($tagIds, 50);
+    $seen = [];
+    foreach ($tagIds as $tagId) {
+        $tagId = axisInt($tagId);
+        if (isset($seen[$tagId])) axisFail(422, 'DUPLICATE_TAG');
+        $seen[$tagId] = true;
+        axisOwned($pdo, 'tags', $tagId, (int)$usuario_id);
+    }
     // 1. Remove vínculos anteriores DESTE usuário para esta tarefa
     // (Isso permite desmarcar tags no front)
     $stmtClean = $pdo->prepare("
@@ -61,30 +96,8 @@ function formatarData($data)
 
 function atualizarParticipantes($pdo, $tarefaId, $participantes)
 {
-    $novosIds = [];
-    $permissoes = [];
-    if (!empty($participantes) && is_array($participantes)) {
-        foreach ($participantes as $p) {
-            $uid = is_array($p) ? $p['id'] : $p;
-            $perm = is_array($p) ? ($p['permissao'] ?? 'editor') : 'editor';
-            $novosIds[] = $uid;
-            $permissoes[$uid] = $perm;
-        }
-    }
-    $stmtGet = $pdo->prepare("SELECT usuario_id FROM tarefa_participantes WHERE tarefa_id = ?");
-    $stmtGet->execute([$tarefaId]);
-    $atuais = $stmtGet->fetchAll(PDO::FETCH_COLUMN);
-
-    $remover = array_diff($atuais, $novosIds);
-    if (!empty($remover)) {
-        $placeholders = implode(',', array_fill(0, count($remover), '?'));
-        $stmtDel = $pdo->prepare("DELETE FROM tarefa_participantes WHERE tarefa_id = ? AND usuario_id IN ($placeholders) AND permissao != 'dono'");
-        $stmtDel->execute(array_merge([$tarefaId], $remover));
-    }
-    $stmtUpsert = $pdo->prepare("INSERT INTO tarefa_participantes (tarefa_id, usuario_id, permissao) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE permissao = VALUES(permissao)");
-    foreach ($novosIds as $uid) {
-        $stmtUpsert->execute([$tarefaId, $uid, $permissoes[$uid]]);
-    }
+    $snapshot = validarParticipantes($pdo, (int)$tarefaId, $participantes);
+    aplicarParticipantes($pdo, (int)$tarefaId, $snapshot);
 }
 
 // === PROCESSAMENTO ===
@@ -97,15 +110,13 @@ function processarTimeLogs($pdo, $uid, $logs)
     $stmt = $pdo->prepare("INSERT INTO tarefa_time_logs (tarefa_id, usuario_id, segundos, data_log, origem) VALUES (?, ?, ?, NOW(), ?)");
 
     foreach ($logs as $log) {
-        // Validação básica
-        if (!isset($log['tarefa_id']) || !isset($log['segundos']))
-            continue;
-
-        // Se for ID temporário, tentamos mapear (mas idealmente o log só vem de tarefa criada)
-        // Por segurança, ignoramos logs de tarefas que ainda não têm ID real aqui, 
-        // mas o App.js garante o sync de criação antes.
-        if (!is_numeric($log['tarefa_id']))
-            continue;
+        if (!is_array($log)) axisFail(422, 'INVALID_TIME_LOG');
+        axisActor($log, (int)$uid);
+        axisTaskAccess($pdo, $log['tarefa_id'] ?? null, (int)$uid);
+        if (!is_int($log['segundos'] ?? null)) axisFail(422, 'INVALID_TIME_LOG');
+        axisInt($log['segundos'], 1, 604800);
+        if (!in_array($log['origem'] ?? 'timer', ['timer','manual'], true)) axisFail(422, 'INVALID_TIME_LOG');
+        if (array_key_exists('id', $log)) axisFail(422, 'FORGED_LOG_ID');
 
         $stmt->execute([$log['tarefa_id'], $uid, $log['segundos'], $log['origem'] ?? 'timer']);
     }
@@ -144,7 +155,7 @@ function processarNovas($pdo, $uid, $listaTarefas)
 
         $stmtSelf->execute([$idGerado, $uid, $t['prioridade'], $tempo, $tStatus, $tLast]);
 
-        if (isset($t['participantes']))
+        if (array_key_exists('participantes', $t))
             atualizarParticipantes($pdo, $idGerado, $t['participantes']);
         if (isset($t['tags_ids'])) {
             processarTags($pdo, $uid, $idGerado, $t['tags_ids']);
@@ -159,7 +170,7 @@ function processarEdicoes($pdo, $uid, $listaTarefas)
 {
     if (empty($listaTarefas))
         return;
-    $stmtCheck = $pdo->prepare("SELECT t.usuario_id as dono_id, tp.permissao FROM tarefas t LEFT JOIN tarefa_participantes tp ON t.id = tp.tarefa_id AND tp.usuario_id = ? WHERE t.id = ?");
+    $stmtCheck = $pdo->prepare("SELECT t.*, t.usuario_id as dono_id, tp.permissao, tp.prioridade_pessoal, tp.tempo_pessoal, tp.timer_status, tp.timer_last_start FROM tarefas t LEFT JOIN tarefa_participantes tp ON t.id = tp.tarefa_id AND tp.usuario_id = ? WHERE t.id = ? FOR UPDATE");
 
     $stmtOwner = $pdo->prepare("UPDATE tarefas SET titulo = :titulo, status = :status, prioridade = :prioridade, descricao = :descricao, link = :link, data_prazo = :data_prazo, data_conclusao = CASE WHEN :status2 = 'Concluída' AND (status != 'Concluída' OR data_conclusao IS NULL) THEN NOW() WHEN :status3 != 'Concluída' THEN NULL ELSE data_conclusao END WHERE id = :id");
 
@@ -168,21 +179,25 @@ function processarEdicoes($pdo, $uid, $listaTarefas)
     $stmtStatus = $pdo->prepare("UPDATE tarefas SET status = ?, data_conclusao = CASE WHEN ? = 'Concluída' AND (status != 'Concluída' OR data_conclusao IS NULL) THEN NOW() WHEN ? != 'Concluída' THEN NULL ELSE data_conclusao END WHERE id = ?");
 
     foreach ($listaTarefas as $t) {
-        if (empty($t['id']))
-            continue;
+        if (empty($t['id'])) throw new DomainException('Tarefa inválida ou não permitida.');
         $stmtCheck->execute([$uid, $t['id']]);
         $meta = $stmtCheck->fetch(PDO::FETCH_ASSOC);
-        if (!$meta)
-            continue;
+        if (!$meta) throw new DomainException('Tarefa inválida ou não permitida.');
 
+        axisTaskAccess($pdo, $t['id'], (int)$uid);
         $isOwner = ($meta['dono_id'] == $uid);
         $permissao = $meta['permissao'] ?? 'leitor';
+        $snapshot = null;
+        if (array_key_exists('participantes', $t)) {
+            $snapshot = validarParticipantes($pdo, (int)$t['id'], $t['participantes']);
+            if (!$isOwner) validarEdicaoParticipantes($pdo, (int)$t['id'], (int)$uid, $snapshot);
+        }
 
-        if (isset($t['prioridade']) || isset($t['meu_tempo'])) {
-            $prio = isset($t['prioridade']) ? $t['prioridade'] : 1;
-            $tempo = isset($t['meu_tempo']) ? intval($t['meu_tempo']) : 0;
-            $tStatus = isset($t['meu_timer_status']) ? $t['meu_timer_status'] : 'stopped';
-            $tLast = isset($t['meu_timer_last_start']) ? formatarData($t['meu_timer_last_start']) : null;
+        if (array_intersect(['prioridade','meu_tempo','meu_timer_status','meu_timer_last_start'], array_keys($t))) {
+            $prio = $t['prioridade'] ?? $meta['prioridade_pessoal'];
+            $tempo = $t['meu_tempo'] ?? $meta['tempo_pessoal'];
+            $tStatus = $t['meu_timer_status'] ?? $meta['timer_status'];
+            $tLast = array_key_exists('meu_timer_last_start',$t) ? formatarData($t['meu_timer_last_start']) : $meta['timer_last_start'];
             $stmtPartUpdate->execute([$prio, $tempo, $tStatus, $tLast, $t['id'], $uid]);
         }
         
@@ -191,6 +206,7 @@ function processarEdicoes($pdo, $uid, $listaTarefas)
         }
 
         if ($isOwner) {
+            $t = array_merge($meta, $t);
             $stmtOwner->execute([
                 ':titulo' => $t['titulo'],
                 ':status' => $t['status'],
@@ -202,13 +218,10 @@ function processarEdicoes($pdo, $uid, $listaTarefas)
                 ':data_prazo' => formatarData($t['data_prazo'] ?? null),
                 ':id' => $t['id']
             ]);
-            if (isset($t['participantes']))
-                atualizarParticipantes($pdo, $t['id'], $t['participantes']);
+            if ($snapshot !== null) aplicarParticipantes($pdo, (int)$t['id'], $snapshot);
         } else {
-            if (isset($t['participantes']) && is_array($t['participantes'])) {
-                $idsEnviados = array_map(function ($p) {
-                    return is_array($p) ? $p['id'] : $p; }, $t['participantes']);
-                if (!in_array($uid, $idsEnviados))
+            if ($snapshot !== null) {
+                if (!array_key_exists((int)$uid, $snapshot['participantes']))
                     $pdo->prepare("DELETE FROM tarefa_participantes WHERE tarefa_id = ? AND usuario_id = ?")->execute([$t['id'], $uid]);
             }
             if ($permissao === 'editor') {
@@ -225,7 +238,12 @@ function processarDelecoes($pdo, $uid, $listaIds)
 {
     if (empty($listaIds))
         return;
-    $ids = array_filter($listaIds, 'is_numeric');
+    $ids = [];
+    foreach ($listaIds as $id) {
+        $meta = axisTaskAccess($pdo, $id, (int)$uid);
+        if ((int)$meta['dono_id'] !== (int)$uid) axisFail(403, 'TASK_FORBIDDEN');
+        $ids[] = axisInt($id);
+    }
     if (empty($ids))
         return;
     $placeholders = implode(',', array_fill(0, count($ids), '?'));
@@ -242,10 +260,13 @@ try {
     processarDelecoes($pdo, $usuario_id, $dados['deletadas'] ?? []);
     $pdo->commit();
     echo json_encode(['status' => 'success', 'novos_ids' => $novosIdsMap]);
-} catch (Exception $e) {
-    if (isset($pdo) && $pdo->inTransaction())
-        $pdo->rollBack();
-    http_response_code(500);
-    echo json_encode(['status' => 'error', 'message' => $e->getMessage()]);
+} catch (AxisRequestError $e) {
+    axisError($e);
+} catch (DomainException $e) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
+    http_response_code(422);
+    echo json_encode(['status' => 'error', 'code' => 'INVALID_PARTICIPANTS', 'message' => 'Participantes ou tarefa inválidos ou não permitidos.']);
+} catch (Throwable $e) {
+    axisError($e, 'SYNC_FAILED');
 }
 ?>

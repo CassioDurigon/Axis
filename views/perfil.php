@@ -6,14 +6,21 @@ if (!isset($_SESSION['user_id'])) {
     header('Location: ../auth/login.php');
     exit;
 }
+header('Cache-Control: no-store');
+if (empty($_SESSION['excluir_conta_csrf'])) {
+    $_SESSION['excluir_conta_csrf'] = bin2hex(random_bytes(32));
+}
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
 
 <head>
+    <meta name="csrf-token" content="<?php echo htmlspecialchars(axisCsrfToken(), ENT_QUOTES, 'UTF-8'); ?>">
+    <script src="../static/api-client.js"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Meu Perfil - Axis</title>
+    <meta name="excluir-conta-csrf" content="<?php echo htmlspecialchars($_SESSION['excluir_conta_csrf'], ENT_QUOTES, 'UTF-8'); ?>">
     <link rel="icon" href="../assets/img/logo.svg">
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600;700&display=swap"
@@ -159,8 +166,32 @@ if (!isset($_SESSION['user_id'])) {
             </div>
 
         </form>
+        <section class="account-danger-zone" aria-labelledby="excluir-conta-titulo">
+            <h2 id="excluir-conta-titulo">Excluir conta</h2>
+            <p>Apague permanentemente sua conta e seus dados do Axis. Esta ação não pode ser desfeita.</p>
+            <button type="button" id="abrir-exclusao-conta" class="btn-danger">Excluir minha conta</button>
+        </section>
     </main>
 
+    <dialog id="modal-excluir-conta" class="account-delete-dialog" aria-labelledby="confirmar-exclusao-titulo" aria-describedby="exclusao-consequencias">
+        <h2 id="confirmar-exclusao-titulo">Excluir sua conta permanentemente?</h2>
+        <div id="exclusao-consequencias">
+            <p>Serão excluídos seu perfil, horários, lembretes, tags e registros de tempo. O conteúdo e a autoria dos feedbacks enviados serão removidos.</p>
+            <p>Suas tarefas serão apagadas também para os colaboradores. Em tarefas de outras pessoas, apenas seus vínculos e dados pessoais serão removidos.</p>
+            <p>Sua conta Google e seus eventos no Google Calendar continuarão existindo. Não será possível recuperar os dados apagados do Axis.</p>
+        </div>
+        <form id="form-excluir-conta">
+            <label for="confirmacao-excluir-conta">Digite <strong>EXCLUIR</strong> para confirmar:</label>
+            <input id="confirmacao-excluir-conta" autocomplete="off" required pattern="EXCLUIR">
+            <p id="excluir-conta-erro" role="alert"></p>
+            <div class="account-delete-actions">
+                <button type="button" id="cancelar-exclusao-conta" class="btn-secondary" autofocus>Cancelar</button>
+                <button type="submit" id="confirmar-exclusao-conta" class="btn-danger" disabled>Excluir permanentemente</button>
+            </div>
+        </form>
+    </dialog>
+
+    <script src="../static/safe-dom.js?v=<?php echo time(); ?>"></script>
     <script src="../static/perfil.js?v=<?php echo time(); ?>"></script>
 </body>
 

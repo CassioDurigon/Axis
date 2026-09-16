@@ -1,6 +1,9 @@
 <?php
 require '../config/session_config.php';
 require '../config/config_google.php';
+require_once __DIR__ . '/google_oauth.php';
+header('Cache-Control: no-store');
+header('Referrer-Policy: no-referrer');
 
 if (isset($_SESSION['user_id'])) {
     header('Location: /views/index.php');
@@ -8,6 +11,7 @@ if (isset($_SESSION['user_id'])) {
 }
 
 $loginUrl = 'https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query([
+    'state' => axisOAuthStart($_SESSION),
     'client_id' => GOOGLE_CLIENT_ID,
     'redirect_uri' => GOOGLE_REDIRECT_URL,
     'response_type' => 'code',
@@ -138,9 +142,12 @@ $loginUrl = 'https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query([
         <div class="login-right">
             <div class="login-box">
                 <h2 style="font-family:'Poppins'; font-size:32px; margin-bottom:15px; font-weight: 700;">Bem-vindo</h2>
+                <?php if (isset($_GET['conta_excluida'])): ?>
+                    <p role="status">Sua conta e seus dados foram excluídos do Axis. Um novo login criará uma nova conta.</p>
+                <?php endif; ?>
                 <p style="color:#64748b; margin-bottom:40px; font-size: 16px;">Faça login para acessar sua conta.</p>
 
-                <a href="<?php echo $loginUrl; ?>" class="btn-google-fixed">
+                <a href="<?php echo htmlspecialchars($loginUrl, ENT_QUOTES, 'UTF-8'); ?>" class="btn-google-fixed">
                     <img src="https://www.gstatic.com/images/branding/searchlogo/ico/favicon.ico">
                     Continuar com Google
                 </a>

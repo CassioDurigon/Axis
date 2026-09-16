@@ -3,17 +3,25 @@
 ini_set('display_errors', 0);
 require '../config/db_connect.php';
 require '../config/session_config.php';
+axisGuard(['GET']);
+require_once __DIR__ . '/../core/participantes.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
 // 1. Verificações de segurança
 if (!isset($_SESSION['user_id'])) {
-    echo json_encode([]);
+    http_response_code(401);
+    echo json_encode(['status' => 'error', 'code' => 'UNAUTHORIZED', 'message' => 'Não autorizado']);
     exit;
 }
 
 $termo = $_GET['q'] ?? '';
 $usuario_id = $_SESSION['user_id'];
+if (is_string($termo) && strlen($termo) > 150) axisFail(422,'QUERY_TOO_LONG');
+if (!is_string($termo)) {
+    http_response_code(400);
+    exit(json_encode(['status' => 'error', 'code' => 'INVALID_QUERY', 'message' => 'Busca inválida.']));
+}
 
 if (strlen($termo) < 2) {
     echo json_encode([]);
@@ -25,7 +33,7 @@ try {
     $stmtOrg = $pdo->prepare("SELECT dominio_org FROM usuarios WHERE id = ?");
     $stmtOrg->execute([$usuario_id]);
     $userOrg = $stmtOrg->fetch(PDO::FETCH_ASSOC);
-    $meuDominio = $userOrg['dominio_org'] ?? null;
+    $meuDominio = axisOrganizacao($userOrg['dominio_org'] ?? null);
 
     // Se o usuário não tiver domínio (ex: gmail comum), não retorna ninguém 
     // ou retorna vazio para segurança corporativa.
@@ -40,7 +48,7 @@ try {
             FROM usuarios 
             WHERE (nome LIKE ? OR email LIKE ?) 
             AND id != ? 
-            AND dominio_org = ? 
+            AND LOWER(TRIM(dominio_org)) = ?
             LIMIT 5";
 
     $stmt = $pdo->prepare($sql);
@@ -57,8 +65,6 @@ try {
 
     echo json_encode($usuarios);
 
-} catch (Exception $e) {
-    http_response_code(500);
-    echo json_encode(['error' => $e->getMessage()]);
+ } catch (Throwable $e) {
+    axisError($e);
 }
-?>  
