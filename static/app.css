@@ -919,6 +919,16 @@ li.grid-row {
     display: block;
 }
 
+/* Outside task scroll containers, positioned within the visible viewport. */
+.dropdown-options.status-floating {
+    position: fixed;
+    transform: none;
+    margin: 0;
+    z-index: 1000;
+    overflow-y: auto;
+    max-width: calc(100vw - 16px);
+}
+
 .dropdown-item {
     padding: 10px 15px;
     font-size: 13px;
@@ -1401,10 +1411,10 @@ li.grid-row {
         display: none;
     }
 
-    .tarefa-row {
+    li.grid-row.tarefa-row {
         display: grid;
-        grid-template-columns: auto 1fr auto;
-        grid-template-areas: "prio nome status" "prio equipe meta";
+        grid-template-columns: 48px minmax(0, 1fr) !important;
+        grid-template-areas: "prio nome" "status status" "equipe meta" "tag tag" "timer timer";
         gap: 10px !important;
         padding: 15px;
         border-radius: 16px;
@@ -1420,6 +1430,8 @@ li.grid-row {
 
     .col-nome {
         grid-area: nome;
+        min-width: 0;
+        overflow-wrap: anywhere;
         font-size: 15px;
         font-weight: 600;
         white-space: normal;
@@ -1429,12 +1441,15 @@ li.grid-row {
     .col-status {
         grid-area: status;
         width: auto;
-        text-align: right;
+        text-align: left;
     }
 
+    .tarefa-row .col-tag { grid-area: tag; justify-content: flex-start; flex-wrap: wrap; }
+    .tarefa-row .col-timer { grid-area: timer; display: flex; justify-content: flex-start; }
+
     .status-badge {
-        font-size: 10px;
-        padding: 4px 8px;
+        font-size: 12px;
+        padding: 10px;
         width: auto;
     }
 

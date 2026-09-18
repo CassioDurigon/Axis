@@ -10,15 +10,8 @@ if (isset($_SESSION['user_id'])) {
     exit;
 }
 
-$loginUrl = 'https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query([
-    'state' => axisOAuthStart($_SESSION),
-    'client_id' => GOOGLE_CLIENT_ID,
-    'redirect_uri' => GOOGLE_REDIRECT_URL,
-    'response_type' => 'code',
-    'scope' => 'email profile https://www.googleapis.com/auth/calendar.readonly',
-    'access_type' => 'offline',
-    'prompt' => 'consent'
-]);
+// Use the callback origin to keep the session cookie on the same host.
+$loginUrl = substr(GOOGLE_REDIRECT_URL, 0, strrpos(GOOGLE_REDIRECT_URL, '/') + 1) . 'start_google.php';
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">

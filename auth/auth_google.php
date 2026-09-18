@@ -18,6 +18,6 @@ try {
     http_response_code(400);
     header('Content-Type: text/html; charset=utf-8');
     // Texto estático: não refletir error_description, código, token ou mensagem de exceção.
-    echo '<p>Não foi possível entrar. Inicie uma nova tentativa de login.</p><a href="login.php">Voltar ao login</a>';
+    echo '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Entrar no Axis</title><body><main style="max-width:32rem;margin:10vh auto;padding:24px;font:16px/1.6 sans-serif"><p>Não foi possível entrar. Inicie uma nova tentativa de login.</p><a href="login.php">Voltar ao login</a></main></body></html>';
 }
 exit;
