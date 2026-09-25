@@ -15,13 +15,13 @@ function axisSyncLimits(array $data): void {
         if ($key === 'novas') {
             axisString($task['titulo'] ?? null,255,false);
             axisString($task['status'] ?? null,50,false);
-            axisInt($task['prioridade'] ?? null,0,99);
+            axisInt($task['prioridade'] ?? null,0);
         } else {
             try { axisInt($task['id'] ?? null); }
             catch (AxisRequestError $e) { axisFail(422,'INVALID_PARTICIPANTS'); }
         }
         foreach (['data_prazo','meu_timer_last_start'] as $field) if (array_key_exists($field,$task)) axisDate($task[$field]);
-        if (isset($task['prioridade'])) axisInt($task['prioridade'],0,99);
+        if (isset($task['prioridade'])) axisInt($task['prioridade'],0);
         if (isset($task['meu_tempo'])) axisInt($task['meu_tempo'],0);
         if (isset($task['meu_timer_status']) && !in_array($task['meu_timer_status'],['running','stopped','paused'],true)) axisFail(422,'INVALID_TIMER');
         if (array_key_exists('participantes',$task)) {
@@ -45,6 +45,14 @@ function axisProfileLimits(array $data): void {
             if (!is_string($row[$field] ?? null) || !preg_match('/\A(?:[01][0-9]|2[0-3]):[0-5][0-9]\z/D',$row[$field])) axisFail(422,'INVALID_SCHEDULE');
         }
         if ($row['horario_inicio'] >= $row['horario_fim']) axisFail(422,'INVALID_SCHEDULE');
+    }
+    $days = [];
+    foreach ($data['horarios'] ?? [] as $row) $days[$row['dia_semana']][] = $row;
+    foreach ($days as $ranges) {
+        usort($ranges, fn($a, $b) => strcmp($a['horario_inicio'], $b['horario_inicio']));
+        for ($i = 1; $i < count($ranges); $i++) {
+            if ($ranges[$i]['horario_inicio'] < $ranges[$i - 1]['horario_fim']) axisFail(422, 'INVALID_SCHEDULE');
+        }
     }
     foreach ($data['lembretes'] ?? [] as $row) {
         if (!is_array($row)) axisFail(422,'INVALID_REMINDER');

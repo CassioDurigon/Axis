@@ -3,6 +3,7 @@ const diasSemana = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta',
 let alertasAgenda = [];
 let lembretesArray = []; // Array para armazenar os cards de lembretes
 let tagsArray = [];
+let scheduleEditor;
 
 document.addEventListener('DOMContentLoaded', () => {
     const savedTheme = localStorage.getItem('axis_theme') || 'light';
@@ -79,7 +80,7 @@ function configurarExclusaoConta() {
 
 function carregarDados() {
     fetch('../api/api_perfil.php')
-        .then(r => r.json())
+        .then(r => { if (!r.ok) throw new Error(); return r.json(); })
         .then(data => {
             // 1. Nome
             const nomeInput = document.getElementById('p-nome');
@@ -94,13 +95,7 @@ function carregarDados() {
             renderizarTagsAlertas();
 
             // 3. Horários
-            const containerH = document.getElementById('container-horarios');
-            if (containerH) {
-                containerH.innerHTML = '';
-                if (data.horarios && data.horarios.length > 0) {
-                    data.horarios.forEach(h => adicionarLinhaHorario(h.dia_semana, h.horario_inicio, h.horario_fim));
-                }
-            }
+            scheduleEditor = new AxisSchedule(document.getElementById('container-horarios'), data.horarios || [], { compact: true });
 
             // 4. Tags (NOVO)
             if (data.tags && Array.isArray(data.tags)) {
@@ -118,23 +113,26 @@ function carregarDados() {
                 }));
                 renderizarCardsLembretes();
             }
+        }).catch(() => {
+            scheduleEditor = null;
+            alert('Não foi possível carregar o perfil. Recarregue a página antes de salvar.');
         });
 }
 
 function salvarPerfil(e) {
     e.preventDefault();
-    const btn = e.target.querySelector('button[type="submit"]');
+    const btn = document.getElementById('salvar-perfil');
     const originalText = btn.innerHTML;
     btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Salvando...';
     btn.disabled = true;
 
-    // Coletar Horários
-    const linhasH = document.querySelectorAll('.linha-horario');
-    const novosHorarios = Array.from(linhasH).map(linha => ({
-        dia_semana: linha.querySelector('.select-dia').value,
-        horario_inicio: linha.querySelector('.input-inicio').value,
-        horario_fim: linha.querySelector('.input-fim').value
-    }));
+    let novosHorarios;
+    try {
+        if (!scheduleEditor) throw new Error('Aguarde o carregamento do perfil.');
+        novosHorarios = scheduleEditor.getValue();
+    } catch (error) {
+        alert(error.message); btn.innerHTML = originalText; btn.disabled = false; return;
+    }
 
     // O array `lembretesArray` já está atualizado pelas funções de adicionar/remover cards
 
@@ -194,6 +192,7 @@ function renderizarCardsLembretes() {
         div.append(info, remove);
         container.appendChild(div);
     });
+    if (!lembretesArray.length) container.appendChild(SafeDOM.element('p', 'profile-empty-state', 'Nenhum lembrete configurado'));
 }
 
 window.adicionarLembreteCard = function () {
@@ -239,28 +238,6 @@ window.removerLembreteCard = function (index) {
 // =============================================
 // LÓGICA VISUAL: HORÁRIOS (LINHAS)
 // =============================================
-window.adicionarLinhaHorario = function (dia = 1, inicio = '08:00', fim = '18:00') {
-    const container = document.getElementById('container-horarios');
-    const div = document.createElement('div');
-    div.className = 'linha-horario';
-
-    const select = SafeDOM.element('select', 'select-dia');
-    select.style.flex = '2';
-    diasSemana.forEach((nome, i) => {
-        const option = SafeDOM.element('option', '', nome);
-        option.value = i; option.selected = i == dia;
-        select.appendChild(option);
-    });
-    const start = SafeDOM.element('input', 'input-inicio');
-    start.type = 'time'; start.value = inicio; start.style.flex = '1';
-    const end = SafeDOM.element('input', 'input-fim');
-    end.type = 'time'; end.value = fim; end.style.flex = '1';
-    const remove = SafeDOM.element('button', 'btn-remove-item');
-    remove.type = 'button'; remove.onclick = () => div.remove();
-    remove.appendChild(SafeDOM.element('i', 'fa-solid fa-trash-can'));
-    div.append(select, start, SafeDOM.element('span', 'span-ate', 'até'), end, remove);
-    container.appendChild(div);
-}
 
 // =============================================
 // LÓGICA VISUAL: ALERTAS DA AGENDA (TAGS)
@@ -284,6 +261,7 @@ function renderizarTagsAlertas() {
         container.appendChild(div);
     });
     inputHidden.value = alertasAgenda.join(',');
+    if (!alertasAgenda.length) container.appendChild(SafeDOM.element('p', 'profile-empty-state', 'Nenhuma notificação configurada'));
 }
 
 window.adicionarTagAlerta = function () {
@@ -317,6 +295,7 @@ function renderizarTagsPerfil() {
     const container = document.getElementById('container-tags-perfil');
     if (!container) return;
     container.innerHTML = '';
+    if (!tagsArray.length) container.appendChild(SafeDOM.element('p', 'profile-empty-state', 'Nenhuma tag configurada'));
 
     tagsArray.forEach((tag, index) => {
         const div = document.createElement('div');

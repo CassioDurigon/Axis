@@ -120,7 +120,7 @@ const AuthService = {
 const AppState = {
     // ... (mantido)
     ui: {
-        filtrosAtivos: JSON.parse(localStorage.getItem(CONSTANTS.STORAGE_KEYS.FILTERS)) || [],
+        filtrosAtivos: JSON.parse(localStorage.getItem(CONSTANTS.STORAGE_KEYS.FILTERS)) || ['Pendente', 'Em andamento', 'Aguardando terceiro'],
         filtrosTags: JSON.parse(localStorage.getItem('axis_filtros_tags')) || [],
         ocultarTerceiros: localStorage.getItem('axis_filtros_minhas') === 'true',
         colOrdenacao: 'prioridade',
@@ -182,6 +182,7 @@ const SyncService = {
 
 
     syncNow: async (payload, opts = {}) => {
+        AppState.syncInFlight = (AppState.syncInFlight || 0) + 1;
         const { silent = false, blockUI = true, successToast = true, queueOnFail = true } = opts;
         const shouldBlock = !silent && blockUI;
         const shouldToastSuccess = !silent && successToast;
@@ -225,6 +226,14 @@ const SyncService = {
                     }
                 });
             }
+            if (result.prioridades && Object.keys(result.prioridades).length) {
+                AppState.tarefas.forEach(task => {
+                    if (result.prioridades[task.id] !== undefined) task.prioridade = result.prioridades[task.id];
+                });
+                AppState.ui.colOrdenacao = 'prioridade';
+                AppState.ui.ordemAsc = true;
+                TaskUI.renderList();
+            }
             if (silent) SyncService.showToast('Ajuste salvo!', 'success');
             else if (shouldToastSuccess) SyncService.showToast('Salvo com sucesso', 'success');
             return { ok: true, result };
@@ -234,11 +243,13 @@ const SyncService = {
             if (queueOnFail) AppState.failedSyncs.push(payload);
             return { ok: false, error };
         } finally {
+            AppState.syncInFlight--;
             if (shouldBlock) SyncService.hideBlockingLoader();
         }
     },
 
     fetchRemote: async () => {
+        if (TaskOrder.busy || TaskOrder.dragging) return;
         if (AppState.ui.modoEdicao && document.getElementById('modal-overlay').style.display === 'flex') return;
 
         const active = document.activeElement;
@@ -251,6 +262,7 @@ const SyncService = {
 
             // Lemos como texto primeiro para fazer o diffing
             const textData = await res.text();
+            if (TaskOrder.busy || TaskOrder.dragging) return;
 
             // SE NADA MUDOU NO BANCO, ABORTA A RENDERIZAÇÃO!
             if (textData === AppState.lastRawData) {
@@ -612,6 +624,7 @@ const TaskUI = {
         const isTemp = !!t.idTemp;
         const domId = `row-${idRef}`;
         li.id = domId;
+        li.dataset.taskId = t.id || '';
 
         const isRunning = t.meu_timer_status === 'running';
         let segundos = parseInt(t.meu_tempo || 0);
@@ -657,18 +670,21 @@ const TaskUI = {
         }
 
         li.onclick = () => window.abrirModalVisualizacao(idRef, isTemp);
+        li.tabIndex = 0;
+        li.onkeydown = event => {
+            if (event.target === li && ['Enter', ' '].includes(event.key)) {
+                event.preventDefault(); window.abrirModalVisualizacao(idRef, isTemp);
+            }
+        };
 
         const prioridade = SafeDOM.element('div', 'col-prioridade');
-        const input = SafeDOM.element('input', 'input-prioridade');
-        input.type = 'number'; input.min = '1'; input.value = t.prioridade;
-        input.onclick = event => event.stopPropagation();
-        input.onchange = () => window.atualizarPrioridade(idRef, isTemp, input.value);
-        prioridade.appendChild(input);
+        TaskOrder.controls(prioridade, li, t);
         const timer = SafeDOM.element('div', 'col-timer');
         timer.onclick = event => event.stopPropagation();
         const display = SafeDOM.element('div', `timer-display ${isRunning ? 'running' : ''}`, Utils.segundosParaHHMM(segundos));
         display.id = `timer-txt-${idRef}`;
         const button = SafeDOM.element('button', `btn-timer ${isRunning ? 'active' : ''}`);
+        button.setAttribute('aria-label', (isRunning ? 'Pausar cronômetro: ' : 'Iniciar cronômetro: ') + t.titulo);
         button.onclick = () => window.toggleTimer(idRef, isTemp);
         button.appendChild(SafeDOM.element('i', isRunning ? 'fa-solid fa-pause' : 'fa-solid fa-play icon-timer-play'));
         timer.append(display, button);
@@ -797,9 +813,13 @@ const FilterUI = {
 // 5. MODAL LOGIC (Atualizado - Permissões)
 // ==========================================
 const ModalUI = {
+    resetDescriptionSize: () => {
+        document.getElementById('task-descricao').style.removeProperty('height');
+    },
     openCreate: () => {
         const form = document.getElementById('modal-form');
         form.reset();
+        ModalUI.resetDescriptionSize();
         document.getElementById('modal-title').textContent = 'Nova Tarefa';
         document.getElementById('task-id').value = '';
         document.getElementById('task-prioridade').value = '1';
@@ -892,6 +912,7 @@ const ModalUI = {
     },
 
     fillData: (t, isTemp) => {
+        ModalUI.resetDescriptionSize();
         const taskId = isTemp ? t.idTemp : t.id;
 
         AppState.ui.tarefaEmEdicaoDono = {
@@ -1772,7 +1793,8 @@ window.fecharModalFeedback = FeedbackUI.close;
 
 window.toggleProfileMenu = (e) => {
     e.stopPropagation();
-    document.getElementById('profile-dropdown')?.classList.toggle('show');
+    const open = document.getElementById('profile-dropdown')?.classList.toggle('show');
+    document.querySelector('.profile-trigger')?.setAttribute('aria-expanded', String(!!open));
 };
 
 
@@ -1828,6 +1850,7 @@ window.abrirModalVisualizacao = ModalUI.openView;
 window.fecharModal = ModalUI.close;
 
 window.ativarModoEdicao = () => {
+    ModalUI.resetDescriptionSize();
     AppState.ui.modoEdicao = true;
     document.getElementById('modal-title').textContent = 'Editar Tarefa';
     ModalUI.toggleFields(false);
@@ -2090,6 +2113,14 @@ window.forceSystemReload = () => {
 
 // --- APP STARTUP ---
 document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('#sidebar .nav-item, .profile-item, .btn-filter-icon').forEach(control => {
+        control.tabIndex = 0;
+        control.setAttribute('role', 'button');
+        control.addEventListener('keydown', event => {
+            if (['Enter', ' '].includes(event.key)) { event.preventDefault(); control.click(); }
+        });
+    });
+    document.querySelector('.btn-filter-icon')?.setAttribute('aria-label', 'Filtrar tarefas');
 
     const savedTheme = localStorage.getItem('axis_theme') || 'light';
     document.body.setAttribute('data-theme', savedTheme);
@@ -2160,6 +2191,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Close menus on outside click
     window.addEventListener('click', () => {
         document.getElementById('profile-dropdown')?.classList.remove('show');
+        document.querySelector('.profile-trigger')?.setAttribute('aria-expanded', 'false');
         document.querySelectorAll('.dropdown-options').forEach(el => el.classList.remove('show'));
         document.querySelectorAll('.tarefa-row').forEach(el => el.classList.remove('z-active'));
         document.getElementById('filter-menu')?.classList.remove('show');

@@ -149,6 +149,7 @@ function axisGoogleLogin(?PDO $pdo, array $query, ?AxisGoogleOAuth $client = nul
             $pdo->prepare($sql)->execute($params);
         }
         $pdo->commit();
+        $_SESSION['axis_tour_pending'] = $isNewUser || !empty($_SESSION['axis_tour_pending']);
         $_SESSION['user_id'] = $userId;
         $_SESSION['user_nome'] = $nome;
         $_SESSION['user_foto'] = $foto;

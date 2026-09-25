@@ -28,9 +28,10 @@ if (empty($_SESSION['excluir_conta_csrf'])) {
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../static/global.css?v=<?php echo time(); ?>">
     <link rel="stylesheet" href="../static/app.css?v=<?php echo time(); ?>">
+    <link rel="stylesheet" href="../static/experience.css">
 </head>
 
-<body class="no-sidebar onboarding-page">
+<body class="no-sidebar onboarding-page profile-page">
 
     <div class="blob-onboarding blob-one"></div>
     <div class="blob-onboarding blob-two"></div>
@@ -39,12 +40,14 @@ if (empty($_SESSION['excluir_conta_csrf'])) {
         <div class="brand-wrapper">
             <img src="../assets/img/logo.svg" width="32" height="32" alt="Logo">
             <a href="index.php" class="brand-name">Axis</a>
+            <a href="index.php?tour=1" class="btn-header-rounded profile-tour">Conheça o Axis</a>
         </div>
         <div class="header-actions">
             <a href="index.php" class="btn-header-rounded">
                 <i class="fa-solid fa-arrow-left"></i>
                 Voltar
             </a>
+            <button type="submit" form="form-perfil-lista" id="salvar-perfil" class="btn-new profile-save">Salvar Alterações</button>
         </div>
     </header>
 
@@ -69,7 +72,7 @@ if (empty($_SESSION['excluir_conta_csrf'])) {
                         </p>
                     </div>
 
-                    <div style="display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 15px; align-items: end; padding: 20px; border-radius: 16px; border: 1px dashed #cbd5e1">
+                    <div class="reminder-editor" style="display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 15px; align-items: end; padding: 20px; border-radius: 16px; border: 1px dashed #cbd5e1">
                         <div>
                             <label class="lbl-simple" style="font-size: 11px">Título</label>
                             <input type="text" id="temp-lembrete-titulo" placeholder="Ex: Beber água"
@@ -94,19 +97,6 @@ if (empty($_SESSION['excluir_conta_csrf'])) {
                     </div>
 
                     <div id="container-lembretes-cards" class="tags-container" style="margin-top: 20px"></div>
-                </div>
-
-                <hr style="border: 0; border-top: 1px solid #cbd5e1; margin: 30px 0; opacity: 0.5;">
-
-                <div class="mb-30">
-                    <div class="flex-between mb-15">
-                        <h3 style="font-size: 16px; margin: 0">Horários de Trabalho</h3>
-                        <button type="button" class="btn-action btn-secondary" onclick="adicionarLinhaHorario()"
-                            style="padding: 8px 20px; font-weight: 600;">
-                            + Nova Faixa
-                        </button>
-                    </div>
-                    <div id="container-horarios" class="mb-30" style="display: flex; flex-direction: column; gap: 10px"></div>
                 </div>
 
                 <hr style="border: 0; border-top: 1px solid #cbd5e1; margin: 30px 0; opacity: 0.5;">
@@ -156,13 +146,12 @@ if (empty($_SESSION['excluir_conta_csrf'])) {
                     <input type="hidden" id="p-alertas">
                 </div>
 
-            </div>
+                <hr style="border: 0; border-top: 1px solid #cbd5e1; margin: 30px 0; opacity: 0.5;">
 
-            <div style="max-width: 800px; margin: 30px auto 100px auto">
-                <button type="submit" class="btn-new w-100 flex-center"
-                    style="padding: 18px; font-size: 18px; box-shadow: 0 15px 35px rgba(79, 70, 229, 0.35); border-radius: 16px;">
-                    Salvar Alterações
-                </button>
+                <div class="mb-30">
+                    <h3 style="font-size: 16px; margin: 0 0 15px">Horários de Trabalho</h3>
+                    <div id="container-horarios" class="mb-30" style="display: flex; flex-direction: column; gap: 10px"></div>
+                </div>
             </div>
 
         </form>
@@ -192,6 +181,7 @@ if (empty($_SESSION['excluir_conta_csrf'])) {
     </dialog>
 
     <script src="../static/safe-dom.js?v=<?php echo time(); ?>"></script>
+    <script src="../static/schedule-editor.js"></script>
     <script src="../static/perfil.js?v=<?php echo time(); ?>"></script>
 </body>
 

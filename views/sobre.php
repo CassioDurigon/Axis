@@ -21,6 +21,7 @@ require_once '../config/session_config.php';
 
     <link rel="stylesheet" href="../static/global.css?v=<?= AXIS_VERSION ?>">
     <link rel="stylesheet" href="../static/app.css?v=<?= AXIS_VERSION ?>">
+    <link rel="stylesheet" href="../static/experience.css">
 </head>
 
 <body class="no-sidebar" data-theme="light">
@@ -40,6 +41,7 @@ require_once '../config/session_config.php';
         <div class="brand-wrapper">
             <img src="../assets/img/logo.svg" width="32" height="32" alt="Logo">
             <a href="index.php" class="brand-name">Axis</a>
+            <a href="index.php?tour=1" class="btn-header-rounded profile-tour">Conheça o Axis</a>
         </div>
         <div class="header-actions">
             <a href="index.php" class="btn-header-rounded">

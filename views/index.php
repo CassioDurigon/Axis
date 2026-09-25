@@ -111,6 +111,7 @@ $userFoto = axisHttpUrl($userFoto);
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../static/global.css?v=<?= AXIS_VERSION ?>">
     <link rel="stylesheet" href="../static/app.css?v=<?= AXIS_VERSION ?>">
+    <link rel="stylesheet" href="../static/experience.css">
 </head>
 
 <body class="sidebar-closed" data-theme="light">
@@ -148,12 +149,13 @@ $userFoto = axisHttpUrl($userFoto);
         <div class="brand-wrapper">
             <img src="../assets/img/logo.svg" width="32" height="32" alt="Logo">
             <a href="index.php" class="brand-name">Axis</a>
+            <a href="index.php?tour=1" class="btn-header-rounded profile-tour">Conheça o Axis</a>
         </div>
         <div class="header-actions">
 
 
-            <div class="profile-container" onclick="toggleProfileMenu(event)">
-                <div class="profile-trigger"
+            <div class="profile-container">
+                <button type="button" class="profile-trigger" aria-label="Abrir menu do perfil" aria-expanded="false" aria-controls="profile-dropdown" onclick="toggleProfileMenu(event)"
                     style="cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 6px 12px 6px 16px; border-radius: 30px; transition: background 0.2s;">
 
                     <span class="profile-name" id="header-nome"
@@ -171,7 +173,7 @@ $userFoto = axisHttpUrl($userFoto);
                     </div>
 
                     <i class="fa-solid fa-chevron-down" style="font-size: 12px; color: var(--text-muted);"></i>
-                </div>
+                </button>
 
                 <div id="profile-dropdown" class="profile-dropdown-menu">
                     <div class="profile-item" onclick="window.location.href='perfil.php'">
@@ -434,7 +436,7 @@ $userFoto = axisHttpUrl($userFoto);
                 <div class="modal-meta-grid">
                     <div class="form-group">
                         <label class="required">Prioridade</label>
-                        <input type="number" id="task-prioridade" min="1" required value="1">
+                        <input type="text" id="task-prioridade" readonly value="1">
                     </div>
                     <div class="form-group">
                         <label class="required">Status</label>
@@ -445,7 +447,7 @@ $userFoto = axisHttpUrl($userFoto);
                             <option value="Concluída">Concluída</option>
                         </select>
                     </div>
-                    <div class="form-group" style="grid-column: 1 / -1;">
+                    <div class="form-group modal-tags-field">
                         <label>Tags</label>
                         <div id="modal-tags-selection"
                             style="display:flex; flex-wrap:wrap; gap:8px; padding:10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; min-height:45px;">
@@ -471,7 +473,7 @@ $userFoto = axisHttpUrl($userFoto);
                 </div>
                 <div class="form-group mb-15">
                     <label>Descrição</label>
-                    <textarea id="task-descricao" rows="5"></textarea>
+                    <textarea id="task-descricao" rows="9"></textarea>
                 </div>
                 <div class="form-group mb-15">
                     <label>Colaboradores</label>
@@ -524,10 +526,13 @@ $userFoto = axisHttpUrl($userFoto);
     <script>
         window.tarefasIniciais = <?php echo json_encode($tarefasDoBanco, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
         window.tagsIniciais = <?php echo json_encode($tagsIniciais ?? [], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+        window.axisTourPending = <?php echo !empty($_SESSION['axis_tour_pending']) ? 'true' : 'false'; ?>;
         window.currentUserId = <?php echo (int) $_SESSION['user_id']; ?>;
     </script>
     <script src="../static/safe-dom.js?v=<?= AXIS_VERSION ?>"></script>
+    <script src="../static/task-order.js"></script>
     <script src="../static/app.js?v=<?= AXIS_VERSION ?>"></script>
+    <script src="../static/tour.js"></script>
 </body>
 
 </html>

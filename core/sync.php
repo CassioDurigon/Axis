@@ -4,6 +4,7 @@ require '../config/db_connect.php';
 require '../config/session_config.php';
 require_once '../core/output.php';
 require_once __DIR__ . '/participantes.php';
+require_once __DIR__ . '/task_order.php';
 header('Content-Type: application/json; charset=utf-8');
 ini_set('display_errors', 0);
 
@@ -122,7 +123,7 @@ function processarTimeLogs($pdo, $uid, $logs)
     }
 }
 
-function processarNovas($pdo, $uid, $listaTarefas)
+function processarNovas($pdo, $uid, $listaTarefas, &$createdIds)
 {
     if (empty($listaTarefas))
         return [];
@@ -134,6 +135,7 @@ function processarNovas($pdo, $uid, $listaTarefas)
     $stmtSelf = $pdo->prepare("INSERT INTO tarefa_participantes (tarefa_id, usuario_id, permissao, prioridade_pessoal, tempo_pessoal, timer_status, timer_last_start) VALUES (?, ?, 'dono', ?, ?, ?, ?)");
 
     foreach ($listaTarefas as $t) {
+        $t['prioridade'] = 1;
         $dataConclusao = ($t['status'] === 'Concluída') ? date('Y-m-d H:i:s') : null;
         $stmt->execute([
             ':uid' => $uid,
@@ -148,6 +150,7 @@ function processarNovas($pdo, $uid, $listaTarefas)
         $idGerado = $pdo->lastInsertId();
         if (!$idGerado)
             continue;
+        $createdIds[] = (int)$idGerado;
 
         $tempo = isset($t['meu_tempo']) ? intval($t['meu_tempo']) : 0;
         $tStatus = isset($t['meu_timer_status']) ? $t['meu_timer_status'] : 'stopped';
@@ -254,12 +257,18 @@ function processarDelecoes($pdo, $uid, $listaIds)
 
 try {
     $pdo->beginTransaction();
-    $novosIdsMap = processarNovas($pdo, $usuario_id, $dados['novas'] ?? []);
+    $createdIds = [];
+    if (!empty($dados['novas'])) {
+        $lock = $pdo->prepare('SELECT id FROM usuarios WHERE id = ? FOR UPDATE');
+        $lock->execute([$usuario_id]);
+    }
+    $novosIdsMap = processarNovas($pdo, $usuario_id, $dados['novas'] ?? [], $createdIds);
     processarTimeLogs($pdo, $usuario_id, $dados['time_logs'] ?? []); // NOVA CHAMADA
     processarEdicoes($pdo, $usuario_id, $dados['editadas'] ?? []);
     processarDelecoes($pdo, $usuario_id, $dados['deletadas'] ?? []);
+    $priorities = axisPrioritizeNewTasks($pdo, (int)$usuario_id, $createdIds);
     $pdo->commit();
-    echo json_encode(['status' => 'success', 'novos_ids' => $novosIdsMap]);
+    echo json_encode(['status' => 'success', 'novos_ids' => $novosIdsMap, 'prioridades' => $priorities]);
 } catch (AxisRequestError $e) {
     axisError($e);
 } catch (DomainException $e) {
