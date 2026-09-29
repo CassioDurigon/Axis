@@ -1,5 +1,6 @@
 <?php
 require '../config/db_connect.php';
+require_once '../core/task_status.php';
 require '../config/session_config.php';
 require_once '../config/version.php';
 require_once '../core/output.php';
@@ -41,6 +42,8 @@ if ($pdo) {
         $stmt = $pdo->prepare($sql);
         $stmt->execute([$usuario_id, $usuario_id, $usuario_id, $usuario_id]);
         $tarefasDoBanco = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        axisAttachStatuses($pdo,$tarefasDoBanco);
+        $statusesIniciais = axisStatuses($pdo,(int)$usuario_id);
 
         // 3. Loop para popular Participantes E Tags (CORREÇÃO AQUI)
         foreach ($tarefasDoBanco as &$tarefa) {
@@ -319,24 +322,7 @@ $userFoto = axisHttpUrl($userFoto);
                         <div
                             style="font-size:11px; font-weight:700; color: var(--text-muted); margin: 5px 0 5px 10px; text-transform:uppercase;">
                             Status</div>
-                        <div class="filter-option active" onclick="toggleFilter('Pendente', this)"
-                            data-status="Pendente"><span>Pendente</span>
-                            <div class="check-circle"></div>
-                        </div>
-                        <div class="filter-option active" onclick="toggleFilter('Em andamento', this)"
-                            data-status="Em andamento"><span>Em
-                                andamento</span>
-                            <div class="check-circle"></div>
-                        </div>
-                        <div class="filter-option active" onclick="toggleFilter('Aguardando terceiro', this)"
-                            data-status="Aguardando terceiro">
-                            <span>Aguardando</span>
-                            <div class="check-circle"></div>
-                        </div>
-                        <div class="filter-option" onclick="toggleFilter('Concluída', this)" data-status="Concluída">
-                            <span>Concluída</span>
-                            <div class="check-circle"></div>
-                        </div>
+                        <div id="status-filters"></div>
                         <div
                             style="font-size:11px; font-weight:700; color: var(--text-muted); margin: 10px 0 5px 10px; text-transform:uppercase; border-top:1px solid #f1f5f9; padding-top:10px;">
                             Tags
@@ -441,10 +427,6 @@ $userFoto = axisHttpUrl($userFoto);
                     <div class="form-group">
                         <label class="required">Status</label>
                         <select id="task-status" style="padding: 0 10px;">
-                            <option value="Pendente">Pendente</option>
-                            <option value="Em andamento">Em andamento</option>
-                            <option value="Aguardando terceiro">Aguardando</option>
-                            <option value="Concluída">Concluída</option>
                         </select>
                     </div>
                     <div class="form-group modal-tags-field">
@@ -525,6 +507,7 @@ $userFoto = axisHttpUrl($userFoto);
 
     <script>
         window.tarefasIniciais = <?php echo json_encode($tarefasDoBanco, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+        window.statusesIniciais = <?php echo json_encode($statusesIniciais ?? [], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
         window.tagsIniciais = <?php echo json_encode($tagsIniciais ?? [], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
         window.axisTourPending = <?php echo !empty($_SESSION['axis_tour_pending']) ? 'true' : 'false'; ?>;
         window.currentUserId = <?php echo (int) $_SESSION['user_id']; ?>;

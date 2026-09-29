@@ -14,7 +14,16 @@ function axisError(Throwable $error, ?string $publicCode = null): never {
     http_response_code($status);
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
-    $message = $status >= 500 ? 'Não foi possível concluir a operação. Tente novamente.' : 'Requisição inválida ou não permitida.';
+    $statusMessages = [
+        'INVALID_STATUS_COLOR'=>'Selecione uma das cores disponíveis para o status.',
+        'STATUS_IN_USE'=>'Este status está em uso por tarefas e não pode ser excluído.',
+        'STATUS_OPEN_REQUIRED'=>'Mantenha pelo menos um status aberto.',
+        'DUPLICATE_STATUS_NAME'=>'Use nomes diferentes para cada status.',
+        'INVALID_STATUS_NAME'=>'Informe um nome de status válido, sem caracteres de controle.',
+        'INVALID_TASK_STATUS'=>'Este status não está disponível para a tarefa. Recarregue a página.',
+        'INVALID_STATUS_ID'=>'Status inválido ou pertencente a outro usuário.'
+    ];
+    $message = $status >= 500 ? 'Não foi possível concluir a operação. Tente novamente.' : ($statusMessages[$code] ?? 'Requisição inválida ou não permitida.');
     exit(json_encode(['status'=>'error', 'code'=>$code, 'error'=>$message, 'message'=>$message, 'request_id'=>$id]));
 }
 function axisLogError(Throwable $error, ?string $id = null): void {

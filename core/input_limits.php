@@ -5,7 +5,13 @@ function axisSyncLimits(array $data): void {
     $work = count($data['deletadas'] ?? []) + count($data['time_logs'] ?? []);
     foreach (['novas','editadas'] as $key) foreach ($data[$key] ?? [] as $task) {
         if (!is_array($task)) axisFail(422,'INVALID_TASK');
-        foreach (['titulo'=>255,'descricao'=>16000,'link'=>255,'status'=>50] as $field=>$max) if (array_key_exists($field,$task)) axisString($task[$field],$max);
+        foreach (['titulo'=>255,'descricao'=>16000,'link'=>255,'status'=>50] as $field=>$max) {
+            if (!array_key_exists($field,$task)) continue;
+            // Optional text is nullable in legacy rows and feedback tasks.
+            // A complete task snapshot can resend those nulls during a status edit.
+            if ($task[$field] === null && in_array($field,['descricao','link'],true)) continue;
+            axisString($task[$field],$max);
+        }
         // Client correlation only: Date.now() is numeric; legacy clients use strings.
         // Never use this value as a database ID or as proof of task access.
         if (array_key_exists('idTemp',$task)) {

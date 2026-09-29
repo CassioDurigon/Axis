@@ -1,4 +1,16 @@
 // Texto entra no DOM como texto. URLs e cores têm validação própria de contexto.
+const StatusColors = {
+    palette: {amarelo:'Amarelo', azul:'Azul', cinza:'Cinza', verde:'Verde', rosa:'Rosa', roxo:'Roxo', laranja:'Laranja', turquesa:'Turquesa'},
+    key(status) {
+        if (Object.hasOwn(this.palette, status?.cor)) return status.cor;
+        if (status?.fechado) return 'verde';
+        if (status?.nome === 'Pendente') return 'amarelo';
+        if (status?.nome === 'Aguardando terceiro') return 'cinza';
+        return 'azul';
+    },
+    className(status) { return 'status-color-' + this.key(status); }
+};
+
 const SafeDOM = {
     element(tag, className = '', text) {
         const node = document.createElement(tag);

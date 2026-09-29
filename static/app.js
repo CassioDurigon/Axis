@@ -117,7 +117,51 @@ const AuthService = {
 // ==========================================
 // 2. STATE MANAGEMENT (Atualizado)
 // ==========================================
+const StatusCatalog = {
+    defaults: ['Pendente','Em andamento','Aguardando terceiro','Concluída'].map(nome => ({nome, fechado: nome === 'Concluída'})),
+    own() { return AppState.statuses || this.defaults; },
+    options(task) { return task?.status_disponiveis || this.own(); },
+    style(task) {
+        const status = this.options(task).find(s => s.nome === task.status) || {nome:task.status, fechado:this.closed(task)};
+        return StatusColors.className(status) + (this.closed(task) ? ' status-is-closed' : '');
+    },
+    closed(task, name = task.status) {
+        const status = this.options(task).find(s => s.nome === name);
+        return status ? Boolean(status.fechado) : Boolean(task.status_fechado);
+    },
+    select(task) {
+        const select = document.getElementById('task-status');
+        select.replaceChildren();
+        this.options(task).forEach(s => { const option = SafeDOM.element('option', StatusColors.className(s), s.nome); option.value = s.nome; select.append(option); });
+        select.value = task?.status || this.options(task).find(s => !s.fechado)?.nome || '';
+    },
+    known: null,
+    filters() {
+        const container = document.getElementById('status-filters');
+        if (!container) return;
+        const all = [...this.own(), ...AppState.tarefas.flatMap(t => this.options(t))];
+        const names = [...new Set(all.map(s => s.nome))];
+        if (!this.known) {
+            this.known = new Set(JSON.parse(localStorage.getItem('axis_status_known') || 'null') || this.defaults.map(s => s.nome));
+            if (!localStorage.getItem(CONSTANTS.STORAGE_KEYS.FILTERS)) AppState.ui.filtrosAtivos = names.filter(n => all.some(s => s.nome === n && !s.fechado));
+        }
+        names.forEach(n => { if (!this.known.has(n) && all.some(s => s.nome === n && !s.fechado) && !AppState.ui.filtrosAtivos.includes(n)) AppState.ui.filtrosAtivos.push(n); this.known.add(n); });
+        localStorage.setItem('axis_status_known', JSON.stringify(names));
+        localStorage.setItem(CONSTANTS.STORAGE_KEYS.FILTERS, JSON.stringify(AppState.ui.filtrosAtivos));
+        container.replaceChildren();
+        names.forEach(name => {
+            const item = SafeDOM.element('div', 'filter-option', name);
+            item.dataset.status = name;
+            item.classList.toggle('active', AppState.ui.filtrosAtivos.includes(name));
+            item.append(SafeDOM.element('div','check-circle'));
+            item.onclick = () => window.toggleFilter(name,item);
+            container.append(item);
+        });
+    }
+};
+
 const AppState = {
+    statuses: window.statusesIniciais || null,
     // ... (mantido)
     ui: {
         filtrosAtivos: JSON.parse(localStorage.getItem(CONSTANTS.STORAGE_KEYS.FILTERS)) || ['Pendente', 'Em andamento', 'Aguardando terceiro'],
@@ -226,10 +270,8 @@ const SyncService = {
                     }
                 });
             }
-            if (result.prioridades && Object.keys(result.prioridades).length) {
-                AppState.tarefas.forEach(task => {
-                    if (result.prioridades[task.id] !== undefined) task.prioridade = result.prioridades[task.id];
-                });
+            if (result.prioridades) {
+                TaskOrder.applyPriorities(result.prioridades);
                 AppState.ui.colOrdenacao = 'prioridade';
                 AppState.ui.ordemAsc = true;
                 TaskUI.renderList();
@@ -275,12 +317,13 @@ const SyncService = {
 
             const listaTarefas = Array.isArray(data) ? data : (data.tarefas || []);
             AppState.userTags = Array.isArray(data) ? [] : (data.user_tags || []);
+            if (data.statuses) AppState.statuses = data.statuses;
             FilterUI.render();
 
             AppState.tarefas = listaTarefas.map(t => ({
                 ...t,
                 id: parseInt(t.id),
-                prioridade: parseInt(t.prioridade || 99),
+                prioridade: parseInt(t.prioridade_exibicao ?? t.prioridade ?? 99),
                 meu_tempo: parseInt(t.meu_tempo || 0),
                 meu_timer_status: t.meu_timer_status || 'stopped',
                 meu_timer_last_start: t.meu_timer_last_start,
@@ -327,7 +370,7 @@ const DashboardUI = {
         const { start, end } = Utils.getWeekRange(diaFiltro);
 
         const concluidasFiltradas = AppState.tarefas.filter(t => {
-            if (t.status !== 'Concluída' || !t.data_conclusao) return false;
+            if (!StatusCatalog.closed(t) || !t.data_conclusao) return false;
             const d = new Date(t.data_conclusao.replace(' ', 'T'));
             return d >= start && d <= end;
         });
@@ -365,7 +408,7 @@ const DashboardUI = {
         }
 
         // 3. KPI: Alta Prioridade (Corrigido: Lê direto do AppState)
-        const altaPrioCount = AppState.tarefas.filter(t => t.status !== 'Concluída' && parseInt(t.prioridade) === 1).length;
+        const altaPrioCount = AppState.tarefas.filter(t => !StatusCatalog.closed(t) && parseInt(t.prioridade) === 1).length;
         document.getElementById('kpi-alta-prio').textContent = altaPrioCount;
 
         // 4. Gráfico de Barras (Corrigido: Conta diretamente pelo data_conclusao das tarefas)
@@ -388,7 +431,7 @@ const DashboardUI = {
 
         // Preenche com as tarefas concluídas
         AppState.tarefas.forEach(t => {
-            if (t.status === 'Concluída' && t.data_conclusao) {
+            if (StatusCatalog.closed(t) && t.data_conclusao) {
                 const dateStr = t.data_conclusao.split(' ')[0];
                 if (chartData[dateStr] !== undefined) {
                     chartData[dateStr]++;
@@ -418,7 +461,7 @@ const DashboardUI = {
         list.innerHTML = '';
 
         // Filtra, ordena por data mais próxima e pega os 5 primeiros
-        let proximos = AppState.tarefas.filter(t => t.status !== 'Concluída' && t.data_prazo);
+        let proximos = AppState.tarefas.filter(t => !StatusCatalog.closed(t) && t.data_prazo);
         proximos.sort((a, b) => new Date(a.data_prazo.replace(' ', 'T')) - new Date(b.data_prazo.replace(' ', 'T')));
         proximos = proximos.slice(0, 5);
 
@@ -441,7 +484,7 @@ const DashboardUI = {
                 let prazoClass = diffDays < 0 ? 'text-danger' : (diffDays === 0 ? 'text-warning' : '');
 
                 // Formata a classe da tag de status do CSS
-                const statusClass = `bg-${t.status.toLowerCase().replace(/ /g, '-').replace(/[^a-z-]/g, 'a')}`;
+                const statusClass = StatusCatalog.style(t);
 
                 const item = SafeDOM.element('li', 'deadline-item');
                 item.style.cursor = 'pointer';
@@ -517,7 +560,8 @@ const TaskManager = {
             });
             t.meu_timer_status = 'running';
             t.meu_timer_last_start = Utils.formatDateISO(agora);
-            if (t.status !== 'Concluída') t.status = 'Em andamento';
+            const runningStatus = StatusCatalog.options(t).find(s => s.nome === 'Em andamento' && !s.fechado);
+            if (!StatusCatalog.closed(t) && runningStatus) t.status = runningStatus.nome;
         }
 
         TaskUI.renderList();
@@ -550,6 +594,7 @@ const TaskManager = {
 
 const TaskUI = {
     renderList: () => {
+        StatusCatalog.filters();
         closeStatusDropdown();
         const listaEl = document.getElementById('lista-tarefas');
         if (!listaEl) return;
@@ -635,14 +680,14 @@ const TaskUI = {
         }
 
         const collaborators = TaskUI.buildTeam(t);
-        const statusClass = `bg-${t.status.toLowerCase().replace(/ /g, '-').replace(/[^a-z-]/g, 'a')}`;
+        const statusClass = StatusCatalog.style(t);
 
         let prazoTexto = '';
         let classPrazo = '';
         if (t.data_prazo) {
             const d = new Date(t.data_prazo.replace(' ', 'T'));
             prazoTexto = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-            if (d < new Date() && t.status !== 'Concluída') {
+            if (d < new Date() && !StatusCatalog.closed(t)) {
                 classPrazo = 'prazo-vencido';
                 prazoTexto += ' ⚠️';
             }
@@ -704,12 +749,15 @@ const TaskUI = {
         const statusColumn = SafeDOM.element('div', 'col-status');
         const wrapper = SafeDOM.element('div', 'custom-select-wrapper');
         const status = SafeDOM.element('div', `status-badge ${statusClass}`, t.status);
+        status.title = t.status;
         status.style.cssText = podeEditarStatus ? 'cursor:pointer' : 'cursor:default; opacity:0.8';
         if (podeEditarStatus) status.onclick = event => window.toggleDropdown(event, `dd-${idRef}`, domId);
         const dropdown = SafeDOM.element('div', 'dropdown-options');
         dropdown.id = `dd-${idRef}`;
-        ['Pendente', 'Em andamento', 'Aguardando terceiro', 'Concluída'].forEach(s => {
+        StatusCatalog.options(t).map(s => s.nome).forEach(s => {
             const option = SafeDOM.element('div', 'dropdown-item', s);
+            const swatch = SafeDOM.element('span', 'status-color-dot ' + StatusColors.className(StatusCatalog.options(t).find(item => item.nome === s)));
+            swatch.setAttribute('aria-hidden','true'); option.prepend(swatch);
             option.onclick = event => { event.stopPropagation(); closeStatusDropdown(); window.selecionarStatus(idRef, isTemp, s); };
             dropdown.appendChild(option);
         });
@@ -819,6 +867,7 @@ const ModalUI = {
     openCreate: () => {
         const form = document.getElementById('modal-form');
         form.reset();
+        StatusCatalog.select();
         ModalUI.resetDescriptionSize();
         document.getElementById('modal-title').textContent = 'Nova Tarefa';
         document.getElementById('task-id').value = '';
@@ -927,7 +976,7 @@ const ModalUI = {
 
         document.getElementById('task-id').value = isTemp ? 'TEMP_' + taskId : taskId;
         document.getElementById('task-titulo').value = t.titulo;
-        document.getElementById('task-status').value = t.status;
+        StatusCatalog.select(t);
         document.getElementById('task-prioridade').value = t.prioridade;
         document.getElementById('task-descricao').value = t.descricao;
         document.getElementById('task-link').value = t.link;
@@ -1003,8 +1052,8 @@ const ModalUI = {
         }
 
         // 2. Lógica de Bloqueio de Campos (Mantida)
-        const fieldsOwnerOnly = ['task-titulo', 'task-data', 'task-link', 'busca-colab', 'task-status'];
-        const fieldsEditor = ['task-descricao'];
+        const fieldsOwnerOnly = ['task-titulo', 'task-data', 'task-link', 'busca-colab'];
+        const fieldsEditor = ['task-descricao', 'task-status'];
         const fieldsPersonal = ['task-prioridade'];
 
         const allInputs = document.querySelectorAll('#modal-form input, #modal-form textarea, #modal-form select');
@@ -1141,7 +1190,7 @@ const ModalUI = {
         };
 
         if (!idVal) {
-            const dataConclusaoVisual = (status === 'Concluída') ? Utils.formatDateISO(new Date()) : null;
+            const dataConclusaoVisual = (StatusCatalog.closed({status})) ? Utils.formatDateISO(new Date()) : null;
 
             // Recria o array de objetos de tags visualmente para a UI atualizar sem refresh
             // Filtra de AppState.userTags os que foram selecionados
@@ -1168,9 +1217,9 @@ const ModalUI = {
 
             if (idx !== -1) {
                 let dataConclusaoVisual = AppState.tarefas[idx].data_conclusao;
-                if (status === 'Concluída' && AppState.tarefas[idx].status !== 'Concluída') {
+                if (StatusCatalog.closed(AppState.tarefas[idx],status) && !StatusCatalog.closed(AppState.tarefas[idx])) {
                     dataConclusaoVisual = Utils.formatDateISO(new Date());
-                } else if (status !== 'Concluída') {
+                } else if (!StatusCatalog.closed(AppState.tarefas[idx],status)) {
                     dataConclusaoVisual = null;
                 }
 
@@ -1699,7 +1748,7 @@ const NotificationService = {
 
         // --- 2. TAREFAS (Exatamente na hora) ---
         AppState.tarefas.forEach(t => {
-            if (t.data_prazo && t.status !== 'Concluída') {
+            if (t.data_prazo && !StatusCatalog.closed(t)) {
                 const prazo = new Date(t.data_prazo.replace(' ', 'T'));
                 const diffMs = prazo - agora;
                 const diffMin = Math.floor(diffMs / 60000);
@@ -1885,7 +1934,7 @@ window.renderListaModalConcluidas = () => {
     const { start, end } = Utils.getWeekRange(diaFiltro);
 
     const concluidas = AppState.tarefas.filter(t => {
-        if (t.status !== 'Concluída' || !t.data_conclusao) return false;
+        if (!StatusCatalog.closed(t) || !t.data_conclusao) return false;
         const d = new Date(t.data_conclusao.replace(' ', 'T'));
         return d >= start && d <= end;
     });
@@ -1918,17 +1967,19 @@ window.atualizarPrioridade = async (id, isTemp, val) => {
     const n = parseInt(val);
     if (isNaN(n) || n < 1) { SyncService.showToast('A prioridade deve ser no mínimo 1.', 'error'); return; }
     const t = TaskManager.getById(id, isTemp);
-    if (t && t.prioridade !== n) {
-        t.prioridade = n;
-        await TaskManager.update(t, isTemp, { silent: true });
-        if (AppState.ui.colOrdenacao === 'prioridade') TaskUI.renderList();
+    if (t && !isTemp && !StatusCatalog.closed(t) && t.prioridade !== n) {
+        const ids = AppState.tarefas.filter(task => !StatusCatalog.closed(task))
+            .sort((a, b) => a.prioridade - b.prioridade || b.id - a.id)
+            .map(task => Number(task.id)).filter(taskId => taskId !== Number(t.id));
+        ids.splice(Math.min(n - 1, ids.length), 0, Number(t.id));
+        await TaskOrder.save(ids, Number(t.id));
     }
 };
 window.selecionarStatus = async (id, isTemp, status) => {
     const t = TaskManager.getById(id, isTemp);
     if (!t) return;
 
-    if (status === 'Concluída' && t.meu_timer_status === 'running') {
+    if (StatusCatalog.closed(t,status) && t.meu_timer_status === 'running') {
         const agora = new Date();
         if (t.meu_timer_last_start) {
             const start = new Date(t.meu_timer_last_start.replace(' ', 'T'));
@@ -1942,6 +1993,7 @@ window.selecionarStatus = async (id, isTemp, status) => {
         t.meu_timer_last_start = null;
     }
 
+    t.data_conclusao = StatusCatalog.closed(t,status) ? (t.data_conclusao || Utils.formatDateISO(new Date())) : null;
     t.status = status;
     TaskUI.renderList();
     await TaskManager.update(t, isTemp, { silent: true });
@@ -2136,7 +2188,7 @@ document.addEventListener('DOMContentLoaded', () => {
         AppState.tarefas = window.tarefasIniciais.map(t => ({
             ...t,
             id: parseInt(t.id),
-            prioridade: parseInt(t.prioridade || 99),
+            prioridade: parseInt(t.prioridade_exibicao ?? t.prioridade ?? 99),
             meu_tempo: parseInt(t.meu_tempo || 0),
             meu_timer_status: t.meu_timer_status || 'stopped',
             meu_timer_last_start: t.meu_timer_last_start || null,

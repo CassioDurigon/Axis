@@ -1,6 +1,8 @@
 <?php
 // api/dashboard_stats.php
 require '../config/db_connect.php';
+require_once '../core/task_status.php';
+$closed = axisTaskClosedSql();
 require '../config/session_config.php';
 axisGuard(['GET']);
 
@@ -22,7 +24,7 @@ try {
             SUM(CASE WHEN YEARWEEK(data_conclusao, 1) = YEARWEEK(CURDATE(), 1) THEN 1 ELSE 0 END) as concluidas_semana
         FROM tarefas t
         JOIN tarefa_participantes tp ON t.id = tp.tarefa_id
-        WHERE tp.usuario_id = ? AND t.status = 'Concluída'
+        WHERE tp.usuario_id = ? AND $closed = 1
     ");
     $stmtConcluidas->execute([$uid]);
     $stats['conclusao'] = $stmtConcluidas->fetch(PDO::FETCH_ASSOC);
@@ -32,7 +34,7 @@ try {
         FROM tarefas t
         JOIN tarefa_participantes tp ON t.id = tp.tarefa_id
         WHERE tp.usuario_id = ?
-          AND t.status = 'Concluída'
+          AND $closed = 1
           AND YEARWEEK(t.data_conclusao, 1) = YEARWEEK(CURDATE(), 1)
         ORDER BY t.data_conclusao DESC
     ");
@@ -67,7 +69,7 @@ try {
         FROM tarefas t
         JOIN tarefa_participantes tp ON t.id = tp.tarefa_id
         WHERE tp.usuario_id = ? 
-          AND t.status NOT IN ('Concluída') 
+          AND $closed = 0
           AND t.data_prazo IS NOT NULL
           AND t.data_prazo >= CURDATE()
         ORDER BY t.data_prazo ASC
@@ -82,7 +84,7 @@ try {
         FROM tarefas t
         JOIN tarefa_participantes tp ON t.id = tp.tarefa_id
         WHERE tp.usuario_id = ? 
-          AND t.status = 'Concluída' 
+          AND $closed = 1
           AND data_conclusao >= DATE(NOW()) - INTERVAL 6 DAY
         GROUP BY DATE(data_conclusao)
         ORDER BY dia ASC
@@ -95,7 +97,7 @@ try {
         SELECT t.prioridade, COUNT(*) as qtd
         FROM tarefas t
         JOIN tarefa_participantes tp ON t.id = tp.tarefa_id
-        WHERE tp.usuario_id = ? AND t.status != 'Concluída'
+        WHERE tp.usuario_id = ? AND $closed = 0
         GROUP BY t.prioridade
     ");
     $stmtPrio->execute([$uid]);

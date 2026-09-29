@@ -61,11 +61,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $pdo->beginTransaction();
         axisFeedbackLimit($pdo, (int)$remetenteId);
 
+        require_once '../core/task_status.php';
+        require_once '../core/task_order.php';
+        $pdo->prepare('SELECT id FROM usuarios WHERE id=? FOR UPDATE')->execute([$adminId]);
+        axisSeedStatuses($pdo,(int)$adminId);
+        $openStatuses = array_values(array_filter(axisStatuses($pdo,(int)$adminId),fn($s)=>!$s['fechado']));
+        $initialStatus = $openStatuses[0]['nome'];
         // Insere a Tarefa
         $sql = "INSERT INTO tarefas (usuario_id, titulo, descricao, status, prioridade, feedback_autor_id)
-                VALUES (?, ?, ?, 'Pendente', 1, ?)";
+                VALUES (?, ?, ?, ?, 1, ?)";
         $stmtInsert = $pdo->prepare($sql);
-        $stmtInsert->execute([$adminId, $tituloTarefa, $descricaoCompleta, $remetenteId]);
+        $stmtInsert->execute([$adminId, $tituloTarefa, $descricaoCompleta, $initialStatus, $remetenteId]);
         
         $novaTarefaId = $pdo->lastInsertId();
 
@@ -77,6 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // CORREÇÃO 3: Remoção do vínculo engessado com a Tag ID 1. 
         // Se quiser marcar com uma tag, o ideal é o Admin aplicar a tag pessoalmente pela interface.
 
+        axisPrioritizeNewTasks($pdo,(int)$adminId,[(int)$novaTarefaId]);
         $pdo->commit();
 
         echo json_encode(['status' => 'success']);

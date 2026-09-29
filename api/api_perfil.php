@@ -1,5 +1,6 @@
 <?php
 require '../config/db_connect.php';
+require_once '../core/task_status.php';
 require '../config/session_config.php';
 
 header('Content-Type: application/json');
@@ -60,6 +61,7 @@ if ($method === 'GET') {
         'alertas_agenda' => $user['alertas_agenda'] ?? '',
         'horarios' => $horarios,
         'lembretes' => $lembretes,
+        'statuses' => axisStatuses($pdo,(int)$usuario_id),
         'tags' => $tags
     ]);
     exit;
@@ -81,6 +83,8 @@ if ($method === 'POST') {
         $pdo->beginTransaction();
         $lock = $pdo->prepare('SELECT id FROM usuarios WHERE id=? FOR UPDATE');
         $lock->execute([$usuario_id]);
+
+        if (array_key_exists('statuses',$data)) axisSaveStatuses($pdo,(int)$usuario_id,$data['statuses']);
 
         // 1. Atualiza Usuário
         if (isset($data['nome'])) {

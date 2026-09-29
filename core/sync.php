@@ -136,7 +136,9 @@ function processarNovas($pdo, $uid, $listaTarefas, &$createdIds)
 
     foreach ($listaTarefas as $t) {
         $t['prioridade'] = 1;
-        $dataConclusao = ($t['status'] === 'Concluída') ? date('Y-m-d H:i:s') : null;
+        $status = axisResolveStatus($pdo,(int)$uid,$t['status']);
+        $t['status'] = $status['nome'];
+        $dataConclusao = $status['fechado'] ? date('Y-m-d H:i:s') : null;
         $stmt->execute([
             ':uid' => $uid,
             ':titulo' => $t['titulo'],
@@ -169,17 +171,17 @@ function processarNovas($pdo, $uid, $listaTarefas, &$createdIds)
     return $novosIds;
 }
 
-function processarEdicoes($pdo, $uid, $listaTarefas)
+function processarEdicoes($pdo, $uid, $listaTarefas, &$statusUsers)
 {
     if (empty($listaTarefas))
         return;
     $stmtCheck = $pdo->prepare("SELECT t.*, t.usuario_id as dono_id, tp.permissao, tp.prioridade_pessoal, tp.tempo_pessoal, tp.timer_status, tp.timer_last_start FROM tarefas t LEFT JOIN tarefa_participantes tp ON t.id = tp.tarefa_id AND tp.usuario_id = ? WHERE t.id = ? FOR UPDATE");
 
-    $stmtOwner = $pdo->prepare("UPDATE tarefas SET titulo = :titulo, status = :status, prioridade = :prioridade, descricao = :descricao, link = :link, data_prazo = :data_prazo, data_conclusao = CASE WHEN :status2 = 'Concluída' AND (status != 'Concluída' OR data_conclusao IS NULL) THEN NOW() WHEN :status3 != 'Concluída' THEN NULL ELSE data_conclusao END WHERE id = :id");
+    $stmtOwner = $pdo->prepare("UPDATE tarefas SET titulo = :titulo, status = :status, prioridade = :prioridade, descricao = :descricao, link = :link, data_prazo = :data_prazo, data_conclusao = :conclusao WHERE id = :id");
 
     $stmtPartUpdate = $pdo->prepare("UPDATE tarefa_participantes SET prioridade_pessoal = ?, tempo_pessoal = ?, timer_status = ?, timer_last_start = ? WHERE tarefa_id = ? AND usuario_id = ?");
     $stmtDesc = $pdo->prepare("UPDATE tarefas SET descricao = ? WHERE id = ?");
-    $stmtStatus = $pdo->prepare("UPDATE tarefas SET status = ?, data_conclusao = CASE WHEN ? = 'Concluída' AND (status != 'Concluída' OR data_conclusao IS NULL) THEN NOW() WHEN ? != 'Concluída' THEN NULL ELSE data_conclusao END WHERE id = ?");
+    $stmtStatus = $pdo->prepare("UPDATE tarefas SET status = ?, data_conclusao = ? WHERE id = ?");
 
     foreach ($listaTarefas as $t) {
         if (empty($t['id'])) throw new DomainException('Tarefa inválida ou não permitida.');
@@ -190,6 +192,16 @@ function processarEdicoes($pdo, $uid, $listaTarefas)
         axisTaskAccess($pdo, $t['id'], (int)$uid);
         $isOwner = ($meta['dono_id'] == $uid);
         $permissao = $meta['permissao'] ?? 'leitor';
+        $status = axisResolveStatus($pdo,(int)$meta['dono_id'], ($isOwner || $permissao === 'editor') ? ($t['status'] ?? $meta['status']) : $meta['status']);
+        $previousStatus = axisResolveStatus($pdo,(int)$meta['dono_id'],$meta['status']);
+        if ($status['fechado'] !== $previousStatus['fechado']) {
+            $statusUsers[(int)$meta['dono_id']] = true;
+            $participants = $pdo->prepare('SELECT usuario_id FROM tarefa_participantes WHERE tarefa_id=?');
+            $participants->execute([$t['id']]);
+            foreach ($participants->fetchAll(PDO::FETCH_COLUMN) as $participant) $statusUsers[(int)$participant] = true;
+        }
+        $conclusao = $status['fechado'] ? ($meta['data_conclusao'] ?? date('Y-m-d H:i:s')) : null;
+        if (isset($t['status']) && ($isOwner || $permissao === 'editor')) $t['status'] = $status['nome'];
         $snapshot = null;
         if (array_key_exists('participantes', $t)) {
             $snapshot = validarParticipantes($pdo, (int)$t['id'], $t['participantes']);
@@ -197,7 +209,8 @@ function processarEdicoes($pdo, $uid, $listaTarefas)
         }
 
         if (array_intersect(['prioridade','meu_tempo','meu_timer_status','meu_timer_last_start'], array_keys($t))) {
-            $prio = $t['prioridade'] ?? $meta['prioridade_pessoal'];
+            // Priority is managed by ordering; modal/timer payloads may be stale.
+            $prio = $meta['prioridade_pessoal'];
             $tempo = $t['meu_tempo'] ?? $meta['tempo_pessoal'];
             $tStatus = $t['meu_timer_status'] ?? $meta['timer_status'];
             $tLast = array_key_exists('meu_timer_last_start',$t) ? formatarData($t['meu_timer_last_start']) : $meta['timer_last_start'];
@@ -213,8 +226,7 @@ function processarEdicoes($pdo, $uid, $listaTarefas)
             $stmtOwner->execute([
                 ':titulo' => $t['titulo'],
                 ':status' => $t['status'],
-                ':status2' => $t['status'],
-                ':status3' => $t['status'],
+                ':conclusao' => $conclusao,
                 ':prioridade' => $t['prioridade'],
                 ':descricao' => $t['descricao'] ?? '',
                 ':link' => $t['link'] ?? '',
@@ -231,7 +243,7 @@ function processarEdicoes($pdo, $uid, $listaTarefas)
                 if (isset($t['descricao']))
                     $stmtDesc->execute([$t['descricao'], $t['id']]);
                 if (isset($t['status']))
-                    $stmtStatus->execute([$t['status'], $t['status'], $t['status'], $t['id']]);
+                    $stmtStatus->execute([$t['status'], $conclusao, $t['id']]);
             }
         }
     }
@@ -258,14 +270,26 @@ function processarDelecoes($pdo, $uid, $listaIds)
 try {
     $pdo->beginTransaction();
     $createdIds = [];
-    if (!empty($dados['novas'])) {
-        $lock = $pdo->prepare('SELECT id FROM usuarios WHERE id = ? FOR UPDATE');
-        $lock->execute([$usuario_id]);
+    // Serialize edits against profile status renames/deletions of each owner.
+    $owners = [(int)$usuario_id=>true];
+    $findOwner = $pdo->prepare('SELECT usuario_id FROM tarefas WHERE id=?');
+    foreach ($dados['editadas'] ?? [] as $task) {
+        $findOwner->execute([$task['id']]);
+        if ($owner = $findOwner->fetchColumn()) $owners[(int)$owner] = true;
     }
+    ksort($owners);
+    $lock = $pdo->prepare('SELECT id FROM usuarios WHERE id = ? FOR UPDATE');
+    foreach ($owners as $owner=>$_) $lock->execute([$owner]);
+    axisSeedStatuses($pdo,(int)$usuario_id);
     $novosIdsMap = processarNovas($pdo, $usuario_id, $dados['novas'] ?? [], $createdIds);
     processarTimeLogs($pdo, $usuario_id, $dados['time_logs'] ?? []); // NOVA CHAMADA
-    processarEdicoes($pdo, $usuario_id, $dados['editadas'] ?? []);
+    $statusUsers = [];
+    processarEdicoes($pdo, $usuario_id, $dados['editadas'] ?? [], $statusUsers);
     processarDelecoes($pdo, $usuario_id, $dados['deletadas'] ?? []);
+    ksort($statusUsers);
+    foreach ($statusUsers as $participant=>$_) {
+        if ((int)$participant !== (int)$usuario_id) axisPrioritizeNewTasks($pdo,(int)$participant,[]);
+    }
     $priorities = axisPrioritizeNewTasks($pdo, (int)$usuario_id, $createdIds);
     $pdo->commit();
     echo json_encode(['status' => 'success', 'novos_ids' => $novosIdsMap, 'prioridades' => $priorities]);

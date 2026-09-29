@@ -2,7 +2,15 @@
 const TaskOrder = {
     busy: false,
     dragging: false,
-    ids() { return Array.from(document.querySelectorAll('#lista-tarefas .tarefa-row'), row => Number(row.dataset.taskId)); },
+    ids() {
+        return Array.from(document.querySelectorAll('#lista-tarefas .tarefa-row'), row => Number(row.dataset.taskId))
+            .filter(id => !id || AppState.tarefas.some(task => Number(task.id) === id && !StatusCatalog.closed(task)));
+    },
+    applyPriorities(priorities) {
+        AppState.tarefas.forEach(task => {
+            if (priorities[task.id] !== undefined) task.prioridade = Number(priorities[task.id]);
+        });
+    },
     async save(ids, focusId) {
         if (this.busy || ids.some(id => !id)) return;
         if (AppState.syncInFlight || AppState.failedSyncs.length) {
@@ -17,9 +25,7 @@ const TaskOrder = {
             });
             const result = await response.json();
             if (!response.ok || result.status !== 'success') throw new Error();
-            AppState.tarefas.forEach(t => {
-                if (result.prioridades[t.id] !== undefined) t.prioridade = result.prioridades[t.id];
-            });
+            this.applyPriorities(result.prioridades);
             AppState.ui.colOrdenacao = 'prioridade'; AppState.ui.ordemAsc = true;
             TaskUI.renderList();
             document.querySelector('#row-' + focusId + ' .task-drag-handle')?.focus({ preventScroll: true });
@@ -36,6 +42,12 @@ const TaskOrder = {
         ids.splice(from, 1); ids.splice(to, 0, id); this.save(ids, id);
     },
     controls(container, row, task) {
+        if (StatusCatalog.closed(task)) {
+            const position = SafeDOM.element('span', 'priority-position', '-');
+            position.setAttribute('aria-label', 'Tarefa fechada: sem prioridade ativa');
+            container.append(position);
+            return;
+        }
         const id = Number(task.id);
         const handle = SafeDOM.element('button', 'task-drag-handle', '⠿');
         handle.type = 'button'; handle.title = 'Arraste para priorizar; use ↑ e ↓ no teclado';
@@ -57,7 +69,7 @@ const TaskOrder = {
             handle.onpointermove = move => {
                 clear();
                 target = document.elementFromPoint(move.clientX, move.clientY)?.closest('#lista-tarefas .tarefa-row');
-                if (!target || target === row) { target = null; return; }
+                if (!target || target === row || !this.ids().includes(Number(target.dataset.taskId))) { target = null; return; }
                 const rect = target.getBoundingClientRect(); after = move.clientY > rect.top + rect.height / 2;
                 target.classList.add(after ? 'task-drop-after' : 'task-drop-before');
                 if (move.clientY < 100) window.scrollBy(0, -18);

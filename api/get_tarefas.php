@@ -1,6 +1,7 @@
 <?php
 // api/get_tarefas.php
 require '../config/db_connect.php';
+require_once '../core/task_status.php';
 require '../config/session_config.php';
 axisGuard(['GET']);
 
@@ -43,6 +44,7 @@ try {
     $stmt = $pdo->prepare($sql);
     $stmt->execute([$usuario_id, $usuario_id, $usuario_id, $usuario_id]);
     $tarefas = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    axisAttachStatuses($pdo,$tarefas);
 
     // 3. Loop para anexar Participantes E Tags em cada tarefa
     foreach ($tarefas as &$t) {
@@ -71,6 +73,7 @@ try {
     // MUDANÇA IMPORTANTE: Retorna objeto com chaves separadas
     echo json_encode([
         'tarefas' => $tarefas,
+        'statuses' => axisStatuses($pdo,(int)$usuario_id),
         'user_tags' => $userTags
     ]);
 

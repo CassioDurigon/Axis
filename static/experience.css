@@ -173,3 +173,35 @@ body[data-theme="dark"] .profile-trigger { border-color: #77718f; background: #2
 @media (prefers-reduced-motion: reduce) {
     *,*::before,*::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+/* User-defined status labels must also fit narrow screens. */
+.status-config-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+.status-config-heading h3 { margin:0; font-size:16px; }
+.status-config-heading .btn-secondary { padding:8px 14px; min-height:40px; font-size:12px; font-weight:700; }
+#container-status-perfil { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:10px; }
+#container-status-perfil .status-config-row { display:grid; grid-template-columns:56px minmax(60px,1fr) auto; gap:6px 10px; min-width:0; padding:10px 12px; border-left:4px solid var(--status-border) !important; }
+#container-status-perfil .status-config-row:hover { transform:none; }
+#container-status-perfil input[type="text"] { grid-column:1 / -1; grid-row:1; min-width:0; width:100%; height:28px; padding:0 32px 0 0; font-size:13px; font-weight:600; border:0 !important; background:transparent !important; box-shadow:none; }
+.status-config-row label { display:flex; gap:4px; align-items:center; white-space:nowrap; margin:0; font-size:11px; color:var(--text-muted); cursor:pointer; }
+#container-status-perfil input[type="checkbox"] { appearance:auto !important; flex:none; width:14px; height:14px; min-height:0; padding:0; margin:0; accent-color:var(--primary); }
+.status-remove { display:grid; grid-column:3; grid-row:1; z-index:1; place-items:center; justify-self:end; width:24px; height:24px; padding:0; border:0; cursor:pointer; }
+.status-remove:hover:not(:disabled) { color:#ef4444; background:#ef444414; }
+.status-remove:disabled { opacity:.45; cursor:default; }
+.status-order-controls { display:flex; gap:4px; }
+.status-move { width:26px; height:28px; padding:0; border:1px solid var(--border-color); border-radius:6px; background:transparent; color:var(--text-muted); cursor:pointer; line-height:1; }
+.status-move:hover:not(:disabled) { color:var(--primary); background:#6366f114; }
+.status-move:disabled { opacity:.25; cursor:default; }
+.status-color-amarelo { --status-bg:#fef3c7; --status-fg:#92400e; --status-border:#fcd34d; }
+.status-color-azul { --status-bg:#dbeafe; --status-fg:#1e40af; --status-border:#93c5fd; }
+.status-color-cinza { --status-bg:#f3f4f6; --status-fg:#4b5563; --status-border:#d1d5db; }
+.status-color-verde { --status-bg:#d1fae5; --status-fg:#065f46; --status-border:#6ee7b7; }
+.status-color-rosa { --status-bg:#fce7f3; --status-fg:#9d174d; --status-border:#f9a8d4; }
+.status-color-roxo { --status-bg:#ede9fe; --status-fg:#5b21b6; --status-border:#c4b5fd; }
+.status-color-laranja { --status-bg:#ffedd5; --status-fg:#9a3412; --status-border:#fdba74; }
+.status-color-turquesa { --status-bg:#ccfbf1; --status-fg:#115e59; --status-border:#5eead4; }
+.status-badge[class*="status-color-"] { background:var(--status-bg); color:var(--status-fg); border-color:var(--status-border); }
+.status-is-closed { text-decoration:line-through; }
+#container-status-perfil .status-color-select { width:100%; min-width:0; height:30px; min-height:0; padding:3px 18px 3px 4px !important; border:1px solid var(--border-color) !important; border-radius:6px; background-color:var(--bg-body) !important; background-position:right 4px center !important; background-size:12px !important; color:var(--text-main) !important; font:inherit; font-size:12px !important; cursor:pointer; }
+#container-status-perfil .status-color-select option { font-size:13px; background:var(--status-bg) !important; color:var(--status-fg) !important; }
+.status-color-dot { display:inline-block; width:10px; height:10px; margin-right:8px; border-radius:50%; background:var(--status-bg); border:1px solid var(--status-border); }
+.status-badge { max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+.dropdown-item, #status-filters .filter-option { overflow-wrap:anywhere; white-space:normal; }

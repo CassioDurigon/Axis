@@ -128,6 +128,14 @@ if (empty($_SESSION['excluir_conta_csrf'])) {
                     <div id="container-tags-perfil" class="tags-container" style="margin-top: 20px"></div>
                 </div>
 
+                <section class="mb-30 status-config" aria-labelledby="status-title">
+                    <div class="status-config-heading">
+                        <h3 id="status-title">Status das tarefas</h3>
+                        <button type="button" class="btn-secondary" onclick="adicionarStatusPerfil()">+ Adicionar status</button>
+                    </div>
+                    <div id="container-status-perfil"></div>
+                </section>
+
                 <div class="mb-30">
                     <h3 style="font-size: 16px; margin: 0 0 10px 0">Notificações da Agenda</h3>
 

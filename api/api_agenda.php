@@ -7,6 +7,8 @@ set_time_limit(45);
 date_default_timezone_set('America/Sao_Paulo');
 
 require '../config/db_connect.php';
+require_once '../core/task_status.php';
+$closed = axisTaskClosedSql();
 require '../config/session_config.php';
 if (file_exists('../config/config_google.php')) {
     include_once '../config/config_google.php';
@@ -45,7 +47,7 @@ try {
         LEFT JOIN tarefa_participantes tp ON t.id = tp.tarefa_id AND tp.usuario_id = ?
         WHERE (t.usuario_id = ? OR tp.usuario_id IS NOT NULL)
         AND t.data_prazo BETWEEN ? AND ?
-        AND t.status != 'Concluída'
+        AND $closed = 0
         LIMIT 2501
     ";
 

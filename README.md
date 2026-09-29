@@ -200,6 +200,48 @@ prioridades pessoais sequencialmente em uma transação. O limite por pedido é
 aplicam uma ordem otimista no cliente. Tarefas ainda sem ID do servidor aguardam
 a sincronização antes de serem reordenadas. Não há alteração de schema.
 
+A sequência persistida inclui somente tarefas cujo status não está marcado como fechado,
+independentemente dos filtros de tags, busca ou outros status. Concluídas visíveis
+não têm controles de movimentação. A sincronização também normaliza a sequência
+ativa do usuário ao concluir ou reabrir tarefas; a reabertura usa a prioridade
+pessoal anterior. Prioridades antigas repetidas ou com lacunas são corrigidas
+nessas operações, com desempate por ID decrescente, igual ao frontend. A resposta
+atualiza inclusive as prioridades das tarefas ativas ocultas. Nenhuma dessas
+renumerações individuais altera as prioridades dos outros participantes.
+Tarefas legadas do proprietário sem vínculo em `tarefa_participantes` recebem
+esse vínculo na mesma transação da ordenação/sincronização, somente para o usuário
+atual. A leitura periódica da interface usa `prioridade_exibicao`, que contém a
+prioridade pessoal, em vez de sobrescrevê-la com a prioridade legada da tarefa.
+
+**Status configuráveis:** em Perfil → Meus status de tarefas, cada usuário pode
+criar, renomear e excluir seus status, e marcar quais são fechados. As setas no
+perfil alteram a ordem; ao salvar, essa ordem é usada nos dropdowns das tarefas.
+O seletor de cor em cada cartão oferece oito cores pastéis. A cor é salva com
+o status e aparece nas tarefas e no dashboard, inclusive para colaboradores.
+Depois da migration de status, execute também
+[20260929_status_cores.sql](migrations/20260929_status_cores.sql) antes de publicar
+o código de cores. Ela preserva a paleta anterior e as escolhas em reexecuções.
+Os quatro
+status anteriores são criados por padrão para usuários existentes e novos;
+somente `Concluída` começa fechado. O catálogo aceita de 1 a 30 status, com nomes
+de 1 a 50 caracteres Unicode, sem caracteres de controle e sem duplicatas
+(ignorando diferenças de maiúsculas e acentos). Deve existir pelo menos um aberto.
+Status em uso não podem ser excluídos, incluindo uso por tarefas fechadas.
+Renomear mantém os vínculos; trocar aberto/fechado ajusta datas de conclusão e
+renumera as prioridades afetadas dentro da mesma transação.
+
+Tarefas compartilhadas usam o catálogo do proprietário. Editores podem escolher
+entre esses status; leitores não podem mudar o status. A classificação fechado
+vale para todos os participantes, mas suas ordens relativas continuam individuais.
+Filtros, seletores, dashboard, agenda e prioridades usam essa classificação,
+independentemente do nome. Feedbacks novos usam o primeiro status aberto do admin.
+
+Antes de publicar esta funcionalidade, com backup e escritas pausadas, execute
+[20260929_status_personalizados.sql](migrations/20260929_status_personalizados.sql)
+no MySQL 8. A migration cria `usuario_status`, preserva nomes legados e pode ser
+reexecutada sem restaurar padrões que o usuário já removeu. Foi aplicada ao banco
+local. Não modifica `config/version.php`.
+
 **Horários:** ambos os formulários permitem adicionar/remover faixas por dia e
 copiar um dia para destinos explicitamente selecionados. Copiar substitui as
 faixas dos destinos. Dias sem faixas são folgas; a semana completamente vazia
