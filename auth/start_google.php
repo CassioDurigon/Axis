@@ -18,7 +18,7 @@ $loginUrl = 'https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query([
     'response_type' => 'code',
     'scope' => 'email profile https://www.googleapis.com/auth/calendar.readonly',
     'access_type' => 'offline',
-    'prompt' => 'consent'
+    'prompt' => 'select_account'
 ]);
 session_write_close();
 header('Location: ' . $loginUrl);

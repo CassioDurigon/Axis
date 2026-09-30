@@ -136,7 +136,10 @@ $loginUrl = substr(GOOGLE_REDIRECT_URL, 0, strrpos(GOOGLE_REDIRECT_URL, '/') + 1
             <div class="login-box">
                 <h2 style="font-family:'Poppins'; font-size:32px; margin-bottom:15px; font-weight: 700;">Bem-vindo</h2>
                 <?php if (isset($_GET['conta_excluida'])): ?>
-                    <p role="status">Sua conta e seus dados foram excluídos do Axis. Um novo login criará uma nova conta.</p>
+                    <div class="auth-success-message" role="status">
+                        <strong>Conta excluída com sucesso.</strong>
+                        <p>Um novo login criará uma nova conta no Axis.</p>
+                    </div>
                 <?php endif; ?>
                 <p style="color:#64748b; margin-bottom:40px; font-size: 16px;">Faça login para acessar sua conta.</p>
 
@@ -157,23 +160,27 @@ $loginUrl = substr(GOOGLE_REDIRECT_URL, 0, strrpos(GOOGLE_REDIRECT_URL, '/') + 1
         </div>
     </div>
 
-    <div id="toast-logout" class="toast-notification">
-        <div class="toast-icon">
+    <div id="toast-logout" class="toast-notification" role="status" aria-live="polite" aria-atomic="true">
+        <div class="toast-icon" aria-hidden="true">
             <i class="fa-solid fa-circle-check icon-success-lg"></i>
         </div>
-        <span>Você saiu com segurança. Até logo!</span>
+        <span id="toast-auth-message"></span>
     </div>
 
     <script>
         window.addEventListener('DOMContentLoaded', () => {
             const urlParams = new URLSearchParams(window.location.search);
-            if (urlParams.has('logout')) {
+            const contaExcluida = urlParams.has('conta_excluida');
+            if (contaExcluida || urlParams.has('logout')) {
                 const toast = document.getElementById('toast-logout');
+                document.getElementById('toast-auth-message').textContent = contaExcluida
+                    ? 'Sua conta foi excluída com sucesso.'
+                    : 'Você saiu com segurança. Até logo!';
                 setTimeout(() => { toast.classList.add('show'); }, 100);
                 setTimeout(() => {
                     toast.classList.remove('show');
                     window.history.replaceState({}, document.title, window.location.pathname);
-                }, 4000);
+                }, contaExcluida ? 6000 : 4000);
             }
         });
     </script>
