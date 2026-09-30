@@ -54,44 +54,42 @@ if (empty($_SESSION['excluir_conta_csrf'])) {
     <main>
         <form id="form-perfil-lista">
 
-            <div class="active-form-container mt-30" style="max-width: 800px; margin: 30px auto">
+            <div class="active-form-container">
 
-                <h2 class="mb-30" style="font-family:'Poppins'">Editar Perfil</h2>
+                <h2 class="mb-30">Editar Perfil</h2>
 
                 <div class="mb-30">
                     <label class="lbl-simple required">Nome de Exibição</label>
                     <input type="text" id="p-nome" required placeholder="Seu nome visível">
                 </div>
 
-                <hr style="border: 0; border-top: 1px solid #cbd5e1; margin: 30px 0; opacity: 0.5;">
+                <hr>
 
                 <div class="mb-30">
                     <div class="flex-between mb-15">
                         <h3 style="font-size: 16px; margin: 0">Lembretes Recorrentes</h3>
-                        <p style="font-size:12px; color:#64748b; margin:0;">Crie alertas para beber água, alongar, etc.
+                        <p class="profile-section-help">Crie alertas para beber água, alongar, etc.
                         </p>
                     </div>
 
-                    <div class="reminder-editor" style="display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 15px; align-items: end; padding: 20px; border-radius: 16px; border: 1px dashed #cbd5e1">
+                    <div class="reminder-editor">
                         <div>
                             <label class="lbl-simple" style="font-size: 11px">Título</label>
-                            <input type="text" id="temp-lembrete-titulo" placeholder="Ex: Beber água"
-                                style="height: 45px;">
+                            <input type="text" id="temp-lembrete-titulo" placeholder="Ex: Beber água">
                         </div>
                         <div>
                             <label class="lbl-simple" style="font-size: 11px">Frequência</label>
-                            <input type="number" id="temp-lembrete-valor" value="30" min="1" style="height: 45px;">
+                            <input type="number" id="temp-lembrete-valor" value="30" min="1">
                         </div>
                         <div>
                             <label class="lbl-simple" style="font-size: 11px">Unidade</label>
-                            <select id="temp-lembrete-tipo" style="height: 45px;">
+                            <select id="temp-lembrete-tipo">
                                 <option value="minutos">Minutos</option>
                                 <option value="horas">Horas</option>
                                 <option value="dias">Dias</option>
                             </select>
                         </div>
-                        <button type="button" class="btn-secondary" onclick="adicionarLembreteCard()"
-                            style="height: 45px; padding: 0 25px; border-color: #94a3b8; font-weight:700;">
+                        <button type="button" class="btn-secondary" onclick="adicionarLembreteCard()">
                             + Adicionar
                         </button>
                     </div>
@@ -99,19 +97,18 @@ if (empty($_SESSION['excluir_conta_csrf'])) {
                     <div id="container-lembretes-cards" class="tags-container" style="margin-top: 20px"></div>
                 </div>
 
-                <hr style="border: 0; border-top: 1px solid #cbd5e1; margin: 30px 0; opacity: 0.5;">
+                <hr>
 
                 <div class="mb-30">
                     <div class="flex-between mb-15">
                         <h3 style="font-size: 16px; margin: 0">Minhas Tags</h3>
-                        <p style="font-size:12px; color:#64748b; margin:0;">Crie categorias para suas tarefas.</p>
+                        <p class="profile-section-help">Crie categorias para suas tarefas.</p>
                     </div>
 
                     <div class="tags-creation-box">
                         <div style="flex: 2">
                             <label class="lbl-simple" style="font-size: 11px">Nome da Tag</label>
-                            <input type="text" id="temp-tag-nome" placeholder="Ex: Urgente, Design..."
-                                style="height: 40px;">
+                            <input type="text" id="temp-tag-nome" placeholder="Ex: Urgente, Design...">
                         </div>
 
                         <div style="flex: 1; max-width: 80px">
@@ -119,8 +116,7 @@ if (empty($_SESSION['excluir_conta_csrf'])) {
                             <input type="color" id="temp-tag-cor" value="#6366f1" class="input-color-custom">
                         </div>
 
-                        <button type="button" class="btn-secondary" onclick="adicionarTagPerfil()"
-                            style="height: 40px; padding: 0 20px; font-weight:700;">
+                        <button type="button" class="btn-secondary" onclick="adicionarTagPerfil()">
                             + Criar
                         </button>
                     </div>
@@ -142,10 +138,9 @@ if (empty($_SESSION['excluir_conta_csrf'])) {
                     <div style="display: flex; gap: 15px; align-items: flex-end">
                         <div style="flex: 1; max-width: 200px">
                             <label class="lbl-simple">Minutos de antecedência</label>
-                            <input type="number" id="temp-alerta-input" placeholder="Ex: 10" style="height: 45px;">
+                            <input type="number" id="temp-alerta-input" placeholder="Ex: 10">
                         </div>
-                        <button type="button" class="btn-secondary" onclick="adicionarTagAlerta()"
-                            style="height: 45px; padding: 0 25px; font-weight: 600;">
+                        <button type="button" class="btn-secondary" onclick="adicionarTagAlerta()">
                             + Adicionar Tempo
                         </button>
                     </div>
@@ -154,7 +149,7 @@ if (empty($_SESSION['excluir_conta_csrf'])) {
                     <input type="hidden" id="p-alertas">
                 </div>
 
-                <hr style="border: 0; border-top: 1px solid #cbd5e1; margin: 30px 0; opacity: 0.5;">
+                <hr>
 
                 <div class="mb-30">
                     <h3 style="font-size: 16px; margin: 0 0 15px">Horários de Trabalho</h3>

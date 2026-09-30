@@ -60,7 +60,7 @@ require_once '../config/session_config.php';
                 estabilidade para o gerenciamento de tarefas, garantindo que todas as 'peças' do dia a dia girem em
                 sincronia e gerem resultados, em vez de caos.
             </p>
-            <hr style="border:0; border-top:1px solid #e2e8f0; margin: 30px 0;">
+            <hr style="border:0; border-top:1px solid var(--border-color); margin: 30px 0;">
 
             <h3 style="font-size:18px; color: var(--text-main); margin-bottom:10px;">Versão</h3>
             <p class="about-text"><?= AXIS_VERSION ?></p>
@@ -119,10 +119,10 @@ require_once '../config/session_config.php';
     <div id="modal-feedback-overlay"
         style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.6); z-index: 2000; justify-content: center; align-items: center; backdrop-filter: blur(4px);">
         <div
-            style="background: var(--bg-card); width: 90%; max-width: 500px; padding: 30px; border-radius: 24px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); position: relative; animation: fadeUp 0.3s ease;">
+            style="background: var(--bg-card); width: 90%; max-width: 500px; padding: var(--space-6); border-radius: var(--radius); box-shadow: var(--shadow-md); border: 1px solid var(--border-color); position: relative; animation: fadeUp 0.3s ease;">
 
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-                <h3 style="margin: 0; font-family: 'Poppins', sans-serif; font-size: 20px; color: var(--text-main);">
+                <h3 style="margin: 0; font-family: var(--font-ui); font-size: 20px; color: var(--text-main);">
                     Enviar Feedback</h3>
                 <button type="button" onclick="fecharModalFeedback()"
                     style="background: transparent; border: none; font-size: 18px; color: var(--text-muted); cursor: pointer; padding: 5px;"><i

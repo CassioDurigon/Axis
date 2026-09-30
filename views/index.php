@@ -158,8 +158,7 @@ $userFoto = axisHttpUrl($userFoto);
 
 
             <div class="profile-container">
-                <button type="button" class="profile-trigger" aria-label="Abrir menu do perfil" aria-expanded="false" aria-controls="profile-dropdown" onclick="toggleProfileMenu(event)"
-                    style="cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 6px 12px 6px 16px; border-radius: 30px; transition: background 0.2s;">
+                <button type="button" class="profile-trigger" aria-label="Abrir menu do perfil" aria-expanded="false" aria-controls="profile-dropdown" onclick="toggleProfileMenu(event)">
 
                     <span class="profile-name" id="header-nome"
                         style="font-size: 14px; font-weight: 600; color: var(--text-main);">
