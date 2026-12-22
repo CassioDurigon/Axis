@@ -1,0 +1,13 @@
+.ui-welcome-title { font-family: 'Poppins', sans-serif; font-size: 26px; }
+.ui-compact-card { padding: 16px; }
+.ui-profile-heading { font-size: 16px; margin: 0; }
+.ui-tiny-text { font-size: 11px; }
+.ui-spaced-section { margin-top: 20px; }
+.ui-grow-field { flex: 2; }
+.ui-frequency-field { flex: 1; max-width: 80px; }
+.ui-field-title { font-size: 16px; margin: 0 0 10px 0; }
+.ui-profile-fields { display: flex; gap: 15px; align-items: flex-end; }
+.ui-alert-field { flex: 1; max-width: 200px; }
+.ui-spaced-list { margin-top: 15px; }
+.ui-status-heading { font-size: 16px; margin: 0 0 15px; }
+.ui-status-list { display: flex; flex-direction: column; gap: 10px; }

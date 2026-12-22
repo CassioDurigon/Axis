@@ -1,0 +1,188 @@
+/* =========================================
+   10. MOBILE RESPONSIVE
+   ========================================= */
+@media (max-width: 768px) {
+
+    main,
+    body.sidebar-closed main,
+    body.no-sidebar main {
+        margin-left: 0 !important;
+        padding: 20px 15px 100px 15px !important;
+        width: 100%;
+    }
+
+    .top-header {
+        padding: 0 15px;
+    }
+
+    /* Ajuste local mobile */
+    .brand-name,
+    .btn-header-rounded span {
+        display: none;
+    }
+
+    aside,
+    aside.closed {
+        top: auto;
+        bottom: 0;
+        left: 0;
+        width: 100% !important;
+        height: 65px;
+        flex-direction: row;
+        border-right: none;
+        border-top: 1px solid var(--glass-border);
+        padding: 5px 20px;
+        justify-content: space-around;
+        background: rgba(255, 255, 255, 0.95);
+    }
+
+    aside nav {
+        flex-direction: row;
+        gap: 0;
+        width: 100%;
+        justify-content: space-around;
+    }
+
+    .nav-item {
+        flex-direction: column;
+        gap: 4px;
+        padding: 8px;
+        font-size: 10px;
+        background: transparent !important;
+        box-shadow: none !important;
+    }
+
+    .nav-item svg {
+        width: 24px;
+        height: 24px;
+    }
+
+    .nav-text {
+        display: block !important;
+        font-size: 10px;
+    }
+
+    .sidebar-toggle-btn {
+        display: none;
+    }
+
+    /* Perfil Mobile */
+    .linha-horario {
+        flex-wrap: wrap;
+    }
+
+    .linha-horario .select-dia {
+        width: 100%;
+        flex: 100%;
+        order: 1;
+        margin-bottom: 5px;
+    }
+
+    .linha-horario .input-inicio,
+    .linha-horario .input-fim {
+        order: 2;
+    }
+
+    .linha-horario .span-ate {
+        order: 2;
+    }
+
+    .linha-horario .btn-remove-item {
+        order: 2;
+        margin-left: auto;
+    }
+
+    /* Tabela Mobile */
+    .table-header,
+    .col-timer,
+    .col-link {
+        display: none;
+    }
+
+    li.grid-row.tarefa-row {
+        display: grid;
+        grid-template-columns: 48px minmax(0, 1fr) !important;
+        grid-template-areas: "prio nome" "status status" "equipe meta" "tag tag" "timer timer";
+        gap: 10px !important;
+        padding: 15px;
+        border-radius: var(--radius);
+        margin-bottom: 10px;
+        border: 1px solid #f1f5f9;
+        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.02);
+    }
+
+    .col-prioridade {
+        grid-area: prio;
+        width: auto;
+    }
+
+    .col-nome {
+        grid-area: nome;
+        min-width: 0;
+        overflow-wrap: anywhere;
+        font-size: 15px;
+        font-weight: 600;
+        white-space: normal;
+        overflow: visible;
+    }
+
+    .col-status {
+        grid-area: status;
+        width: auto;
+        text-align: left;
+    }
+
+    .tarefa-row .col-tag { grid-area: tag; justify-content: flex-start; flex-wrap: wrap; }
+    .tarefa-row .col-timer { grid-area: timer; display: flex; justify-content: flex-start; }
+
+    .status-badge {
+        font-size: 12px;
+        padding: 10px;
+        width: auto;
+    }
+
+    .col-participantes {
+        grid-area: equipe;
+        width: auto;
+        margin-top: 5px;
+    }
+
+    .col-prazo {
+        grid-area: meta;
+        font-size: 12px;
+        text-align: left;
+        width: auto;
+        margin-right: 15px;
+        display: inline-block;
+    }
+
+    #modal-box {
+        width: 95%;
+        max-height: 85vh;
+        padding: 30px;
+    }
+
+    #form-lembrete {
+        grid-template-columns: 1fr;
+        gap: 15px;
+    }
+
+    .modal-actions {
+        flex-direction: column-reverse;
+        gap: 10px;
+    }
+
+    .modal-actions button {
+        width: 100%;
+    }
+
+    .modal-meta-grid {
+        grid-template-columns: 1fr 1fr;
+        /* 2 por linha no mobile */
+    }
+
+    .search-wrapper {
+        display: none;
+        /* Opcional: Esconder busca no header mobile se faltar espaço */
+    }
+}

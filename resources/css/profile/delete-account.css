@@ -1,0 +1,42 @@
+/* Exclusão de conta: dialog nativo mantém foco e bloqueia o restante da página. */
+.account-danger-zone {
+    max-width: 800px;
+    margin: 30px auto 80px;
+    padding: 24px;
+    border: 1px solid #ef4444;
+    border-radius: var(--radius);
+    background: var(--bg-card);
+}
+.account-delete-dialog {
+    width: min(560px, calc(100% - 32px));
+    max-height: calc(100dvh - 48px);
+    overflow-y: auto;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    padding: 28px;
+    background: var(--bg-card);
+    color: var(--text-main);
+}
+.account-delete-dialog::backdrop { background: rgba(15, 23, 42, .65); }
+.account-delete-dialog p, .account-danger-zone p { line-height: 1.6; }
+.account-delete-dialog input { display: block; width: 100%; margin-top: 12px; }
+.account-delete-actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: flex-end; }
+.account-delete-dialog button:disabled { opacity: .55; cursor: not-allowed; }
+#excluir-conta-erro { color: #ef4444; }
+
+
+.tag-option-chip {
+    cursor: pointer;
+    padding: 5px 10px;
+    border-radius: 20px;
+    font: 600 12px var(--font-ui);
+    border: 1px solid var(--border-color);
+    color: var(--text-main);
+    background: var(--bg-card);
+}
+
+.tag-option-chip[data-selected="true"] {
+    border-color: var(--tag-color);
+    background: var(--tag-color);
+    color: white;
+}

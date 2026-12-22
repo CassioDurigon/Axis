@@ -1,0 +1,30 @@
+/* =========================================
+   CORREÇÕES: ONBOARDING NO DARK MODE
+   ========================================= */
+html[data-theme="dark"] .onboarding-card {
+    background-color: var(--bg-card) !important;
+    border-color: var(--border-color) !important;
+}
+
+html[data-theme="dark"] .time-group-large {
+    background-color: var(--bg-body) !important;
+    border-color: var(--border-color) !important;
+}
+
+html[data-theme="dark"] .day-option {
+    background-color: var(--bg-body) !important;
+    border-color: var(--border-color) !important;
+    color: var(--text-main) !important;
+}
+
+html[data-theme="dark"] .day-option.selected {
+    background-color: var(--primary) !important;
+    color: white !important;
+    border-color: var(--primary) !important;
+}
+
+html[data-theme="dark"] .onboarding-page .alert-info {
+    background-color: rgba(99, 102, 241, 0.15) !important;
+    border-color: rgba(99, 102, 241, 0.3) !important;
+    color: #a5b4fc !important;
+}

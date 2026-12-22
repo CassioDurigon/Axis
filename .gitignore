@@ -1,15 +1,58 @@
-# Variáveis de ambiente
+# Ambientes locais e credenciais
 .env
+.env.*
+*.env
+*.env.*
+!/.env.example
+/auth.json
+/.npmrc
+/.netrc
+/configurações/
+/sessions/
+/backups/
+/private/
+/secrets/
+client_secret*.json
+service-account*.json
+credentials*.json
+id_rsa
+id_ed25519
+*.key
+*.pem
+*.p12
+*.pfx
+*.sql
+*.sql.gz
+*.sql.bak
+*.dump
+*.bak
+*.sqlite
+*.sqlite3
+*.zip
+*.tar.gz
 
-# arquivos de configuração do Docker
-dockerfile
-docker-compose.yml
+# Dependências e artefatos gerados
+/vendor/
+node_modules/
+/public/build/
+/public/hot
+/public/storage
+/dist/
+/storage/app/*
+!/storage/app/.gitignore
+/storage/framework/testing/
+/storage/*.key
+*.log
+/.phpunit.result.cache
+/.phpunit.cache/
+/coverage/
+/.php-cs-fixer.cache
+/.idea/
+/.vscode/
+.DS_Store
+Thumbs.db
 
-# Pasta de sessões
-sessions/
-
-#pastas de testes
-tests/
-migrations/
-
-configurações/
+# Configurações privadas antigas. compose.yaml e Dockerfile.dev são versionados.
+/dockerfile
+/docker-compose.yml
+/compose.override.yaml

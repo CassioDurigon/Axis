@@ -1,0 +1,4 @@
+.ui-policy-title { margin: 10px 0; }
+.ui-policy-note { color: var(--text-muted); font-size: 0.9rem; }
+.ui-policy-footer { margin-top: 40px; text-align: center; border-top: 1px solid var(--border-color); padding-top: 20px; }
+.ui-policy-meta { font-size: 0.85rem; color: var(--text-muted); }

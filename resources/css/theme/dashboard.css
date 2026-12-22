@@ -1,0 +1,55 @@
+/* =========================================
+   CORREÇÕES DARK MODE - PRAZOS IMEDIATOS
+   ========================================= */
+
+/* 1. Caixinha da Data (Fundo e borda escuras) */
+html[data-theme="dark"] .deadline-date-box {
+    background-color: var(--bg-body) !important;
+    border-color: var(--border-color) !important;
+}
+
+/* Devolve o cinza para o mês para dar contraste com o dia branco */
+html[data-theme="dark"] .deadline-month {
+    color: #94a3b8 !important;
+}
+
+/* 2. Cor do texto "Em X dias" (Evita que a regra global do <p> deixe tudo branco) */
+html[data-theme="dark"] .deadline-info p {
+    color: #ef4444 !important;
+    /* Mantém o vermelho padrão */
+}
+
+html[data-theme="dark"] .deadline-info p.text-warning {
+    color: #fbbf24 !important;
+    /* Amarelo caso vença hoje */
+}
+
+/* 3. Borda divisória entre os itens da lista */
+html[data-theme="dark"] .deadline-item {
+    border-bottom-color: var(--border-color) !important;
+}
+
+/* 4. Badges de Status (Ajuste de contraste Premium para Dark Mode) */
+html[data-theme="dark"] .deadline-item .status-badge.bg-pendente {
+    background-color: rgba(217, 119, 6, 0.2) !important;
+    color: #fcd34d !important;
+    border-color: rgba(252, 211, 77, 0.3) !important;
+}
+
+html[data-theme="dark"] .deadline-item .status-badge.bg-em-andamento {
+    background-color: rgba(37, 99, 235, 0.2) !important;
+    color: #93c5fd !important;
+    border-color: rgba(96, 165, 250, 0.3) !important;
+}
+
+html[data-theme="dark"] .deadline-item .status-badge.bg-aguardando-terceiro {
+    background-color: rgba(71, 85, 105, 0.3) !important;
+    color: #cbd5e1 !important;
+    border-color: rgba(148, 163, 184, 0.3) !important;
+}
+
+html[data-theme="dark"] .deadline-item .status-badge.bg-concluida {
+    background-color: rgba(5, 150, 105, 0.2) !important;
+    color: #6ee7b7 !important;
+    border-color: rgba(110, 231, 183, 0.3) !important;
+}

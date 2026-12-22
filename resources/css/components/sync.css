@@ -1,0 +1,64 @@
+/* Fullscreen sync loader */
+#axis-fullscreen-loader {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 12000;
+}
+
+#axis-fullscreen-loader.show {
+    display: flex;
+}
+
+.axis-loader-box {
+    background: rgba(255, 255, 255, 0.95);
+    border: 1px solid #e2e8f0;
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    color: #334155;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-weight: 600;
+    box-shadow: 0 20px 40px rgba(2, 6, 23, 0.2);
+}
+
+.axis-loader-spinner {
+    width: 18px;
+    height: 18px;
+    border: 3px solid #e2e8f0;
+    border-top-color: var(--primary);
+    border-radius: 50%;
+    animation: spin 0.9s linear infinite;
+}
+
+#axis-toast {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    background: #16a34a;
+    color: #fff;
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    box-shadow: 0 8px 24px rgba(2, 6, 23, .25);
+    opacity: 0;
+    transform: translateY(10px);
+    transition: all .2s ease;
+    z-index: 13000;
+}
+
+#axis-toast.show {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+#axis-toast.error {
+    background: #b91c1c;
+}

@@ -1,0 +1,16 @@
+# Capturas e scripts locais do checkout PHP anterior. Novos testes entram no Git.
+/*.png
+/README.md
+/apache-exposure.php
+/integration.php
+/lint.php
+/oauth-http.php
+/oauth.php
+/organizations-http.php
+/schedule-limits.php
+/security-http.php
+/security-unit.php
+/statuses.php
+/sync-limits.php
+/task-order.php
+/xss-http.php

@@ -1,0 +1,6 @@
+.ui-profile-name { font-size: 14px; font-weight: 600; color: var(--text-main); }
+.ui-small-muted { font-size: 12px; color: var(--text-muted); }
+.ui-main-ink { color: var(--text-main); }
+.ui-clickable { cursor: pointer; }
+.ui-icon-large { font-size: 20px; }
+.ui-initially-hidden { display: none; }

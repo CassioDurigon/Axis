@@ -1,0 +1,13 @@
+/* =========================================
+   BOTÃO FLUTUANTE (NOVA TAREFA) - CENTRALIZADO
+   ========================================= */
+
+/* Fixa o container do botão perfeitamente ao centro na parte inferior da tela */
+#view-tarefas .add-container {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 90;
+    /* Garante que ele fique acima da lista de tarefas */
+}

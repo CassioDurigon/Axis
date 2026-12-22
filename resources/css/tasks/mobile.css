@@ -1,0 +1,135 @@
+/* Mobile cards (tabela -> card) */
+@media (max-width: 768px) {
+    .table-header {
+        display: none !important;
+    }
+
+    #lista-tarefas {
+        display: grid;
+        gap: 10px;
+    }
+
+    .tarefa-row {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px 10px;
+        padding: 12px;
+        border: 1px solid #e2e8f0;
+        border-radius: var(--radius-md);
+        background: #fff;
+    }
+
+    .tarefa-row>div {
+        min-width: 0;
+    }
+
+    .col-nome {
+        grid-column: 1 / -1;
+        font-weight: 700;
+    }
+
+    .col-link,
+    .col-status,
+    .col-prazo,
+    .col-participantes,
+    .col-timer,
+    .col-prioridade,
+    .col-tag {
+        justify-content: flex-start;
+        text-align: left;
+    }
+}
+
+
+
+
+html[data-theme="dark"] .top-header,
+html[data-theme="dark"] aside,
+html[data-theme="dark"] .main-content-card,
+html[data-theme="dark"] .agenda-calendar-column,
+html[data-theme="dark"] .evento-card-compact,
+html[data-theme="dark"] #modal-box,
+html[data-theme="dark"] .profile-dropdown-menu {
+    background: var(--bg-card) !important;
+    border-color: var(--border-color) !important;
+    color: var(--text-main) !important;
+}
+
+html[data-theme="dark"] .grid-row,
+html[data-theme="dark"] .tarefa-row,
+html[data-theme="dark"] .calendar-day-cell,
+html[data-theme="dark"] .filter-popover,
+html[data-theme="dark"] .btn-header-rounded {
+    background: var(--bg-card) !important;
+    color: var(--text-main) !important;
+}
+
+
+
+
+html[data-theme="dark"] .profile-wrapper,
+html[data-theme="dark"] .list-wrapper {
+    background: var(--bg-card) !important;
+    border-color: var(--border-color) !important;
+    color: var(--text-main) !important;
+}
+
+html[data-theme="dark"] .section-title {
+    color: var(--text-main) !important;
+}
+
+.calendar-grid-days {
+    overflow-y: auto !important;
+    max-width: 100%;
+}
+
+
+html[data-theme="dark"] .main-content-card,
+html[data-theme="dark"] .profile-card,
+html[data-theme="dark"] .dashboard-card,
+html[data-theme="dark"] .kpi-card,
+html[data-theme="dark"] .chart-container,
+html[data-theme="dark"] .panel-card,
+html[data-theme="dark"] .about-container {
+    background-color: var(--bg-card) !important;
+    border-color: var(--border-color) !important;
+    color: var(--text-main) !important;
+}
+
+html[data-theme="dark"] .release-notes-box {
+    background-color: #0f172a !important;
+    border: 1px solid #334155 !important;
+}
+
+html[data-theme="dark"] .content-simple-layout,
+html[data-theme="dark"] .chart-card,
+html[data-theme="dark"] .active-form-container,
+html[data-theme="dark"] .policy-container {
+    background-color: var(--bg-card) !important;
+    border-color: var(--border-color) !important;
+    color: var(--text-main) !important;
+}
+
+#view-dashboard,
+#view-agenda,
+.dashboard-wrapper,
+.dashboard-grid,
+.view-agenda {
+    overflow: hidden !important;
+}
+
+.agenda-dashboard-grid {
+    overflow: hidden !important;
+    box-sizing: border-box;
+}
+
+.agenda-today-column,
+.agenda-calendar-column {
+    overflow-y: auto !important;
+    max-width: 100%;
+}
+
+.btn-timer .fa-play,
+.icon-timer-play {
+    transform: translateX(1.5px);
+}

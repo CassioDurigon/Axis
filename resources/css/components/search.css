@@ -1,0 +1,62 @@
+/* --- ESTILO DA BUSCA (REFORÇADO) --- */
+.search-wrapper {
+    position: relative;
+    width: 250px;
+    display: block;
+    /* Garante que ocupa espaço */
+}
+
+.search-wrapper input {
+    width: 100%;
+    padding: 8px 15px 8px 35px;
+    /* Espaço p/ ícone */
+    border-radius: var(--radius);
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-card);
+    height: var(--control-height);
+    font-size: 14px;
+    color: var(--text-main);
+    box-shadow: none;
+    transition: all 0.2s;
+}
+
+.search-wrapper input:focus {
+    border-color: var(--primary);
+    box-shadow: none;
+    width: 100%;
+}
+
+.search-wrapper i {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #64748b;
+    pointer-events: none;
+    z-index: 2;
+}
+
+label.required::after {
+    content: " *";
+    color: #ef4444;
+    /* Vermelho padrão do seu tema */
+    font-weight: bold;
+    margin-left: 2px;
+}
+
+/* Quando bloqueado, os inputs parecem texto estático */
+#modal-box input:disabled,
+#modal-box select:disabled,
+#modal-box textarea:disabled {
+    background-color: var(--bg-secondary) !important;
+    /* Cinza mais escuro (estava muito claro) */
+    border: 1px solid var(--border-color) !important;
+    /* Borda visível para definir o limite */
+    color: var(--text-muted) !important;
+    /* Texto cinza escuro */
+    font-weight: 500;
+    box-shadow: none;
+    /* Leve profundidade interna */
+    cursor: default;
+    opacity: 1;
+}

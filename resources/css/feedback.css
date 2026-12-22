@@ -1,0 +1,20 @@
+.ui-about-divider { border: 0; border-top: 1px solid var(--border-color); margin: 30px 0; }
+.ui-about-subtitle { font-size: 18px; color: var(--text-main); margin-bottom: 10px; }
+.ui-changes-panel { border-radius: 12px; padding: 20px; margin: 20px 0; }
+.ui-changes-title { margin: 0 0 15px 0; font-size: 14px; color: var(--text-main); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+.ui-changes-list { list-style: none; padding: 0; margin: 0; }
+.ui-changes-item { display: flex; gap: 12px; color: var(--text-muted); font-size: 14px; margin-bottom: 10px; line-height: 1.5; align-items: flex-start; }
+.ui-changes-icon { color: var(--primary); margin-top: 4px; font-size: 12px; }
+.ui-about-heading { font-size: 16px; color: var(--text-main); margin-bottom: 15px; font-weight: 600; }
+.ui-about-actions { display: flex; gap: 15px; flex-wrap: wrap; }
+.ui-about-meta { font-size: 14px; color: var(--text-muted); }
+.ui-feedback-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.6); z-index: 2000; justify-content: center; align-items: center; backdrop-filter: blur(4px); }
+.ui-feedback-dialog { background: var(--bg-card); width: 90%; max-width: 500px; padding: var(--space-6); border-radius: var(--radius); box-shadow: var(--shadow-md); border: 1px solid var(--border-color); position: relative; animation: fadeUp 0.3s ease; }
+.ui-feedback-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.ui-feedback-heading { margin: 0; font-family: var(--font-ui); font-size: 20px; color: var(--text-main); }
+.ui-feedback-close { background: transparent; border: none; font-size: 18px; color: var(--text-muted); cursor: pointer; padding: 5px; }
+.ui-feedback-description { font-size: 14px; color: var(--text-muted); margin-bottom: 20px; line-height: 1.5; }
+.ui-feedback-fields { margin-bottom: 25px; }
+.ui-feedback-message { resize: vertical; min-height: 100px; }
+.ui-feedback-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.ui-feedback-submit { padding-left: 30px; padding-right: 30px; }

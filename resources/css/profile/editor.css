@@ -1,0 +1,161 @@
+/* ==========================================================================
+   2. ESTILOS UNIFICADOS DE EDIÇÃO (Modal & Perfil)
+   ========================================================================== */
+
+/* Container Ativo (Fundo Azulado e Borda) */
+#modal-box.editing-mode,
+.active-form-container {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    box-shadow: none;
+    border-radius: var(--radius);
+    padding: var(--space-6);
+    transition: all 0.3s ease;
+    color: var(--text-main);
+    font-weight: 400;
+    font-size: 13px;
+}
+
+#modal-box.editing-mode { box-shadow: var(--shadow-md); }
+
+/* Inputs, Selects e Textareas dentro de containers ativos */
+#modal-box.editing-mode input:not([type="hidden"]),
+#modal-box.editing-mode select,
+#modal-box.editing-mode textarea,
+#modal-box.editing-mode #busca-colab,
+.active-form-container input:not([type="hidden"]),
+.active-form-container select,
+.active-form-container textarea {
+    background-color: var(--bg-card) !important;
+    border: 1px solid var(--border-color);
+    /* Borda visível */
+    box-shadow: none;
+    color: var(--text-main);
+    border-radius: var(--radius-md);
+    transition: all 0.2s;
+}
+
+/* Hover (Passar o mouse) */
+#modal-box.editing-mode input:hover,
+#modal-box.editing-mode textarea:hover,
+.active-form-container input:hover,
+.active-form-container textarea:hover {
+    border-color: var(--primary);
+}
+
+/* Focus (Clicar para digitar) */
+#modal-box.editing-mode input:focus,
+#modal-box.editing-mode select:focus,
+#modal-box.editing-mode textarea:focus,
+.active-form-container input:focus,
+.active-form-container select:focus,
+.active-form-container textarea:focus {
+    border-color: var(--primary);
+    background-color: var(--bg-card);
+    box-shadow: none;
+    transform: none;
+    outline: none;
+}
+
+/* Labels (Títulos dos campos) ficam roxos */
+#modal-box.editing-mode label,
+.active-form-container label {
+    color: var(--text-main);
+    /* MUDADO: De var(--primary) para Preto/Chumbo */
+    font-weight: 600;
+    font-size: 13px;
+}
+
+/* Ajuste específico para botões dentro do container para ficarem alinhados */
+.active-form-container .btn-secondary,
+.active-form-container .btn-primary {
+    border-radius: var(--radius-md);
+}
+
+/* --- ESTILO DAS TAGS DE ALERTA (Bloquinhos) --- */
+.input-group-append {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+.tags-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 15px;
+    min-height: 40px;
+    /* Evita pulo de layout */
+}
+
+.tag-alerta {
+    background-color: #eef2ff;
+    /* Fundo suave */
+    color: var(--primary);
+    border: 1px solid #c7d2fe;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    animation: fadeUp 0.2s;
+}
+
+.tag-alerta span {
+    pointer-events: none;
+}
+
+.btn-close-tag {
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background-color: rgba(79, 70, 229, 0.1);
+    color: var(--primary);
+    transition: all 0.2s;
+}
+
+.btn-close-tag:hover {
+    background-color: #ef4444;
+    color: white;
+}
+
+/* --- CARDS DE LEMBRETES (Estilo Bloquinho) --- */
+.tag-lembrete {
+    background-color: white;
+    border: 1px solid #e2e8f0;
+    padding: 10px 15px;
+    border-radius: var(--radius-md);
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
+    animation: fadeUp 0.2s;
+    transition: all 0.2s;
+}
+
+.tag-lembrete:hover {
+    border-color: #cbd5e1;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+}
+
+.tag-lembrete-info {
+    display: flex;
+    flex-direction: column;
+}
+
+.tag-lembrete strong {
+    font-size: 13px;
+    color: var(--text-main);
+}
+
+.tag-lembrete span {
+    font-size: 11px;
+    color: #64748b;
+}

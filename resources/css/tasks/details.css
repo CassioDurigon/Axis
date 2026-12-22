@@ -1,0 +1,53 @@
+/* -------------------------------------------
+   CORREÇÃO: Dropdown de Colaboradores (Dark Mode)
+   ------------------------------------------- */
+html[data-theme="dark"] #lista-sugestoes {
+    background-color: var(--bg-card) !important;
+    border-color: var(--border-color) !important;
+}
+
+html[data-theme="dark"] #lista-sugestoes div {
+    background-color: var(--bg-card) !important;
+    color: var(--text-main) !important;
+    border-bottom-color: var(--border-color) !important;
+}
+
+html[data-theme="dark"] #lista-sugestoes div:hover {
+    background-color: var(--bg-body) !important;
+}
+
+/* -------------------------------------------
+   CORREÇÃO: Visual do Link na Tabela
+   ------------------------------------------- */
+.tarefa-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px;
+    background: transparent;
+    color: var(--primary);
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    text-decoration: none;
+    border: 1px solid transparent;
+    transition: all 0.2s ease;
+}
+
+.tarefa-link:hover {
+    background: var(--primary-light-bg);
+    border-color: #a5b4fc;
+    transform: none;
+    box-shadow: none;
+}
+
+/* Variante para o Dark Mode do link */
+html[data-theme="dark"] .tarefa-link {
+    background: rgba(99, 102, 241, 0.15) !important;
+    color: #a5b4fc !important;
+    border-color: rgba(99, 102, 241, 0.3) !important;
+}
+
+html[data-theme="dark"] .tarefa-link:hover {
+    background: rgba(99, 102, 241, 0.25) !important;
+}

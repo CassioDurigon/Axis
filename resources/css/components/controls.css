@@ -1,0 +1,186 @@
+/* =========================================
+   4. COMPONENTES UI: CARDS, INPUTS & BOTÕES
+   ========================================= */
+.main-content-card,
+.lembrete-form-card {
+    background: var(--bg-card);
+    border-radius: var(--radius);
+    box-shadow: none;
+    border: 1px solid var(--border-color);
+    position: relative;
+    overflow: visible;
+}
+
+.lembrete-form-card {
+    padding: 40px;
+    margin-bottom: 30px;
+}
+
+#form-lembrete {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr auto;
+    gap: 20px;
+    align-items: end;
+}
+
+/* Inputs do Sistema */
+input,
+select,
+textarea {
+    width: 100%;
+    padding: 0 var(--space-3);
+    height: var(--control-height);
+    line-height: normal;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    font-family: 'Inter', sans-serif;
+    font-size: var(--text-base);
+    color: var(--text-main);
+    background: var(--bg-card);
+    box-sizing: border-box;
+}
+
+textarea {
+    height: auto;
+    min-height: 100px;
+    padding: 15px;
+    line-height: 1.5;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+    outline: none;
+    border-color: var(--primary);
+    background: var(--bg-card);
+    box-shadow: none;
+}
+
+/* Estado Desabilitado (Leitura) */
+input:disabled,
+select:disabled,
+textarea:disabled {
+    background-color: var(--bg-secondary) !important;
+    color: var(--text-muted) !important;
+    border-color: var(--border-color) !important;
+    cursor: not-allowed;
+    opacity: 1;
+}
+
+label,
+.lbl-simple {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--text-main);
+    margin-bottom: var(--space-2);
+    display: block;
+}
+
+/* Botões Gerais */
+.btn-action,
+.btn-primary,
+.btn-secondary,
+.btn-danger,
+.btn-add-lembrete {
+    border: 1px solid transparent;
+    padding: var(--space-2) var(--space-4);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 14px;
+    transition: all 0.2s;
+    min-height: var(--control-height);
+    font-family: var(--font-ui);
+}
+
+.btn-primary {
+    background: var(--primary);
+    color: var(--primary-contrast);
+}
+
+.btn-primary:hover {
+    background: var(--primary-hover);
+}
+
+.btn-secondary {
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+}
+
+.btn-secondary:hover {
+    background: var(--bg-secondary);
+    border-color: var(--text-muted);
+}
+
+.btn-danger {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.btn-danger:hover {
+    background: #fecaca;
+}
+
+.btn-add-lembrete {
+    background: var(--primary);
+    color: var(--primary-contrast);
+    width: 100%;
+    height: var(--control-height);
+}
+
+.btn-add-lembrete:hover {
+    background: var(--primary-hover);
+    box-shadow: none;
+}
+
+/* Shared states do not alter loading/disabled behavior controlled by JavaScript. */
+button { font-family: var(--font-ui); }
+button:disabled { opacity: .55; cursor: not-allowed; }
+button:disabled:hover { transform: none; }
+button:active:not(:disabled) { filter: brightness(.94); }
+button[aria-busy="true"] { cursor: progress; }
+input::placeholder, textarea::placeholder { color: var(--text-muted); opacity: 1; }
+input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: #dc2626 !important; }
+.view-section > h2, #view-tarefas > header h2 { font-size: var(--text-title); letter-spacing: -.025em; }
+html[data-theme="dark"] .tarefa-row:hover { background: var(--bg-secondary) !important; }
+html[data-theme="dark"] .grid-row.table-header { background: var(--bg-secondary) !important; color: var(--text-muted) !important; }
+/* Tags keep their user-selected background and border, with legible dark-theme text. */
+html[data-theme="dark"] .col-tag > span { color: var(--text-main) !important; }
+
+/* Botão Flutuante (Nova Tarefa) */
+.add-container {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    z-index: 90;
+}
+
+.btn-new {
+    pointer-events: auto;
+    background: var(--primary);
+    color: var(--primary-contrast);
+    border: none;
+    padding: var(--space-3) var(--space-6);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    box-shadow: var(--shadow-sm);
+    font-weight: 600;
+    font-size: 15px;
+    transition: transform 0.2s;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: var(--control-height);
+}
+
+.btn-new:hover {
+    transform: none;
+    background: var(--primary-hover);
+}

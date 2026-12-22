@@ -1,0 +1,288 @@
+const { builtPage, serveAsset, loadModules } = require('./assets.cjs');
+const { chromium } = require('playwright-core');
+const { readFileSync, existsSync } = require('node:fs');
+const { createServer } = require('node:http');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const root = path.resolve(__dirname, '..');
+const executablePath = process.env.AXIS_CHROME || ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/chromium'].find(existsSync);
+const server = createServer((req, res) => {
+    const url = new URL(req.url, 'http://localhost');
+    if (serveAsset(url, res)) return;
+    if (url.pathname.startsWith('/api/')) {
+        res.setHeader('Content-Type', 'application/json'); res.end('{}'); return;
+    }
+    const view = url.pathname.includes('perfil') ? 'perfil' : url.pathname.includes('onboarding') ? 'onboarding' : 'index';
+    const html = builtPage(readFileSync(path.join(root, 'resources/views', view + '.blade.php'), 'utf8'))
+        .replace(/\{\{.*?\}\}|@(?:if|foreach)\(.*\)|@(?:endif|else|endforeach)/g, '')
+        .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+    res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.end(html);
+});
+(async () => {
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    const origin = 'http://127.0.0.1:' + server.address().port;
+    const browser = await chromium.launch({ executablePath, headless: true });
+    try {
+        const context = await browser.newContext();
+        await context.route('**/*', route => route.request().url().startsWith(origin) ? route.continue() : route.abort());
+        const page = await context.newPage();
+        const errors = []; page.on('pageerror', error => errors.push(error.message));
+        await page.goto(origin);
+        await loadModules(page, 'app');
+        const result = await page.evaluate(async () => {
+            let calls = 0;
+            let logouts = 0;
+            AuthService.forceLogout = () => logouts++;
+            const response = (status, data) => new Response(JSON.stringify(data), { status });
+            AxisAPI.fetch = async () => { calls++; return response(200, []); };
+            await Promise.all([AgendaService.events('a', 'b'), AgendaService.events('a', 'b')]);
+            for (const code of ['GOOGLE_REAUTH_REQUIRED', 'UNAUTHORIZED']) {
+                AxisAPI.fetch = async () => response(401, { code });
+                await AgendaService.events('a', 'b').catch(() => {});
+            }
+            const sends = [];
+            const task = {id: 2, titulo: 'Antes'};
+            AppState.pendingTimeLogs.push({tarefa_id: 2, segundos: 30});
+            const record = options => sends.push([options.headers['Idempotency-Key'], options.body]);
+            AxisAPI.fetch = async (_, options) => { record(options); throw new Error('offline'); };
+            await TaskManager.update(task, false);
+            task.titulo = 'Depois';
+            const queue = [];
+            for (const status of [503, 200]) {
+                AxisAPI.fetch = async (_, options) => { record(options); return response(status, {status: status === 200 ? 'success' : 'error'}); };
+                await SyncService.retryNext();
+                queue.push(AppState.failedSyncs.length);
+            }
+            await TaskManager.update(task, false);
+            return {calls, logouts, queue, sends};
+        });
+        const { sends, ...summary } = result;
+        assert.deepEqual(summary, {calls: 1, logouts: 1, queue: [1, 0]});
+        assert.match(sends[0][0], /^[a-f0-9]{32}$/);
+        assert.deepEqual(sends[0], sends[1]);
+        assert.deepEqual(sends[1], sends[2]);
+        assert.notEqual(sends[2][0], sends[3][0]);
+        assert.equal(JSON.parse(sends[0][1]).time_logs.length, 1);
+        assert.equal(JSON.parse(sends[3][1]).time_logs.length, 0);
+        console.log('PASS: agenda, sessão e reenvio do lote original sem repetir tempos');
+        await page.evaluate(() => {
+            AxisAPI.fetch = async (url, options) => {
+                if (window.failReorder) throw new Error('offline');
+                window.lastOrder = JSON.parse(options.body).ids;
+                return {ok: true, json: async () => ({status: 'success', prioridades: Object.fromEntries(window.lastOrder.map((id, i) => [id, i + 1]))})};
+            };
+            DashboardService.load = () => {};
+            AppState.ui.filtrosAtivos = ['Pendente'];
+            AppState.tarefas = [1,2,3].map(id => ({id, titulo: 'Tarefa ' + id + ' com um título longo para verificar a quebra de linha', prioridade: id, status: 'Pendente', sou_dono: true, usuario_id: 1, meu_tempo: 0, participantes: [], tags: []}));
+            TaskUI.renderList();
+        });
+        await page.locator('#row-2 .task-move').first().click();
+        await page.waitForFunction(() => window.lastOrder?.[0] === 2);
+        assert.deepEqual(await page.evaluate(() => TaskOrder.ids()), [2,1,3]);
+        assert(await page.evaluate(() => document.querySelector('.tarefa-row .col-prioridade').lastElementChild.classList.contains('priority-position')));
+        await page.locator('#row-2 .task-drag-handle').focus(); await page.keyboard.press('ArrowDown');
+        await page.waitForFunction(() => TaskOrder.ids()[0] === 1);
+        // Pointer drag uses the real hit testing and event handlers.
+        const from = await page.locator('#row-3 .task-drag-handle').boundingBox();
+        const target = await page.locator('#row-1').boundingBox();
+        await page.mouse.move(from.x + 10, from.y + 10); await page.mouse.down();
+        await page.mouse.move(target.x + 100, target.y + 3, {steps: 8}); await page.mouse.up();
+        await page.waitForFunction(() => TaskOrder.ids()[0] === 3);
+        await page.evaluate(() => { window.failReorder = true; });
+        await page.locator('#row-3 .task-move').last().click();
+        await page.waitForFunction(() => !TaskOrder.busy);
+        assert.deepEqual(await page.evaluate(() => TaskOrder.ids()), [3,1,2]);
+        console.log('PASS: buttons, keyboard, pointer drag, failed save preserves order');
+        await page.evaluate(() => {
+            window.failReorder = false;
+            AppState.tarefas.push({...AppState.tarefas[0], id: 4, status: 'Concluída', prioridade: 1});
+            AppState.tarefas.push({...AppState.tarefas[0], id: 5, status: 'Aguardando terceiro', prioridade: 281});
+            AppState.ui.filtrosAtivos = ['Pendente', 'Concluída'];
+            TaskUI.renderList();
+            AxisAPI.fetch = async (url, options) => {
+                window.lastOrder = JSON.parse(options.body).ids;
+                return {ok: true, json: async () => ({status:'success', prioridades:{1:1,3:2,2:3,5:4}})};
+            };
+        });
+        assert.equal(await page.locator('#row-4 .task-drag-handle').count(), 0);
+        assert.equal(await page.locator('#row-4 .priority-position').textContent(), '-');
+        assert.deepEqual(await page.evaluate(() => TaskOrder.ids()), [3,1,2]);
+        await page.locator('#row-3 .task-move').last().click();
+        await page.waitForFunction(() => !TaskOrder.busy);
+        assert.deepEqual(await page.evaluate(() => window.lastOrder), [1,3,2]);
+        assert.equal(await page.evaluate(() => AppState.tarefas.find(t => t.id === 5).prioridade), 4);
+        assert.deepEqual(await page.evaluate(() => TaskOrder.ids()), [1,3,2]);
+        await page.evaluate(() => {
+            AppState.tarefas = AppState.tarefas.filter(t => t.id <= 3);
+            AppState.ui.filtrosAtivos = ['Pendente'];
+            TaskUI.renderList();
+        });
+        console.log('PASS: completed tasks visible but excluded from movement; server updates hidden active priorities');
+        await page.evaluate(async () => {
+            AppState.tarefas.push({...AppState.tarefas[0], id: undefined, idTemp: 123, prioridade: 1});
+            TaskUI.renderList();
+            if (!TaskOrder.ids().includes(0)) throw new Error('Unsaved task must block reorder');
+            AxisAPI.fetch = async () => ({ok:true, text:async () => JSON.stringify({
+                status:'success', novos_ids:[{temp:123,real:6}], prioridades:{6:1,1:2,3:3,2:4}
+            })});
+            const response = await SyncService.syncNow({novas:[]});
+            if (!response.ok) throw new Error('Sync failed');
+        });
+        assert.deepEqual(await page.evaluate(() => TaskOrder.ids()), [6,1,3,2]);
+        assert.equal(await page.evaluate(() => AppState.tarefas.find(t => t.id === 6).idTemp), undefined);
+        await page.evaluate(() => {
+            AppState.tarefas = AppState.tarefas.filter(t => t.id !== 6);
+            TaskUI.renderList();
+        });
+        console.log('PASS: sync maps new ID before applying authoritative priorities');
+        await page.evaluate(async () => {
+            const originalFetch = window.fetch;
+            const tasks = AppState.tarefas.map(t => ({...t, prioridade:1, prioridade_exibicao: t.id === 2 ? 1 : t.id === 3 ? 2 : 3}));
+            window.fetch = async () => ({ok:true, text:async () => JSON.stringify({tarefas:tasks,user_tags:[]})});
+            try { await SyncService.fetchRemote(); } finally { window.fetch = originalFetch; }
+        });
+        assert.deepEqual(await page.evaluate(() => TaskOrder.ids()), [2,3,1]);
+        assert.deepEqual(await page.evaluate(() => AppState.tarefas.map(t => t.prioridade).sort()), [1,2,3]);
+        console.log('PASS: periodic refresh keeps personal priorities instead of legacy duplicates');
+        await page.evaluate(() => {
+            window.beforeStatusTasks = AppState.tarefas;
+            AppState.statuses = [{nome:'Triagem',fechado:false},{nome:'Cancelada',fechado:false}];
+            const ownerStatuses = [{nome:'Concluída',fechado:false,cor:'rosa'},{nome:'Cancelada',fechado:true,cor:'roxo'}];
+            AppState.tarefas = [
+                {...AppState.tarefas[0],id:21,status:'Concluída',status_disponiveis:ownerStatuses},
+                {...AppState.tarefas[0],id:22,status:'Cancelada',status_disponiveis:ownerStatuses}
+            ];
+            AppState.ui.filtrosAtivos = ['Concluída','Cancelada'];
+            TaskUI.renderList();
+            ModalUI.openCreate();
+        });
+        assert.deepEqual(await page.locator('#task-status option').allTextContents(), ['Triagem','Cancelada']);
+        await page.evaluate(() => { ModalUI.close(); StatusCatalog.select(AppState.tarefas[0]); });
+        assert.deepEqual(await page.locator('#task-status option').allTextContents(), ['Concluída','Cancelada']);
+        assert.deepEqual(await page.evaluate(() => TaskOrder.ids()), [21]);
+        assert.equal(await page.locator('#row-22 .priority-position').textContent(), '-');
+        assert.equal(await page.locator('#row-22 .task-drag-handle').count(), 0);
+        assert.equal(await page.locator('#row-21 .task-drag-handle').count(), 1);
+        for (const theme of ['light','dark']) {
+            await page.evaluate(theme => document.documentElement.dataset.theme=theme,theme);
+            assert.equal(await page.locator('#row-21 .status-badge').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(252, 231, 243)');
+            assert.equal(await page.locator('#row-22 .status-badge').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(237, 233, 254)');
+        }
+        await page.evaluate(() => {
+            AppState.tarefas = window.beforeStatusTasks; AppState.statuses = null;
+            AppState.ui.filtrosAtivos = ['Pendente']; TaskUI.renderList();
+        });
+        console.log('PASS: shared tasks use owner catalog and closed flag, independent of names');
+        for (const width of [320, 390, 768, 1280]) {
+            await page.setViewportSize({width, height: 850});
+            for (const theme of ['light','dark']) {
+                await page.evaluate(theme => document.documentElement.dataset.theme = theme, theme);
+                assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'task overflow ' + width + theme);
+                await page.evaluate(() => ModalUI.openCreate());
+                assert.equal(await page.locator('#task-prioridade').inputValue(), '1');
+                assert.equal(await page.locator('#priority-help').count(), 0);
+                assert(Math.abs(await page.locator('#task-descricao').evaluate(el => el.getBoundingClientRect().height) - 150) < 0.01);
+                assert(await page.evaluate(() => document.getElementById('modal-box').getBoundingClientRect().right <= innerWidth), 'modal overflow');
+                await page.evaluate(() => ModalUI.close());
+                await page.evaluate(() => window.trocarAba('dashboard'));
+                assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'dashboard overflow');
+                await page.evaluate(() => { AppState.ui.agendaCarregada = true; window.trocarAba('agenda'); });
+                assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'agenda overflow');
+                await page.evaluate(() => window.trocarAba('tarefas'));
+            }
+        }
+        console.log('PASS: tasks, modal, dashboard and agenda fit 320/390/768/1280 in both themes');
+        await page.setViewportSize({width:390,height:850});
+        await page.evaluate(() => document.documentElement.dataset.theme = 'light');
+        await page.waitForTimeout(450);
+        if (process.env.AXIS_SCREENSHOTS) await page.screenshot({path:path.join(__dirname,'mobile-review.png'),fullPage:true});
+        await page.evaluate(() => { initial.axisTourPending = true; window.failReorder = false; AxisAPI.fetch = async () => ({ok:true}); });
+        await page.evaluate(() => startTour());
+        assert(await page.locator('.axis-tour').isVisible());
+        for (let i=0;i<6;i++) await page.getByRole('button',{name:'Próximo',exact:true}).click();
+        await page.getByRole('button',{name:'Começar a usar',exact:true}).click();
+        await page.waitForFunction(() => !document.querySelector('.axis-tour'));
+        console.log('PASS: first-login guide, seven steps and completion');
+        for (const view of ['perfil','onboarding']) {
+            await page.goto(origin + '/' + view);
+            await loadModules(page, 'schedule');
+            await page.evaluate(() => {
+                window.editor = new AxisSchedule(document.getElementById('container-horarios'), [{dia_semana:1,horario_inicio:'08:00',horario_fim:'12:00'},{dia_semana:1,horario_inicio:'13:00',horario_fim:'18:00'}], {compact: !!document.getElementById('form-perfil-lista')});
+            });
+            for (const width of [320,390,768]) {
+                await page.setViewportSize({width,height:850});
+                assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), view + ' overflow ' + width);
+            }
+            if (view === 'perfil') {
+                assert.equal(await page.locator('.schedule-day-compact[open]').count(), 0);
+                assert.equal(await page.locator('[data-day="1"] .schedule-preview').textContent(), '08:00–12:00 · 13:00–18:00');
+                await page.locator('[data-day="1"] summary').click();
+            }
+            await page.locator('[data-day="1"] .schedule-copy').click();
+            await page.locator('.schedule-copy-picker input[value="2"]').check();
+            await page.getByRole('button',{name:'Aplicar',exact:true}).click();
+            assert.equal(await page.evaluate(() => editor.getValue().length),4);
+            if (view === 'perfil') assert.equal(await page.locator('[data-day="2"] .schedule-preview').textContent(), '08:00–12:00 · 13:00–18:00');
+            assert(await page.evaluate(() => {
+                editor.add(document.querySelector('[data-day="1"]'), {horario_inicio:'11:00',horario_fim:'14:00'});
+                try {editor.getValue();return false;} catch (_) {return true;}
+            }));
+            console.log('PASS: ' + view + ' responsive editor, copy, split shifts, overlap validation');
+            if (view === 'perfil') {
+                await loadModules(page, 'profile');
+                await page.evaluate(() => {
+                    profile.statuses = [{id:1,nome:'Revisão',fechado:false,em_uso:true},{id:2,nome:'<svg onload=alert(1)>',fechado:true,em_uso:false}];
+                    renderizarStatusPerfil();
+                });
+                assert(await page.locator('.status-config-row').first().locator('.status-remove').isDisabled());
+                assert.equal(await page.locator('#container-status-perfil svg').count(), 0);
+                await page.locator('.status-config-row').last().locator('.status-remove').click();
+                assert.equal(await page.locator('.status-config-row').count(), 1);
+                await page.getByRole('button',{name:'+ Adicionar status',exact:true}).click();
+                const name = page.locator('.status-config-row').last().locator('input[type=text]');
+                await name.fill('😀'.repeat(50));
+                assert(await name.evaluate(el => el.checkValidity()));
+                await name.fill('x'.repeat(51));
+                assert.equal(await name.evaluate(el => el.checkValidity()), false);
+                await name.fill('x'.repeat(50));
+                await page.locator('.status-config-row').last().locator('input[type=checkbox]').check();
+                assert.equal(await page.evaluate(() => profile.statuses[1].fechado), true);
+                await page.locator('.status-color-select').last().selectOption('rosa');
+                assert.equal(await page.evaluate(() => profile.statuses[1].cor),'rosa');
+                assert(await page.locator('.status-move').first().isDisabled());
+                assert(await page.locator('.status-move').last().isDisabled());
+                await page.getByRole('button',{name:'Descer status Revisão',exact:true}).click();
+                assert.equal(await page.evaluate(() => profile.statuses[1].nome), 'Revisão');
+                assert.equal(await page.evaluate(() => profile.statuses[0].fechado), true);
+                assert.equal(await page.evaluate(() => profile.statuses[0].cor),'rosa');
+                assert.equal(await page.evaluate(() => profile.statuses[1].id), 1);
+                await page.getByRole('button',{name:'Subir status Revisão',exact:true}).focus();
+                await page.keyboard.press('Enter');
+                assert.equal(await page.evaluate(() => profile.statuses[0].nome), 'Revisão');
+                for (const width of [320,390,768,1280]) {
+                    await page.setViewportSize({width,height:850});
+                    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'status profile overflow '+width);
+                }
+                await page.evaluate(async () => {
+                    window.alert = text => window.statusAlert = text;
+                    profile.scheduleEditor = {getValue:()=>[]};
+                    AxisAPI.fetch = async (url,opts) => {
+                        window.savedStatusPayload = JSON.parse(opts.body);
+                        return {json:async()=>({status:'error',message:'Este status está em uso por tarefas e não pode ser excluído.'})};
+                    };
+                    salvarPerfil({preventDefault(){}});
+                });
+                await page.waitForFunction(() => window.statusAlert);
+                assert.match(await page.evaluate(() => window.statusAlert), /em uso/);
+                assert.equal(await page.evaluate(() => window.savedStatusPayload.statuses[1].fechado), true);
+                assert.equal(await page.evaluate(() => window.savedStatusPayload.statuses[1].cor),'rosa');
+                console.log('PASS: status profile edits, used deletion disabled, Unicode limit, XSS, closed flag, API error and responsive layouts');
+                await page.setViewportSize({width:390,height:850});
+                if (process.env.AXIS_SCREENSHOTS) await page.screenshot({path:path.join(__dirname,'profile-review.png'),fullPage:true});
+            }
+        }
+        // The deliberate DOMContentLoaded replay above initializes legacy app services;
+        // network services are mocked by this harness, not backend integration.
+        assert.deepEqual(errors, [], 'no browser exceptions');
+    } finally { await browser.close(); server.close(); }
+})().catch(error => { console.error(error); server.close(); process.exitCode = 1; });

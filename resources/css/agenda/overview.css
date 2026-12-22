@@ -1,0 +1,295 @@
+/* =========================================
+   14. AGENDA DASHBOARD (AJUSTE ALTURA DINÂMICA)
+   ========================================= */
+
+.agenda-dashboard-grid {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    gap: 10px;
+    /* Reduzido de 20px para 10px (mais junto) */
+    align-items: start;
+    height: calc(100vh - 240px);
+    min-height: 450px;
+    /* Reduzido mín */
+
+    overflow-y: auto;
+    overflow: hidden;
+}
+
+@media (max-width: 1100px) {
+    .agenda-dashboard-grid {
+        grid-template-columns: 1fr;
+        height: auto;
+    }
+}
+
+/* --- COLUNA ESQUERDA --- */
+.agenda-today-column {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+
+
+    overflow-y: auto !important;
+    max-width: 100%;
+}
+
+.agenda-list-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+    padding: 2px 5px;
+    flex-grow: 1;
+}
+
+.evento-card-compact {
+    background: var(--bg-card);
+    border-radius: var(--radius-md);
+    padding: 12px 15px;
+    border: 1px solid var(--border-color);
+    box-shadow: none;
+    transition: all 0.2s ease;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+}
+
+.evento-card-compact:hover {
+    transform: none;
+    border-color: var(--event-color);
+    box-shadow: none;
+    z-index: 10;
+}
+
+.evento-card-compact.encerrado:hover {
+    border-color: #cbd5e1;
+    /* Borda externa cinza */
+
+    /* [CORREÇÃO] A faixa esquerda é feita por essa sombra interna.
+       Mudamos de var(--event-color) para #cbd5e1 (cinza) */
+    box-shadow: none;
+}
+
+/* Força a borda esquerda cinza (caso não esteja em hover) */
+.evento-card-compact.encerrado {
+    border-left-color: #cbd5e1 !important;
+}
+
+/* Badge Encerrado */
+.badge-encerrado {
+    font-size: 10px;
+    background: #e2e8f0;
+    color: #64748b;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-weight: 600;
+    display: inline-block;
+}
+
+/* --- COLUNA DIREITA (CALENDÁRIO) --- */
+.agenda-calendar-column {
+    background: var(--bg-card);
+    border-radius: var(--radius);
+    padding: 15px;
+    box-shadow: none;
+    border: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    position: relative;
+
+
+    overflow-y: auto !important;
+    max-width: 100%;
+}
+
+.calendar-grid-header {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    text-align: center;
+    font-weight: 600;
+    color: var(--text-muted);
+    font-size: 11px;
+    text-transform: uppercase;
+    padding-bottom: 8px;
+    margin-bottom: 0;
+    border-bottom: 1px solid #e2e8f0;
+    flex-shrink: 0;
+    /* Cabeçalho não encolhe */
+}
+
+.calendar-grid-body {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+
+    /* [MUDANÇA CRUCIAL]
+       1fr = Tenta distribuir altura igual para preencher a tela.
+       auto = Se o conteúdo for maior que 1fr, estica a linha.
+    */
+    grid-auto-rows: minmax(1fr, auto);
+    border-left: 1px solid #e2e8f0;
+    flex-grow: 1;
+
+    /* Permite rolagem se as linhas crescerem muito */
+    overflow-y: auto;
+    height: 100%;
+    overflow-x: hidden;
+}
+
+/* Loading State */
+.loading-state-calendar {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    color: var(--text-muted);
+    font-weight: 500;
+    font-size: 14px;
+}
+
+.spinner-calendar {
+    width: 30px;
+    height: 30px;
+    border: 3px solid #e2e8f0;
+    border-top-color: var(--primary);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Célula do Dia */
+.calendar-day-cell {
+    border-right: 1px solid #e2e8f0;
+    border-bottom: 1px solid #e2e8f0;
+    background: var(--bg-card);
+    padding: 2px 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    position: relative;
+    min-width: 0;
+
+    /* Altura mínima para estética, mas cresce conforme conteúdo */
+    min-height: 80px;
+}
+
+.calendar-day-cell:hover {
+    background: var(--bg-secondary);
+    z-index: 10;
+}
+
+html[data-theme="dark"] .calendar-day-cell,
+html[data-theme="dark"] .calendar-grid-header {
+    border-color: var(--border-color);
+}
+
+.calendar-day-cell.is-today {
+    background: #ecfdf5;
+    box-shadow: inset 0 0 0 1px #10b981;
+}
+
+.calendar-day-cell.is-today .day-number {
+    color: white;
+    background: #10b981;
+    font-weight: 700;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: auto;
+    font-size: 11px;
+}
+
+.day-number {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-main);
+    margin-bottom: 2px;
+    text-align: right;
+    padding-right: 2px;
+}
+
+/* Eventos (Sem Tooltip Hover) */
+.cal-event-dot {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    color: #334155 !important;
+    font-weight: 600;
+    margin-bottom: 1px;
+    line-height: 1.4;
+    border: 1px solid transparent;
+    border-left-width: 3px;
+    position: relative;
+    display: block;
+    width: 100%;
+    cursor: pointer;
+    transition: transform 0.1s;
+}
+
+.cal-event-dot span {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+
+html[data-theme="dark"] .cal-event-dot {
+    color: var(--text-main) !important;
+}
+
+.cal-event-dot:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    z-index: 100 !important;
+}
+
+/* (Removidos estilos ::after e ::before do tooltip) */
+
+/* Controles */
+.calendar-controls {
+    display: flex;
+    align-items: center;
+    background: white;
+    padding: 2px;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    height: 28px;
+}
+
+.calendar-controls button {
+    width: 24px;
+    height: 24px;
+    border-radius: 4px;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #64748b;
+}
+
+.calendar-controls span {
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    width: 120px;
+    text-align: center;
+}
+
+body.no-scroll {
+    overflow: hidden !important;
+}

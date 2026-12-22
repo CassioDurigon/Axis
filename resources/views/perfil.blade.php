@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta charset="UTF-8">
+    <script src="{{ Vite::asset('resources/js/theme.js') }}"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meu Perfil - Axis</title>
+    <meta name="excluir-conta-csrf" content="{{ csrf_token() }}">
+    <link rel="icon" href="../assets/img/logo.svg">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    @vite(['resources/css/app.css', 'resources/js/perfil.js'])
+</head>
+
+<body class="no-sidebar onboarding-page profile-page">
+
+    <div class="blob-onboarding blob-one"></div>
+    <div class="blob-onboarding blob-two"></div>
+
+    <header class="top-header">
+        <div class="brand-wrapper">
+            <img src="../assets/img/logo.svg" width="32" height="32" alt="Logo">
+            <a href="index.php" class="brand-name">Axis</a>
+            <a href="index.php?tour=1" class="btn-header-rounded profile-tour">Conheça o Axis</a>
+        </div>
+        <div class="header-actions">
+            <a href="index.php" class="btn-header-rounded">
+                <i class="fa-solid fa-arrow-left"></i>
+                Voltar
+            </a>
+            <button type="submit" form="form-perfil-lista" id="salvar-perfil" class="btn-new profile-save">Salvar Alterações</button>
+        </div>
+    </header>
+
+    <main>
+        <form id="form-perfil-lista">
+
+            <div class="active-form-container">
+
+                <h2 class="mb-30">Editar Perfil</h2>
+
+                <div class="mb-30">
+                    <label class="lbl-simple required">Nome de Exibição</label>
+                    <input type="text" id="p-nome" required placeholder="Seu nome visível">
+                </div>
+
+                <hr>
+
+                <div class="mb-30">
+                    <div class="flex-between mb-15">
+                        <h3 class="ui-profile-heading">Lembretes Recorrentes</h3>
+                        <p class="profile-section-help">Crie alertas para beber água, alongar, etc.
+                        </p>
+                    </div>
+
+                    <div class="reminder-editor">
+                        <div>
+                            <label class="ui-tiny-text lbl-simple">Título</label>
+                            <input type="text" id="temp-lembrete-titulo" placeholder="Ex: Beber água">
+                        </div>
+                        <div>
+                            <label class="ui-tiny-text lbl-simple">Frequência</label>
+                            <input type="number" id="temp-lembrete-valor" value="30" min="1">
+                        </div>
+                        <div>
+                            <label class="ui-tiny-text lbl-simple">Unidade</label>
+                            <select id="temp-lembrete-tipo">
+                                <option value="minutos">Minutos</option>
+                                <option value="horas">Horas</option>
+                                <option value="dias">Dias de expediente</option>
+                            </select>
+                        </div>
+                        <button type="button" class="btn-secondary" data-action="adicionar-lembrete-card">
+                            + Adicionar
+                        </button>
+                    </div>
+
+                    <p class="ui-small-muted">Em dias, a contagem começa no próximo dia com expediente. Dois turnos contam como um dia. O aviso aparece com o Axis aberto durante um turno, com notificações permitidas.</p>
+                    <div id="container-lembretes-cards" class="ui-spaced-section tags-container"></div>
+                </div>
+
+                <hr>
+
+                <div class="mb-30">
+                    <div class="flex-between mb-15">
+                        <h3 class="ui-profile-heading">Minhas Tags</h3>
+                        <p class="profile-section-help">Crie categorias para suas tarefas.</p>
+                    </div>
+
+                    <div class="tags-creation-box">
+                        <div class="ui-grow-field">
+                            <label class="ui-tiny-text lbl-simple">Nome da Tag</label>
+                            <input type="text" id="temp-tag-nome" placeholder="Ex: Urgente, Design...">
+                        </div>
+
+                        <div class="ui-frequency-field">
+                            <label class="ui-tiny-text lbl-simple">Cor</label>
+                            <input type="color" id="temp-tag-cor" value="#6366f1" class="input-color-custom">
+                        </div>
+
+                        <button type="button" class="btn-secondary" data-action="adicionar-tag-perfil">
+                            + Criar
+                        </button>
+                    </div>
+
+                    <div id="container-tags-perfil" class="ui-spaced-section tags-container"></div>
+                </div>
+
+                <section class="mb-30 status-config" aria-labelledby="status-title">
+                    <div class="status-config-heading">
+                        <h3 id="status-title">Status das tarefas</h3>
+                        <button type="button" class="btn-secondary" data-action="adicionar-status-perfil">+ Adicionar status</button>
+                    </div>
+                    <div id="container-status-perfil"></div>
+                </section>
+
+                <div class="mb-30">
+                    <h3 class="ui-field-title">Notificações da Agenda</h3>
+
+                    <div class="ui-profile-fields">
+                        <div class="ui-alert-field">
+                            <label class="lbl-simple">Minutos de antecedência</label>
+                            <input type="number" id="temp-alerta-input" placeholder="Ex: 10">
+                        </div>
+                        <button type="button" class="btn-secondary" data-action="adicionar-tag-alerta">
+                            + Adicionar Tempo
+                        </button>
+                    </div>
+
+                    <div id="container-tags-alertas" class="ui-spaced-list tags-container"></div>
+                    <input type="hidden" id="p-alertas">
+                </div>
+
+                <hr>
+
+                <div class="mb-30">
+                    <h3 class="ui-status-heading">Horários de Trabalho</h3>
+                    <div id="container-horarios" class="ui-status-list mb-30"></div>
+                </div>
+            </div>
+
+        </form>
+        <section class="account-danger-zone" aria-labelledby="excluir-conta-titulo">
+            <h2 id="excluir-conta-titulo">Excluir conta</h2>
+            <p>Apague permanentemente sua conta e seus dados do Axis. Esta ação não pode ser desfeita.</p>
+            <button type="button" id="abrir-exclusao-conta" class="btn-danger">Excluir minha conta</button>
+        </section>
+    </main>
+
+    <dialog id="modal-excluir-conta" class="account-delete-dialog" aria-labelledby="confirmar-exclusao-titulo" aria-describedby="exclusao-consequencias">
+        <h2 id="confirmar-exclusao-titulo">Excluir sua conta permanentemente?</h2>
+        <div id="exclusao-consequencias">
+            <p>Serão excluídos seu perfil, horários, lembretes, tags e registros de tempo. O conteúdo e a autoria dos feedbacks enviados serão removidos.</p>
+            <p>Suas tarefas serão apagadas também para os colaboradores. Em tarefas de outras pessoas, apenas seus vínculos e dados pessoais serão removidos.</p>
+            <p>Sua conta Google e seus eventos no Google Calendar continuarão existindo. Não será possível recuperar os dados apagados do Axis.</p>
+        </div>
+        <form id="form-excluir-conta">
+            <label for="confirmacao-excluir-conta">Digite <strong>EXCLUIR</strong> para confirmar:</label>
+            <input id="confirmacao-excluir-conta" autocomplete="off" required pattern="EXCLUIR">
+            <p id="excluir-conta-erro" role="alert"></p>
+            <div class="account-delete-actions">
+                <button type="button" id="cancelar-exclusao-conta" class="btn-secondary" autofocus>Cancelar</button>
+                <button type="submit" id="confirmar-exclusao-conta" class="btn-danger" disabled>Excluir permanentemente</button>
+            </div>
+        </form>
+    </dialog>
+
+</body>
+
+</html>

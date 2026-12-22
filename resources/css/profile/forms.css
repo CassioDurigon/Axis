@@ -1,0 +1,174 @@
+/* =========================================
+   9. PÁGINAS INTERNAS (Onboarding/Perfil)
+   ========================================= */
+.onboarding-card {
+    width: 100%;
+    max-width: 600px;
+    background: var(--bg-card);
+    padding: var(--space-8);
+    border-radius: var(--radius);
+    box-shadow: none;
+    border: 1px solid var(--border-color);
+    position: relative;
+    z-index: 10;
+    margin: var(--space-6) auto;
+}
+
+.blob-onboarding {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(80px);
+    opacity: 0.08;
+    pointer-events: none;
+}
+
+.form-section-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-bottom: 8px;
+    display: block;
+}
+
+/* Wrapper dos Inputs (Onboarding) */
+.time-inputs-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    margin-top: 25px;
+}
+
+.time-inputs-wrapper>div {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+}
+
+.time-group-large {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    background: #f8fafc;
+    padding: 15px 20px;
+    border-radius: var(--radius);
+    border: 1px solid #e2e8f0;
+    width: 100%;
+    max-width: 320px;
+}
+
+.time-group-large:focus-within {
+    border-color: var(--primary);
+    background: white;
+    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.1);
+    transform: translateY(-2px);
+}
+
+.time-group-large input {
+    background: transparent;
+    border: none;
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--text-main);
+    width: auto;
+    padding: 0;
+    text-align: center;
+    height: auto;
+}
+
+.days-wrapper {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 15px;
+    margin-bottom: 30px;
+}
+
+.day-option {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    border: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #64748b;
+    font-weight: 600;
+    background: white;
+    transition: all 0.2s;
+    font-size: 13px;
+}
+
+.day-option.selected {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+    box-shadow: 0 4px 10px rgba(79, 70, 229, 0.3);
+    transform: translateY(-2px);
+}
+
+.alert-info {
+    background: #eef2ff;
+    border: 1px solid #c7d2fe;
+    color: #4338ca;
+    padding: 15px;
+    border-radius: var(--radius-md);
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    line-height: 1.5;
+    font-size: 14px;
+}
+
+.profile-page .active-form-container { max-width: 800px; margin: var(--space-6) auto; }
+.profile-page h2 { font-family: var(--font-brand); font-size: var(--text-title); }
+.profile-page hr { border: 0; border-top: 1px solid var(--border-color); margin: var(--space-6) 0; }
+.profile-section-help { font-size: var(--text-xs); color: var(--text-muted); margin: 0; }
+.reminder-editor { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: var(--space-3); align-items: end; }
+
+/* Perfil: Linhas de Horário */
+.linha-horario {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+    background: white;
+    padding: 12px;
+    border-radius: var(--radius);
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
+}
+
+.linha-horario .select-dia {
+    flex: 2;
+}
+
+.linha-horario .input-inicio,
+.linha-horario .input-fim {
+    flex: 1;
+    text-align: center;
+}
+
+.btn-remove-item {
+    width: 40px;
+    height: 50px;
+    background: #fee2e2;
+    color: #ef4444;
+    border: none;
+    border-radius: var(--radius-md);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.2s;
+}
+
+.btn-remove-item:hover {
+    background: #fecaca;
+}

@@ -1,0 +1,292 @@
+/* =========================================
+   12. BLOQUEIO DE SESSÃO (Lock Screen)
+   ========================================= */
+#session-lock-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(15, 23, 42, 0.6);
+    backdrop-filter: blur(8px);
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: fadeUp 0.3s ease-out forwards;
+}
+
+.session-lock-card {
+    background: white;
+    width: 90%;
+    max-width: 400px;
+    padding: 40px;
+    border-radius: var(--radius);
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+}
+
+.lock-icon-wrapper {
+    width: 80px;
+    height: 80px;
+    background: var(--primary-light-bg);
+    color: var(--primary);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 25px auto;
+    border: 1px solid #c7d2fe;
+}
+
+.lock-icon-wrapper svg {
+    width: 40px;
+    height: 40px;
+}
+
+.session-lock-title {
+    font-family: var(--font-brand);
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--text-main);
+    margin: 0 0 10px 0;
+}
+
+.session-lock-text {
+    font-family: 'Inter', sans-serif;
+    font-size: 15px;
+    color: var(--text-muted);
+    margin: 0 0 30px 0;
+    line-height: 1.6;
+}
+
+.btn-reconnect {
+    width: 100%;
+    justify-content: center;
+    font-size: 16px;
+    padding: 14px;
+}
+
+@keyframes pulse {
+    0% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0.7;
+    }
+
+    100% {
+        opacity: 1;
+    }
+}
+
+/* =========================================
+   ÍCONES E UTILITÁRIOS (Font Awesome)
+   ========================================= */
+
+/* Login com Google */
+.icon-google-brand {
+    font-size: 18px;
+    color: #DB4437;
+}
+
+/* Ícones de Sucesso/Alerta */
+.icon-success-lg {
+    font-size: 20px;
+    color: #10b981;
+}
+
+.icon-info-lg {
+    font-size: 20px;
+    color: #4f46e5;
+}
+
+/* Lembretes */
+.icon-lembrete-lg {
+    font-size: 24px;
+    color: var(--text-muted);
+}
+
+/* Ações de Timer */
+.icon-timer-play {
+    margin-left: 0;
+}
+
+/* Ações Gerais */
+.icon-trash {
+    font-size: 16px;
+}
+
+.icon-sort-inactive {
+    opacity: 0.3;
+}
+
+.icon-link-external {
+    font-size: 10px;
+    margin-left: 4px;
+}
+
+/* =========================================
+    13. MODAL DE ATUALIZAÇÃO (Estilo Lock Screen)
+   ========================================= */
+
+/* Fundo escuro com Blur (Igual ao Session Lock) */
+.update-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(15, 23, 42, 0.75);
+    /* Um pouco mais escuro para foco total */
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    z-index: 10000;
+    /* Z-index máximo para ficar acima de tudo */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: fadeIn 0.3s ease-out;
+}
+
+/* Ocultar quando não necessário */
+.update-overlay.hidden {
+    display: none;
+}
+
+/* Cartão Central (Cópia do session-lock-card) */
+.update-card {
+    background: white;
+    width: 95%;
+    max-width: 500px;
+    padding: 40px;
+    border-radius: var(--radius);
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    text-align: center;
+    position: relative;
+    animation: fadeUp 0.4s ease-out;
+}
+
+/* Ícone Redondo Grande */
+.update-icon-wrapper {
+    width: 80px;
+    height: 80px;
+    background: #eef2ff;
+    color: var(--primary);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 25px auto;
+    border: 1px solid #c7d2fe;
+    font-size: 32px;
+}
+
+/* Tipografia (Poppins + Inter) */
+.update-title {
+    font-family: var(--font-brand);
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--text-main);
+    margin: 0 0 10px 0;
+}
+
+.update-text {
+    font-family: 'Inter', sans-serif;
+    font-size: 15px;
+    color: var(--text-muted);
+    margin: 0 0 30px 0;
+    line-height: 1.6;
+}
+
+/* Botão Grande */
+.btn-update-large {
+    width: 100%;
+    height: 50px;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    box-shadow: 0 4px 15px rgba(79, 70, 229, 0.3);
+    transition: transform 0.2s, background-color 0.2s;
+}
+
+.btn-update-large:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(79, 70, 229, 0.4);
+}
+
+/* Animação suave de entrada */
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes fadeUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.update-notes-container {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 25px 0;
+    text-align: left;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: var(--radius-md);
+    max-height: 300px;
+    overflow-y: auto;
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.02);
+}
+
+.update-notes-container li {
+    padding: 12px 15px;
+    font-size: 14px;
+    color: #475569;
+    border-bottom: 1px solid #f1f5f9;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    line-height: 1.6;
+}
+
+.update-notes-container li:last-child {
+    border-bottom: none;
+}
+
+.update-notes-container li::before {
+    content: '\f058';
+    font-family: 'Font Awesome 6 Free';
+    font-weight: 900;
+    color: var(--primary);
+    font-size: 14px;
+    margin-top: 1px;
+}
+
+.update-notes-container::-webkit-scrollbar {
+    width: 6px;
+}
+
+.update-notes-container::-webkit-scrollbar-thumb {
+    background-color: #cbd5e1;
+    border-radius: var(--radius-md);
+}

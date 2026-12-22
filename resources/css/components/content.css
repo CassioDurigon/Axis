@@ -1,0 +1,34 @@
+.summary-empty { text-align:center; padding:10px 0; }
+.truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.deadline-empty { text-align:center; color:var(--text-muted); padding:20px; font-size:13px; }
+.deadline-header { display:flex; align-items:center; }
+.deadline-status { width:auto; font-size:10px; }
+.tasks-empty { text-align:center; padding:60px 20px; color:#64748b; }
+.task-tag { padding:2px 8px; border-radius:6px; font-size:11px; font-weight:600; border:1px solid; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:90px; display:inline-block; vertical-align:middle; }
+.tag-count { font-size:10px; color:var(--text-muted); margin-left:4px; vertical-align:middle; }
+.filter-empty { font-size:11px; color:var(--text-muted); padding:0 5px; }
+.tags-empty { font-size:12px; color:var(--text-muted); }
+.permission-banner { background:#eff6ff; color:#1e40af; padding:12px; border-radius:8px; font-size:13px; margin-bottom:15px; border:1px solid #dbeafe; display:none; line-height: 1.4; }
+.owner-label { opacity:0.7;margin-left:2px; }
+.remove-member { cursor:pointer;margin-left:5px;color:#ef4444;font-weight:bold; }
+.agenda-error { text-align:center; padding:10px; color:#ef4444; font-size:12px; }
+.agenda-empty { color:var(--text-muted); margin:0; font-size:13px; }
+.calendar-link { margin-top:10px; font-size:11px; }
+.event-heading { display:flex; justify-content:space-between; align-items:start; margin-bottom:4px; }
+.event-source { font-size:11px; color:var(--text-muted); margin-top:4px; }
+.event-label { font-size:11px; padding:2px 8px; border-radius:4px; font-weight:600; border:1px solid; }
+.event-state { font-size:10px; width:auto; padding:2px 8px; }
+.calendar-error { grid-column: 1/-1; padding:20px; }
+.history-period { font-size:12px; color:var(--text-muted); margin-bottom:15px; text-align:center; }
+.history-empty { text-align:center; padding:20px; color:#64748b; }
+.suggestion-item { padding:10px; cursor:pointer; border-bottom:1px solid var(--border-color); display:flex; align-items:center; gap:10px; background:var(--bg-card); color:var(--text-main); }
+.suggestion-name { font-size:13px; font-weight:500; }
+.profile-tag-info { flex-direction:row; align-items:center; gap:10px; }
+.profile-tag-swatch { width:16px; height:16px; border-radius:4px; }
+.status-readonly { cursor: default; opacity: 0.8; }
+.suggestion-item:hover { background: var(--bg-secondary); }
+.permission-banner i { margin-right: 5px; }
+#user-status-icon { margin-left: 8px; font-size: 16px; cursor: help; }
+#user-status-icon[data-status="sleeping"] { opacity: 0.7; }
+.btn-close-tag .remove-icon { font-size: 10px; }
+.btn-close-tag .remove-icon.fa-trash-can { font-size: 12px; }

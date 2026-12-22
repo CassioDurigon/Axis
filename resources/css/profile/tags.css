@@ -1,0 +1,37 @@
+/* =========================================
+   18. GESTÃO DE TAGS (PERFIL)
+   ========================================= */
+
+/* Tag creation shares the profile surface. */
+.tags-creation-box {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+    background: transparent;
+    padding: var(--space-3) 0;
+    border-radius: 0;
+    border: 0;
+}
+
+/* Input de Cor Personalizado (Estilo "Bolinha/Quadrado Arredondado") */
+.input-color-custom {
+    height: 40px;
+    width: 100%;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    padding: 0;
+    min-width: 50px;
+}
+
+/* Hacks para customizar a aparência nativa do input color (Webkit/Blink) */
+.input-color-custom::-webkit-color-swatch-wrapper {
+    padding: 0;
+}
+
+.input-color-custom::-webkit-color-swatch {
+    border: none;
+    border-radius: var(--radius-md);
+    /* O arredondamento acontece aqui */
+    border: 1px solid #cbd5e1;
+}
