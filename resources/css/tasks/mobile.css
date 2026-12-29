@@ -1,51 +1,5 @@
-/* Mobile cards (tabela -> card) */
-@media (max-width: 768px) {
-    .table-header {
-        display: none !important;
-    }
-
-    #lista-tarefas {
-        display: grid;
-        gap: 10px;
-    }
-
-    .tarefa-row {
-        display: grid !important;
-        grid-template-columns: 1fr 1fr;
-        gap: 8px 10px;
-        padding: 12px;
-        border: 1px solid #e2e8f0;
-        border-radius: var(--radius-md);
-        background: #fff;
-    }
-
-    .tarefa-row>div {
-        min-width: 0;
-    }
-
-    .col-nome {
-        grid-column: 1 / -1;
-        font-weight: 700;
-    }
-
-    .col-link,
-    .col-status,
-    .col-prazo,
-    .col-participantes,
-    .col-timer,
-    .col-prioridade,
-    .col-tag {
-        justify-content: flex-start;
-        text-align: left;
-    }
-}
-
-
-
-
 html[data-theme="dark"] .top-header,
 html[data-theme="dark"] aside,
-html[data-theme="dark"] .main-content-card,
 html[data-theme="dark"] .agenda-calendar-column,
 html[data-theme="dark"] .evento-card-compact,
 html[data-theme="dark"] #modal-box,
@@ -55,7 +9,6 @@ html[data-theme="dark"] .profile-dropdown-menu {
     color: var(--text-main) !important;
 }
 
-html[data-theme="dark"] .grid-row,
 html[data-theme="dark"] .tarefa-row,
 html[data-theme="dark"] .calendar-day-cell,
 html[data-theme="dark"] .filter-popover,
@@ -84,7 +37,6 @@ html[data-theme="dark"] .section-title {
 }
 
 
-html[data-theme="dark"] .main-content-card,
 html[data-theme="dark"] .profile-card,
 html[data-theme="dark"] .dashboard-card,
 html[data-theme="dark"] .kpi-card,
@@ -132,4 +84,53 @@ html[data-theme="dark"] .policy-container {
 .btn-timer .fa-play,
 .icon-timer-play {
     transform: translateX(1.5px);
+}
+
+#view-tarefas { container-type: inline-size; }
+
+@container (width < 950px) {
+    .main-content-card { padding: 0; background: transparent; border: 0; box-shadow: none; overflow: visible; min-width: 0; }
+    .table-header {
+        display: flex;
+        padding: 0;
+        margin-bottom: 12px;
+        gap: 8px;
+        border: 0;
+        background: transparent;
+    }
+    .table-header > :not(.sortable) { display: none; }
+    .table-header .sortable {
+        flex: 0 1 auto;
+        min-height: 44px;
+        padding: 0 10px;
+        font-size: 12px;
+        background: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-md);
+    }
+    .table-header .active { border-color: currentColor; }
+    #lista-tarefas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px; width: 100%; margin: 0; padding: 0; }
+    #lista-tarefas .tarefa-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); grid-template-areas: "title title" "status tags" "timer deadline" "team link" "order order"; gap: 10px; padding: var(--space-4); margin: 0; min-width: 0; width: 100%; border: 1px solid var(--border-color,#d6d9e3); border-radius: var(--radius-md); background: var(--bg-card,#fff); box-sizing: border-box; }
+    #lista-tarefas .tarefa-row>div { display: flex; min-width: 0; width: auto; padding: 0; justify-content: flex-start; text-align: left; }
+    #lista-tarefas .tarefa-row .col-prioridade { grid-area: order; gap: 8px; border-top: 1px solid var(--border-color); padding-top: 10px; }
+    #lista-tarefas .priority-position { order: -1; margin: 0 auto 0 0; }
+    .priority-position::before { content: 'Prioridade '; color: var(--text-muted); }
+    #lista-tarefas :is(.task-drag-handle, .task-move) { min-width: 44px; height: 44px; background: #8b80ed12; }
+    #lista-tarefas .task-order-arrows { flex-direction: row; }
+    #lista-tarefas .task-order-arrows .task-move+ .task-move { border-top: 0; border-left: 1px solid var(--border-color); }
+    #lista-tarefas .col-nome { grid-area: title; white-space: normal; overflow-wrap: anywhere; font-size: 16px; font-weight: 700; line-height: 1.45; }
+    #lista-tarefas .col-status { grid-area: status; }
+    #lista-tarefas .col-timer { grid-area: timer; flex-wrap: wrap; gap: 8px; }
+    #lista-tarefas .col-prazo { grid-area: deadline; flex-wrap: wrap; gap: 4px; font-size: 12px; }
+    #lista-tarefas .col-prazo::before { content: 'Prazo'; width: 100%; color: var(--text-muted); font-size: 11px; }
+    #lista-tarefas .col-tag { grid-area: tags; align-items: center; flex-wrap: wrap; }
+    #lista-tarefas .col-participantes { grid-area: team; }
+    #lista-tarefas .col-link { grid-area: link; }
+    #lista-tarefas .col-link:has(>.link-placeholder),
+    #lista-tarefas .col-tag:has(>.link-placeholder),
+    #lista-tarefas .col-participantes:has(>.avatar-stack:empty) { display: none; }
+    .col-status .status-badge { min-height: 44px; padding: 4px 8px; }
+    .custom-select-wrapper { max-width: 100%; }
+    .btn-timer { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+    #lista-tarefas .tarefa-row :is(.col-link, .col-tag, .col-prazo) { justify-content: flex-end; text-align: right; }
 }

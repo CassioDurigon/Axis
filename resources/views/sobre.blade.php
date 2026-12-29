@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600;700&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
@@ -26,19 +26,19 @@
         <div class="brand-wrapper">
             <img src="../assets/img/logo.svg" width="32" height="32" alt="Logo">
             <a href="index.php" class="brand-name">Axis</a>
-            <a href="index.php?tour=1" class="btn-header-rounded profile-tour">Conheça o Axis</a>
+            <a href="index.php?tour=1" class="btn-header-rounded profile-tour" aria-label="Conheça o Axis"><i class="fa-regular fa-circle-question" aria-hidden="true"></i><span>Conheça o Axis</span></a>
         </div>
         <div class="header-actions">
-            <a href="index.php" class="btn-header-rounded">
+            <a href="index.php" class="btn-header-rounded" aria-label="Voltar ao início">
                 <i class="fa-solid fa-arrow-left"></i>
-                Voltar ao Início
+                <span>Voltar ao início</span>
             </a>
         </div>
     </header>
 
     <main class="centered-layout">
         <div class="content-simple-layout">
-            <h2 class="about-title">Sobre o Sistema</h2>
+            <h2 class="view-title"><img src="../assets/img/horizonte.svg" alt="">Sobre o Axis</h2>
             <p class="about-text">
                 O nome <strong>Axis</strong> vem da mecânica. Em um sistema de engrenagens, o eixo é a peça central que
                 sustenta a rotação e transmite a força. Da mesma forma, este sistema atua como o ponto central de

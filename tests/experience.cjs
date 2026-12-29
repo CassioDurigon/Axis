@@ -93,6 +93,37 @@ const server = createServer((req, res) => {
             AppState.tarefas = [1,2,3].map(id => ({id, titulo: 'Tarefa ' + id + ' com um título longo para verificar a quebra de linha', prioridade: id, status: 'Pendente', sou_dono: true, usuario_id: 1, meu_tempo: 0, participantes: [], tags: []}));
             TaskUI.renderList();
         });
+        assert.equal(await page.locator('#task-count').textContent(), '3');
+        await page.evaluate(() => { AppState.ui.termoBusca = 'inexistente'; TaskUI.renderList(); });
+        assert.equal(await page.locator('#task-count').textContent(), '0');
+        assert.match(await page.locator('.tasks-empty').textContent(), /ajuste os filtros/);
+        const emptyMessage = await page.evaluate(() => {
+            const saved = AppState.tarefas;
+            AppState.ui.termoBusca = '';
+            AppState.tarefas = [];
+            TaskUI.renderList();
+            const message = document.querySelector('.tasks-empty').textContent;
+            AppState.tarefas = saved;
+            TaskUI.renderList();
+            return message;
+        });
+        assert.match(emptyMessage, /primeira tarefa/);
+        await page.evaluate(() => {
+            const task = AppState.tarefas[0];
+            task.data_prazo = Utils.formatDateISO(new Date(Date.now() - 60000));
+            TaskUI.renderList();
+            DashboardUI.render({});
+        });
+        assert.equal(await page.locator('#row-1 .prazo-vencido').count(), 1);
+        assert.equal(await page.locator('.deadline-info .text-danger').textContent(), 'Prazo vencido');
+        const statusButton = page.locator('#row-1 button.status-badge');
+        await statusButton.press('Enter');
+        assert.equal(await statusButton.getAttribute('aria-expanded'), 'true');
+        assert(await page.locator('.status-floating button:focus').count());
+        await page.keyboard.press('Escape');
+        assert.equal(await statusButton.getAttribute('aria-expanded'), 'false');
+        assert(await statusButton.evaluate(el => el === document.activeElement));
+        console.log('PASS: contagem, lista vazia, busca sem resultados e status por teclado');
         await page.locator('#row-2 .task-move').first().click();
         await page.waitForFunction(() => window.lastOrder?.[0] === 2);
         assert.deepEqual(await page.evaluate(() => TaskOrder.ids()), [2,1,3]);
@@ -190,11 +221,13 @@ const server = createServer((req, res) => {
             AppState.ui.filtrosAtivos = ['Pendente']; TaskUI.renderList();
         });
         console.log('PASS: shared tasks use owner catalog and closed flag, independent of names');
-        for (const width of [320, 390, 768, 1280]) {
+        for (const width of [320, 390, 768, 1024, 1280]) {
             await page.setViewportSize({width, height: 850});
             for (const theme of ['light','dark']) {
                 await page.evaluate(theme => document.documentElement.dataset.theme = theme, theme);
                 assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'task overflow ' + width + theme);
+                assert(await page.locator('.table-header .sortable').first().isVisible());
+                assert(await page.locator('.main-content-card').evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'task list overflow ' + width);
                 await page.evaluate(() => ModalUI.openCreate());
                 assert.equal(await page.locator('#task-prioridade').inputValue(), '1');
                 assert.equal(await page.locator('#priority-help').count(), 0);
@@ -208,7 +241,7 @@ const server = createServer((req, res) => {
                 await page.evaluate(() => window.trocarAba('tarefas'));
             }
         }
-        console.log('PASS: tasks, modal, dashboard and agenda fit 320/390/768/1280 in both themes');
+        console.log('PASS: tasks, modal, dashboard and agenda fit 320/390/768/1024/1280 in both themes');
         await page.setViewportSize({width:390,height:850});
         await page.evaluate(() => document.documentElement.dataset.theme = 'light');
         await page.waitForTimeout(450);

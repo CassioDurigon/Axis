@@ -65,8 +65,23 @@ export const TaskUI = {
             return AppState.ui.ordemAsc ? res : -res;
         });
 
+        document.querySelectorAll('.table-header .sortable').forEach(button => {
+            const active = button.dataset.value === AppState.ui.colOrdenacao;
+            button.classList.toggle('active', active);
+            button.querySelector('.sort-icon').textContent = active ? (AppState.ui.ordemAsc ? '↑' : '↓') : '⇅';
+        });
+        const count = document.getElementById('task-count');
+        if (count) count.textContent = visible.length;
+
         if (visible.length === 0) {
-            listaEl.innerHTML = '<li class="tasks-empty">Nenhuma tarefa encontrada com estes filtros.</li>';
+            const filtered = AppState.tarefas.length > 0 || AppState.ui.termoBusca;
+            const empty = SafeDOM.element('li', 'tasks-empty');
+            empty.append(
+                SafeDOM.element('i', filtered ? 'fa-solid fa-magnifying-glass' : 'fa-regular fa-clipboard'),
+                SafeDOM.element('strong', '', filtered ? 'Nenhuma tarefa encontrada' : 'Sua lista está vazia'),
+                filtered ? 'Experimente outra busca ou ajuste os filtros.' : 'Use o botão + para criar sua primeira tarefa.'
+            );
+            listaEl.append(empty);
             return;
         }
 
@@ -103,7 +118,6 @@ export const TaskUI = {
             prazoTexto = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
             if (d < new Date() && !StatusCatalog.closed(t)) {
                 classPrazo = 'prazo-vencido';
-                prazoTexto += ' ⚠️';
             }
         }
 
@@ -115,8 +129,8 @@ export const TaskUI = {
             const cor = SafeDOM.color(tag.cor);
             const badge = SafeDOM.element('span', '', tag.nome);
             badge.classList.add('task-tag');
-            badge.style.background = Utils.hexToRgbaSafe(cor, 0.2);
-            badge.style.color = Utils.getReadableTextColor(cor);
+            badge.style.background = Utils.hexToRgbaSafe(cor, 0.12);
+            badge.title = tag.nome;
             badge.style.borderColor = cor;
             tagColumn.appendChild(badge);
             if (t.tags.length > 1) {
@@ -152,6 +166,11 @@ export const TaskUI = {
         const prazo = SafeDOM.element('div', `col-prazo ${classPrazo}`);
         if (prazoTexto) prazo.textContent = prazoTexto;
         else prazo.appendChild(SafeDOM.element('span', 'link-placeholder', '-'));
+        if (classPrazo) {
+            prazo.prepend(SafeDOM.element('i', 'fa-solid fa-circle-exclamation'));
+            prazo.title = 'Prazo vencido';
+            prazo.setAttribute('aria-label', 'Prazo vencido em ' + prazoTexto);
+        }
         const linkColumn = SafeDOM.element('div', 'col-link');
         const url = SafeDOM.httpUrl(t.link);
         if (url) {
@@ -162,14 +181,18 @@ export const TaskUI = {
         } else linkColumn.appendChild(SafeDOM.element('span', 'link-placeholder', '-'));
         const statusColumn = SafeDOM.element('div', 'col-status');
         const wrapper = SafeDOM.element('div', 'custom-select-wrapper');
-        const status = SafeDOM.element('div', `status-badge ${statusClass}`, t.status);
+        const status = SafeDOM.element(podeEditarStatus ? 'button' : 'span', `status-badge ${statusClass}`, t.status);
         status.title = t.status;
         status.classList.add(podeEditarStatus ? 'ui-clickable' : 'status-readonly');
-        if (podeEditarStatus) status.onclick = event => toggleDropdown(event, `dd-${idRef}`, domId);
+        if (podeEditarStatus) {
+            status.setAttribute('aria-expanded', 'false');
+            status.setAttribute('aria-controls', `dd-${idRef}`);
+            status.onclick = event => toggleDropdown(event, `dd-${idRef}`);
+        }
         const dropdown = SafeDOM.element('div', 'dropdown-options');
         dropdown.id = `dd-${idRef}`;
         StatusCatalog.options(t).map(s => s.nome).forEach(s => {
-            const option = SafeDOM.element('div', 'dropdown-item', s);
+            const option = SafeDOM.element('button', 'dropdown-item', s);
             const swatch = SafeDOM.element('span', 'status-color-dot ' + StatusColors.className(StatusCatalog.options(t).find(item => item.nome === s)));
             swatch.setAttribute('aria-hidden','true'); option.prepend(swatch);
             option.onclick = event => { event.stopPropagation(); closeStatusDropdown(); selecionarStatus(idRef, isTemp, s); };

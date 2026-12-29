@@ -32,6 +32,7 @@ const origin = 'http://axis.test';
             const view = url.pathname.match(/^\/(?:views|auth)\/([\w-]+)\.php$/)?.[1];
             if (!view) return route.abort();
             const body = builtPage(readFileSync(path.join(root, 'resources/views', view + '.blade.php'), 'utf8'))
+                .replace('@json($statusesIniciais)', '[{"nome":"Pendente","fechado":false}]')
                 .replace(/@json\(\$tourPending\)/g, 'false').replace(/@json\([^)]*\)/g, '[]')
                 .replace(/\{\{.*?\}\}/g, '1').replace(/@(?:if|foreach)\s*\(.*\)|@(?:endif|else|endforeach)/g, '');
             return route.fulfill({body, contentType: 'text/html; charset=utf-8'});
@@ -39,6 +40,17 @@ const origin = 'http://axis.test';
 
         const page = await context.newPage();
         await page.goto(origin + '/views/index.php');
+        const filters = page.locator('.btn-filter-icon');
+        await filters.press('Enter');
+        assert.equal(await filters.getAttribute('aria-expanded'), 'true');
+        const pending = page.locator('#status-filters button[data-status="Pendente"]');
+        await pending.press('Space');
+        assert.equal(await pending.getAttribute('aria-pressed'), 'false');
+        assert(await pending.evaluate(el => el === document.activeElement));
+        await pending.press('Space');
+        await page.keyboard.press('Escape');
+        assert.equal(await filters.getAttribute('aria-expanded'), 'false');
+        assert(await filters.evaluate(el => el === document.activeElement));
         await page.locator('.profile-trigger').first().click();
         const toggle = page.getByRole('switch', {name: 'Tema escuro'});
         const label = toggle.locator('[data-theme-label]');

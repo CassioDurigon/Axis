@@ -72,8 +72,8 @@ export const AgendaService = {
         if (filtered.length === 0) {
             container.innerHTML = `
                 <div id="agenda-hoje-vazia">
-                    <p class="agenda-empty">Nada para hoje.</p>
-                    <a class="calendar-link btn-secondary" target="_blank" rel="noopener noreferrer" href="https://calendar.google.com">Abrir Google</a>
+                    <p class="agenda-empty">Nenhum evento para hoje.</p>
+                    <a class="calendar-link btn-secondary" target="_blank" rel="noopener noreferrer" href="https://calendar.google.com">Abrir Google Agenda</a>
                 </div>`;
             return;
         }

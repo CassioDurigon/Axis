@@ -16,25 +16,21 @@ export const FilterUI = {
 
         container.innerHTML = '';
 
-        AppState.userTags.forEach(tag => {
+        AppState.userTags.forEach((tag, index) => {
             const cor = SafeDOM.color(tag.cor);
             const isActive = AppState.ui.filtrosTags.includes(parseInt(tag.id));
-            const el = document.createElement('div');
+            const el = document.createElement('button');
+            el.setAttribute('aria-pressed', String(isActive));
             el.className = `filter-tag-item ${isActive ? 'active' : ''}`;
 
-            // Estilo dinâmico baseado na cor da tag
-            const bgColor = isActive ? cor : Utils.hexToRgbaSafe(cor, 0.15);
-            const txtColor = isActive ? '#fff' : Utils.getReadableTextColor(cor);
-
-            el.style.backgroundColor = bgColor;
-            el.style.color = txtColor;
-            if (!isActive) el.style.border = `1px solid ${cor}`;
-
+            el.style.backgroundColor = Utils.hexToRgbaSafe(cor, 0.15);
+            el.style.borderLeftColor = cor;
             el.textContent = tag.nome;
 
             el.onclick = (e) => {
                 e.stopPropagation(); // Não fecha o menu
                 FilterUI.toggle(tag.id);
+                container.children[index]?.focus({ preventScroll: true });
             };
 
             container.appendChild(el);

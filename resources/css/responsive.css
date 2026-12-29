@@ -48,7 +48,6 @@
         gap: 4px;
         padding: 8px;
         font-size: 10px;
-        background: transparent !important;
         box-shadow: none !important;
     }
 
@@ -92,70 +91,6 @@
         margin-left: auto;
     }
 
-    /* Tabela Mobile */
-    .table-header,
-    .col-timer,
-    .col-link {
-        display: none;
-    }
-
-    li.grid-row.tarefa-row {
-        display: grid;
-        grid-template-columns: 48px minmax(0, 1fr) !important;
-        grid-template-areas: "prio nome" "status status" "equipe meta" "tag tag" "timer timer";
-        gap: 10px !important;
-        padding: 15px;
-        border-radius: var(--radius);
-        margin-bottom: 10px;
-        border: 1px solid #f1f5f9;
-        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.02);
-    }
-
-    .col-prioridade {
-        grid-area: prio;
-        width: auto;
-    }
-
-    .col-nome {
-        grid-area: nome;
-        min-width: 0;
-        overflow-wrap: anywhere;
-        font-size: 15px;
-        font-weight: 600;
-        white-space: normal;
-        overflow: visible;
-    }
-
-    .col-status {
-        grid-area: status;
-        width: auto;
-        text-align: left;
-    }
-
-    .tarefa-row .col-tag { grid-area: tag; justify-content: flex-start; flex-wrap: wrap; }
-    .tarefa-row .col-timer { grid-area: timer; display: flex; justify-content: flex-start; }
-
-    .status-badge {
-        font-size: 12px;
-        padding: 10px;
-        width: auto;
-    }
-
-    .col-participantes {
-        grid-area: equipe;
-        width: auto;
-        margin-top: 5px;
-    }
-
-    .col-prazo {
-        grid-area: meta;
-        font-size: 12px;
-        text-align: left;
-        width: auto;
-        margin-right: 15px;
-        display: inline-block;
-    }
-
     #modal-box {
         width: 95%;
         max-height: 85vh;
@@ -179,10 +114,5 @@
     .modal-meta-grid {
         grid-template-columns: 1fr 1fr;
         /* 2 por linha no mobile */
-    }
-
-    .search-wrapper {
-        display: none;
-        /* Opcional: Esconder busca no header mobile se faltar espaço */
     }
 }

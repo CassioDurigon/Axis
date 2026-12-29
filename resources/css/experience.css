@@ -28,15 +28,14 @@
 .schedule-day-compact summary:focus-visible { outline: 3px solid #8b80ed; outline-offset: 2px; border-radius: var(--radius-md); }
 .onboarding-card { max-width: 760px; width: 100%; }
 .profile-empty-state { margin: 0; color: var(--text-muted); font-size: 13px; line-height: 1.5; }
-.profile-tour { margin-left: 12px; border: 1px solid var(--border-color); }
 .col-prioridade { display: flex; align-items: center; gap: 3px; }
-.task-drag-handle,.task-move { color: var(--text-main); background: transparent; border: 0; border-radius: 6px; min-width: 24px; height: 36px; cursor: pointer; }
+.task-drag-handle,.task-move { color: var(--text-muted); background: transparent; border: 0; border-radius: 6px; min-width: 24px; height: 36px; cursor: pointer; }
 .task-drag-handle { touch-action: none; cursor: grab; font-size: 24px; }
 .task-drag-handle:active { cursor: grabbing; }
 .task-move:hover,.task-drag-handle:hover { background: #8b80ed22; }
-.priority-position { font-size: 12px; min-width: 16px; margin-left: 10px; }
+.priority-position { font-size: 13px; font-weight: 600; min-width: 16px; margin-left: 6px; }
 .task-order-arrows { display: flex; flex-direction: column; border: 1px solid var(--border-color); border-radius: 7px; overflow: hidden; }
-.task-order-arrows .task-move { min-width: 28px; height: 22px; padding: 0; border-radius: 0; font-size: 14px; line-height: 1; background: #8b80ed12; }
+.task-order-arrows .task-move { min-width: 28px; height: 24px; padding: 0; border-radius: 0; font-size: 14px; line-height: 1; background: var(--bg-secondary); }
 .task-order-arrows .task-move+ .task-move { border-top: 1px solid var(--border-color); }
 .profile-save { padding: 10px 18px; min-height: 44px; font-size: 14px; border-radius: var(--radius-md); }
 #modal-box .modal-meta-grid { grid-template-columns: minmax(65px,.55fr) minmax(125px,1fr) minmax(185px,1.4fr) minmax(125px,1fr); gap: 10px 12px; align-items: start; margin-bottom: 12px; }
@@ -51,7 +50,12 @@
 @media (max-width: 768px) {
     #modal-box .modal-meta-grid { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
 }
+@media (max-width: 530px) {
+    #modal-box .form-group:has(#task-data, #task-tempo-manual) { grid-column: 1 / -1; }
+}
 @media (max-width: 380px) {
+    .profile-page .reminder-editor > div { grid-column: 1 / -1; }
+    .onboarding-card .view-title img { display: none; }
     #modal-box .modal-meta-grid { grid-template-columns: minmax(0,1fr); }
 }
 .task-dragging { opacity: .55; }
@@ -65,10 +69,6 @@
 .tour-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-top: 20px; }
 .tour-actions button { padding: 10px 12px; min-height: 44px; }
 .tour-highlight { outline: 3px solid #8b80ed !important; outline-offset: 5px; }
-@media (min-width: 769px) {
-    .table-header,.tarefa-row { min-width: 996px; }
-    .main-content-card { overflow-x: auto; }
-}
 @media (max-width: 1024px) {
     .agenda-dashboard-grid { height: auto !important; }
     .dashboard-content-grid,.agenda-dashboard-grid { grid-template-columns: minmax(0,1fr); }
@@ -80,9 +80,17 @@
     .top-header { height: 64px; padding: 0 16px; gap: 12px; }
     .brand-wrapper { gap: 8px; }
     .brand-name { display: block; font-size: 20px; }
-    .profile-container { margin: 0; }
+    .header-actions { gap: 4px; }
+    .profile-container { padding: 0; border: 0; }
+    .btn-header-rounded { padding: 8px; min-height: 44px; justify-content: center; min-width: 44px; }
+    .profile-tour { font-size: 18px; }
+    .view-title { margin-bottom: 16px; gap: 8px; padding: 16px; font-size: 21px; }
+    .view-title img { width: 40%; }
+    .onboarding-card .view-title img { width: 30%; }
+    #task-count { font-size: 13px; padding: 2px 7px; }
+    .profile-save span, .profile-page .brand-name { display: none; }
     .profile-trigger { padding: 5px 8px !important; gap: 6px !important; }
-    .profile-name { display: inline !important; max-width: 105px; font-size: 12px !important; }
+    .profile-name { display: inline !important; max-width: min(22vw, 105px); font-size: 12px !important; }
     .avatar-circle { width: 32px; height: 32px; flex-shrink: 0; }
     #user-status-icon { display: none; }
     body main,body.sidebar-closed main,body.no-sidebar main { margin: 64px 0 0 !important; width: 100%; padding: 20px 16px calc(96px + env(safe-area-inset-bottom)) !important; box-sizing: border-box; }
@@ -91,59 +99,28 @@
     #sidebar .nav-item { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-height: 52px; padding: 6px; margin: 0; border-radius: var(--radius-md); width: auto; }
     #sidebar .nav-text,#sidebar.closed .nav-text { display: block !important; opacity: 1; width: auto; font-size: 11px; }
     #sidebar .sidebar-toggle-btn { display: none; }
-    #view-tarefas>header { display: grid; grid-template-columns: minmax(0,1fr) 44px; gap: 12px; align-items: end !important; }
-    #view-tarefas>header>div:first-child { display: flex !important; flex-direction: column; align-items: stretch !important; gap: 14px !important; }
-    #view-tarefas h2 { font-size: 22px; }
     .search-wrapper,.search-wrapper input { width: 100%; min-width: 0; }
-    .btn-filter-icon { width: 44px; height: 44px; }
-    .filter-popover { position: absolute; right: 0; width: min(300px,calc(100vw - 32px)); max-height: 65dvh; overflow-y: auto; }
-    .main-content-card { padding: 0; background: transparent; border: 0; box-shadow: none; overflow: visible; min-width: 0; }
-    .table-header { display: none !important; }
-    #lista-tarefas { display: grid; gap: var(--space-2); width: 100%; margin: 0; padding: 0; }
-    #lista-tarefas .tarefa-row { display: grid !important; grid-template-columns: minmax(0,1fr) minmax(0,1fr) !important; grid-template-areas: "order order" "title title" "status status" "timer deadline" "tags team" "link link"; gap: var(--space-2); padding: var(--space-3); margin: 0; min-width: 0; width: 100%; border: 1px solid var(--border-color,#d6d9e3); border-radius: var(--radius-md); background: var(--bg-card,#fff); box-sizing: border-box; }
-    #lista-tarefas .tarefa-row>div { display: flex; min-width: 0; width: auto; padding: 0; justify-content: flex-start; text-align: left !important; }
-    #lista-tarefas .col-prioridade { grid-area: order; gap: 8px; }
-    .task-drag-handle,.task-move { min-width: 44px; height: 44px; background: #8b80ed12; }
-    .task-order-arrows { flex-direction: row; }
-    .task-order-arrows .task-move { min-width: 44px; height: 44px; }
-    .task-order-arrows .task-move+ .task-move { border-top: 0; border-left: 1px solid var(--border-color); }
-    .top-header:has(.profile-tour) { height: 112px; flex-wrap: wrap; gap: 4px; padding: 8px 16px; }
-    .top-header:has(.profile-tour) .brand-wrapper { width: 100%; }
-    .top-header:has(.profile-tour) .brand-name { display: block; }
-    .top-header .profile-tour { margin-left: auto; font-size: 12px; }
-    .top-header:has(.profile-tour) .header-actions { margin-left: auto; }
-    body:has(.top-header .profile-tour) main { margin-top: 112px !important; }
-    .profile-page .header-actions { gap: 8px; }
+    .btn-filter-icon { width: 44px; height: 44px; padding: 0; }
+    .task-toolbar { position: relative; }
+    .filter-btn-wrapper { position: static; }
+    .filter-popover { left: auto; right: 0; width: min(300px, 100%); max-height: 50dvh; }
     .profile-page .btn-header-rounded { padding: 8px 10px; }
     .profile-save { font-size: 12px; padding: 10px 12px; }
-    #lista-tarefas .col-nome { grid-area: title; white-space: normal; overflow-wrap: anywhere; font-size: 15px; line-height: 1.45; }
-    #lista-tarefas .col-status { grid-area: status; }
-    #lista-tarefas .col-timer { grid-area: timer; flex-wrap: wrap; gap: 8px; }
-    #lista-tarefas .col-prazo { grid-area: deadline; flex-direction: column; gap: 6px; font-size: 12px; }
-    #lista-tarefas .col-prazo::before { content: 'Prazo'; color: var(--text-muted); font-size: 11px; }
-    #lista-tarefas .col-tag { grid-area: tags; align-items: center; flex-wrap: wrap; }
-    #lista-tarefas .col-participantes { grid-area: team; }
-    #lista-tarefas .col-link { grid-area: link; }
-    #lista-tarefas .col-link:has(>.link-placeholder),
-    #lista-tarefas .col-tag:has(>.link-placeholder),
-    #lista-tarefas .col-participantes:has(>.avatar-stack:empty) { display: none; }
-    .status-badge { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; white-space: normal; }
-    .btn-timer { width: 44px !important; height: 44px !important; min-width: 44px; min-height: 44px; }
-    #view-tarefas .add-container { bottom: calc(78px + env(safe-area-inset-bottom)); width: calc(100% - 32px); padding: 0; }
-    #view-tarefas { padding-bottom: 64px; }
-    .add-container .btn-new { width: 100%; justify-content: center; min-height: 48px; }
     .dashboard-kpi-grid,.dashboard-content-grid,.agenda-dashboard-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 16px; }
     .kpi-card,.chart-card,.agenda-calendar-column,.agenda-today-column { min-width: 0; width: 100%; box-sizing: border-box; }
     .calendar-day-cell { min-width: 0; min-height: 52px; padding: 5px 2px; }
     .calendar-grid-body,.calendar-grid-header { grid-template-columns: repeat(7,minmax(0,1fr)); gap: 2px; }
     .calendar-grid-body { grid-auto-rows: minmax(68px,auto) !important; }
-    .calendar-header { flex-wrap: wrap; gap: 8px; }
+    .calendar-header-wrapper .calendar-controls { flex: 1 1 auto; justify-content: space-between; }
+    .calendar-header-wrapper .ui-calendar-external { flex-grow: 1; justify-content: center; }
+    .bar-chart-container { height: 230px; }
     .evento-card-compact { overflow-wrap: anywhere; }
     #modal-overlay,.modal-overlay-custom { padding: 12px !important; align-items: center; }
     #modal-box,.modal-box-custom { width: 100% !important; max-width: 100% !important; max-height: calc(100dvh - 24px); padding: 20px !important; overflow-y: auto; border-radius: var(--radius-md); box-sizing: border-box; }
-    .modal-meta-grid { grid-template-columns: minmax(0,1fr); }
-    .modal-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .modal-actions { display: flex; flex-wrap: wrap; flex-direction: row; gap: 10px; }
     .modal-actions button { flex: 1 1 40%; min-height: 44px; }
+    #modal-box input, #modal-box select, #modal-box .btn-close-modal { min-height: 44px; }
+    #modal-box .btn-close-modal { min-width: 44px; }
     input,select,textarea { font-size: 16px !important; max-width: 100%; box-sizing: border-box; }
     .onboarding-page .active-form-container,.onboarding-card { padding: 20px !important; margin: 0 auto 24px !important; width: 100%; min-width: 0; box-sizing: border-box; }
     body.onboarding-page:not(:has(.top-header)) main { margin-top: 0 !important; }
@@ -192,7 +169,7 @@
 .status-color-roxo { --status-bg:#ede9fe; --status-fg:#5b21b6; --status-border:#c4b5fd; }
 .status-color-laranja { --status-bg:#ffedd5; --status-fg:#9a3412; --status-border:#fdba74; }
 .status-color-turquesa { --status-bg:#ccfbf1; --status-fg:#115e59; --status-border:#5eead4; }
-.status-badge[class*="status-color-"] { background:var(--status-bg); color:var(--status-fg); border-color:var(--status-border); }
+.status-badge[class*="status-color-"] { background:var(--status-bg); color:var(--status-fg); border-color:transparent; }
 .status-is-closed { text-decoration:line-through; }
 #container-status-perfil .status-color-select { width:100%; min-width:0; height:30px; min-height:0; padding:3px 18px 3px 4px !important; border:1px solid var(--border-color) !important; border-radius:6px; background-color:var(--bg-body) !important; background-position:right 4px center !important; background-size:12px !important; color:var(--text-main) !important; font:inherit; font-size:12px !important; cursor:pointer; }
 #container-status-perfil .status-color-select option { font-size:13px; background:var(--status-bg) !important; color:var(--status-fg) !important; }

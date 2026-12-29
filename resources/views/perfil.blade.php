@@ -10,7 +10,7 @@
     <meta name="excluir-conta-csrf" content="{{ csrf_token() }}">
     <link rel="icon" href="../assets/img/logo.svg">
     <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600;700&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     @vite(['resources/css/app.css', 'resources/js/perfil.js'])
@@ -23,16 +23,16 @@
 
     <header class="top-header">
         <div class="brand-wrapper">
-            <img src="../assets/img/logo.svg" width="32" height="32" alt="Logo">
+            <img src="../assets/img/logo.svg" width="32" height="32" alt="">
             <a href="index.php" class="brand-name">Axis</a>
-            <a href="index.php?tour=1" class="btn-header-rounded profile-tour">Conheça o Axis</a>
+            <a href="index.php?tour=1" class="btn-header-rounded profile-tour" aria-label="Conheça o Axis"><i class="fa-regular fa-circle-question" aria-hidden="true"></i><span>Conheça o Axis</span></a>
         </div>
         <div class="header-actions">
-            <a href="index.php" class="btn-header-rounded">
+            <a href="index.php" class="btn-header-rounded" aria-label="Voltar">
                 <i class="fa-solid fa-arrow-left"></i>
-                Voltar
+                <span>Voltar</span>
             </a>
-            <button type="submit" form="form-perfil-lista" id="salvar-perfil" class="btn-new profile-save">Salvar Alterações</button>
+            <button type="submit" form="form-perfil-lista" id="salvar-perfil" class="btn-new profile-save">Salvar<span> alterações</span></button>
         </div>
     </header>
 
@@ -41,10 +41,10 @@
 
             <div class="active-form-container">
 
-                <h2 class="mb-30">Editar Perfil</h2>
+                <h2 class="view-title"><img src="../assets/img/horizonte.svg" alt="">Meu perfil</h2>
 
                 <div class="mb-30">
-                    <label class="lbl-simple required">Nome de Exibição</label>
+                    <label for="p-nome" class="lbl-simple required">Nome de exibição</label>
                     <input type="text" id="p-nome" required placeholder="Seu nome visível">
                 </div>
 
@@ -52,22 +52,22 @@
 
                 <div class="mb-30">
                     <div class="flex-between mb-15">
-                        <h3 class="ui-profile-heading">Lembretes Recorrentes</h3>
+                        <h3 class="ui-profile-heading">Lembretes recorrentes</h3>
                         <p class="profile-section-help">Crie alertas para beber água, alongar, etc.
                         </p>
                     </div>
 
                     <div class="reminder-editor">
                         <div>
-                            <label class="ui-tiny-text lbl-simple">Título</label>
+                            <label for="temp-lembrete-titulo" class="ui-tiny-text lbl-simple">Título</label>
                             <input type="text" id="temp-lembrete-titulo" placeholder="Ex: Beber água">
                         </div>
                         <div>
-                            <label class="ui-tiny-text lbl-simple">Frequência</label>
+                            <label for="temp-lembrete-valor" class="ui-tiny-text lbl-simple">Frequência</label>
                             <input type="number" id="temp-lembrete-valor" value="30" min="1">
                         </div>
                         <div>
-                            <label class="ui-tiny-text lbl-simple">Unidade</label>
+                            <label for="temp-lembrete-tipo" class="ui-tiny-text lbl-simple">Unidade</label>
                             <select id="temp-lembrete-tipo">
                                 <option value="minutos">Minutos</option>
                                 <option value="horas">Horas</option>
@@ -87,18 +87,18 @@
 
                 <div class="mb-30">
                     <div class="flex-between mb-15">
-                        <h3 class="ui-profile-heading">Minhas Tags</h3>
+                        <h3 class="ui-profile-heading">Minhas tags</h3>
                         <p class="profile-section-help">Crie categorias para suas tarefas.</p>
                     </div>
 
                     <div class="tags-creation-box">
                         <div class="ui-grow-field">
-                            <label class="ui-tiny-text lbl-simple">Nome da Tag</label>
+                            <label for="temp-tag-nome" class="ui-tiny-text lbl-simple">Nome da tag</label>
                             <input type="text" id="temp-tag-nome" placeholder="Ex: Urgente, Design...">
                         </div>
 
                         <div class="ui-frequency-field">
-                            <label class="ui-tiny-text lbl-simple">Cor</label>
+                            <label for="temp-tag-cor" class="ui-tiny-text lbl-simple">Cor</label>
                             <input type="color" id="temp-tag-cor" value="#6366f1" class="input-color-custom">
                         </div>
 
@@ -119,11 +119,11 @@
                 </section>
 
                 <div class="mb-30">
-                    <h3 class="ui-field-title">Notificações da Agenda</h3>
+                    <h3 class="ui-field-title">Notificações da agenda</h3>
 
                     <div class="ui-profile-fields">
                         <div class="ui-alert-field">
-                            <label class="lbl-simple">Minutos de antecedência</label>
+                            <label for="temp-alerta-input" class="lbl-simple">Minutos de antecedência</label>
                             <input type="number" id="temp-alerta-input" placeholder="Ex: 10">
                         </div>
                         <button type="button" class="btn-secondary" data-action="adicionar-tag-alerta">
@@ -138,7 +138,7 @@
                 <hr>
 
                 <div class="mb-30">
-                    <h3 class="ui-status-heading">Horários de Trabalho</h3>
+                    <h3 class="ui-status-heading">Horários de trabalho</h3>
                     <div id="container-horarios" class="ui-status-list mb-30"></div>
                 </div>
             </div>

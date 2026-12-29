@@ -10,7 +10,7 @@
     <title>Axis</title>
     <link rel="icon" href="../assets/img/logo.svg">
     <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600;700&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -40,13 +40,11 @@
 
     <header class="top-header">
         <div class="brand-wrapper">
-            <img src="../assets/img/logo.svg" width="32" height="32" alt="Logo">
+            <img src="../assets/img/logo.svg" width="32" height="32" alt="">
             <a href="index.php" class="brand-name">Axis</a>
-            <a href="index.php?tour=1" class="btn-header-rounded profile-tour">Conheça o Axis</a>
         </div>
         <div class="header-actions">
-
-
+            <a href="index.php?tour=1" class="btn-header-rounded profile-tour" aria-label="Conheça o Axis"><i class="fa-regular fa-circle-question" aria-hidden="true"></i><span>Conheça o Axis</span></a>
             <div class="profile-container">
                 <button type="button" class="profile-trigger" aria-label="Abrir menu do perfil" aria-expanded="false" aria-controls="profile-dropdown" data-action="toggle-profile-menu">
 
@@ -54,25 +52,25 @@
                         {{ $userNome }}
                     </span>
 
-                    <div class="avatar-circle" id="header-avatar">
+                    <span class="avatar-circle" id="header-avatar">
                         @if ($userFoto)
                             <img src="{{ $userFoto }}" alt="Avatar" class="avatar-img"
                                 referrerpolicy="no-referrer">
                         @else
                             {{ $userInicial }}
                         @endif
-                    </div>
+                    </span>
 
                     <i class="ui-small-muted fa-solid fa-chevron-down"></i>
                 </button>
 
                 <div id="profile-dropdown" class="profile-dropdown-menu">
-                    <div class="profile-item" data-action="go-profile">
+                    <button type="button" class="profile-item" data-action="go-profile">
                         <i class="fa-regular fa-user"></i> Meu Perfil
-                    </div>
-                    <div class="profile-item" data-action="go-about">
+                    </button>
+                    <button type="button" class="profile-item" data-action="go-about">
                         <i class="fa-solid fa-circle-info"></i> Sobre o Axis
-                    </div>
+                    </button>
                     <button type="button" class="profile-item theme-switch" data-theme-toggle
                         role="switch" aria-label="Tema escuro" aria-checked="false">
                         <i data-theme-icon class="fa-solid fa-sun" aria-hidden="true"></i>
@@ -80,36 +78,36 @@
                         <span class="theme-switch-track" aria-hidden="true"></span>
                     </button>
                     <div class="profile-divider"></div>
-                    <div class="ui-main-ink profile-item" data-action="logout">
+                    <button type="button" class="ui-main-ink profile-item" data-action="logout">
                         <i class="fa-solid fa-arrow-right-from-bracket"></i> Sair
-                    </div>
+                    </button>
                 </div>
             </div>
         </div>
     </header>
 
     <aside id="sidebar" class="closed">
-        <nav>
-            <div class="ui-clickable nav-item" id="nav-dashboard" data-action="trocar-aba" data-value="dashboard" title="Dashboard">
+        <nav aria-label="Navegação principal">
+            <button type="button" class="ui-clickable nav-item" id="nav-dashboard" data-action="trocar-aba" data-value="dashboard" title="Dashboard">
                 <i class="ui-icon-large fa-solid fa-chart-pie"></i> <span class="nav-text">Dashboard</span>
-            </div>
-            <div class="ui-clickable nav-item active" id="nav-tarefas" data-action="trocar-aba" data-value="tarefas" title="Tarefas">
+            </button>
+            <button type="button" class="ui-clickable nav-item active" id="nav-tarefas" data-action="trocar-aba" data-value="tarefas" title="Tarefas">
                 <i class="ui-icon-large fa-solid fa-list-check"></i> <span class="nav-text">Tarefas</span>
-            </div>
-            <div class="ui-clickable nav-item" id="nav-agenda" data-action="trocar-aba" data-value="agenda" title="Agenda">
+            </button>
+            <button type="button" class="ui-clickable nav-item" id="nav-agenda" data-action="trocar-aba" data-value="agenda" title="Agenda">
                 <i class="ui-icon-large fa-regular fa-calendar-days"></i> <span
                     class="nav-text">Agenda</span>
-            </div>
+            </button>
         </nav>
-        <div class="sidebar-toggle-btn" data-action="toggle-sidebar">
+        <button type="button" class="sidebar-toggle-btn" data-action="toggle-sidebar" aria-label="Alternar menu lateral" aria-expanded="false">
             <i id="toggle-icon" class="ui-icon-large fa-solid fa-angles-right"></i> <span
                 class="nav-text">Recolher</span>
-        </div>
+        </button>
     </aside>
 
     <main>
         <section id="view-dashboard" class="ui-initially-hidden view-section">
-            <h2 class="mb-25">Visão Geral</h2>
+            <h2 class="view-title"><img src="../assets/img/horizonte.svg" alt="">Visão geral</h2>
 
             <div class="dashboard-kpi-grid">
                 <div class="ui-completed-summary kpi-card">
@@ -117,8 +115,7 @@
                         <div class="ui-completed-avatar kpi-icon bg-blue">
                             <i class="fa-solid fa-check-double"></i>
                         </div>
-                        <span class="ui-completed-label kpi-label">Concluídas
-                            (Semana)</span>
+                        <span class="ui-completed-label kpi-label">Concluídas na semana</span>
                         <button data-action="abrir-modal-concluidas" class="btn-icon-config-card"
                             title="Filtrar e visualizar"><i class="fa-solid fa-gear"></i></button>
 
@@ -134,7 +131,7 @@
                     <div class="ui-completed-heading">
                         <div class="ui-completed-avatar kpi-icon bg-purple"><i
                                 class="fa-solid fa-stopwatch"></i></div>
-                        <span class="ui-completed-label kpi-label">Tempo Focado</span>
+                        <span class="ui-completed-label kpi-label">Tempo de foco</span>
                     </div>
                     <div class="ui-metrics-row">
                         <div>
@@ -156,7 +153,7 @@
                 <div class="kpi-card" title="Considera apenas tarefas com Prioridade nível 1">
                     <div class="kpi-icon bg-orange"><i class="fa-solid fa-fire"></i></div>
                     <div class="kpi-info">
-                        <span class="kpi-label">Em Aberto (Alta Prioridade) <i class="ui-metric-unit fa-solid fa-circle-info"></i></span>
+                        <span class="kpi-label">Alta prioridade em aberto <i class="ui-metric-unit fa-solid fa-circle-info"></i></span>
                         <h3 class="kpi-value" id="kpi-alta-prio">0</h3>
                     </div>
                 </div>
@@ -164,41 +161,40 @@
 
             <div class="dashboard-content-grid">
                 <div class="chart-card">
-                    <h4 class="card-title">Produtividade (Últimos 7 dias)</h4>
+                    <h4 class="card-title">Tarefas concluídas nos últimos 7 dias</h4>
                     <div class="bar-chart-container" id="chart-week-bars">
                         <div class="ui-empty-summary">Carregando dados...</div>
                     </div>
                 </div>
 
                 <div class="chart-card">
-                    <h4 class="card-title">Tarefas com prazo/lembretes</h4>
+                    <h4 class="card-title">Próximos prazos</h4>
                     <ul class="deadline-list" id="dashboard-deadline-list">
                     </ul>
                 </div>
             </div>
         </section>
         <section id="view-tarefas" class="view-section active">
-            <header class="ui-align-center flex-between mb-25">
-                <div class="ui-section-tools">
-                    <h2 class="ui-no-margin">Minhas Tarefas</h2>
-                    <div class="search-wrapper">
-                        <i class="fa-solid fa-magnifying-glass"></i>
-                        <input type="text" id="input-busca-tarefas" placeholder="Pesquisar tarefa...">
-                    </div>
+            <h2 class="view-title"><img src="../assets/img/horizonte.svg" alt="">Minhas tarefas <span id="task-count" aria-live="polite"></span></h2>
+            <header class="task-toolbar">
+                <div class="search-wrapper">
+                    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                    <input type="search" id="input-busca-tarefas" placeholder="Buscar tarefas" aria-label="Buscar tarefas">
                 </div>
                 <div class="filter-btn-wrapper">
-                    <div class="btn-filter-icon" data-action="toggle-filter-menu">
-                        <i class="ui-icon-medium fa-solid fa-filter"></i>
-                    </div>
+                    <button type="button" class="btn-filter-icon" data-action="toggle-filter-menu"
+                        aria-controls="filter-menu" aria-expanded="false" aria-label="Filtrar tarefas">
+                        <i class="fa-solid fa-sliders" aria-hidden="true"></i><span>Filtros</span>
+                    </button>
                     <div id="filter-menu" class="filter-popover">
                         <div class="ui-filter-switch">
                             <label class="ui-filter-label">
                                 <span>Apenas minhas</span>
-                                <label class="toggle-switch">
+                                <span class="toggle-switch">
                                     <input type="checkbox" id="check-apenas-minhas"
                                         data-action="toggle-apenas-minhas">
                                     <span class="slider"></span>
-                                </label>
+                                </span>
                             </label>
                         </div>
                         <div class="ui-filter-title">
@@ -213,15 +209,20 @@
                         </div>
                     </div>
                 </div>
+                <div class="add-container">
+                    <button class="btn-new" data-action="abrir-modal-criacao" aria-label="Nova tarefa">
+                        <i class="fa-solid fa-plus" aria-hidden="true"></i> <span>Nova tarefa</span>
+                    </button>
+                </div>
             </header>
 
             <div class="main-content-card">
                 <div class="grid-row table-header">
-                    <div class="col-prioridade sortable" data-action="alterar-ordenacao" data-value="prioridade"
-                        id="header-prioridade">Prioridade <span class="sort-icon">▲</span></div>
-                    <div class="col-nome sortable" data-action="alterar-ordenacao" data-value="titulo" id="header-titulo">Nome <span
-                            class="sort-icon">⇅</span></div>
-                    <div class="ui-centered col-tag sortable" data-action="alterar-ordenacao" data-value="tag" id="header-tag">Tag <span class="sort-icon">⇅</span></div>
+                    <button type="button" class="col-prioridade sortable" data-action="alterar-ordenacao" data-value="prioridade"
+                        id="header-prioridade">Prioridade <span class="sort-icon">▲</span></button>
+                    <button type="button" class="col-nome sortable" data-action="alterar-ordenacao" data-value="titulo" id="header-titulo">Tarefa <span
+                            class="sort-icon">⇅</span></button>
+                    <button type="button" class="ui-centered col-tag sortable" data-action="alterar-ordenacao" data-value="tag" id="header-tag">Tag <span class="sort-icon">⇅</span></button>
                     <div class="ui-centered col-timer">Tempo</div>
                     <div class="col-participantes">Equipe</div>
                     <div class="col-prazo">Prazo</div>
@@ -230,19 +231,13 @@
                 </div>
                 <ul id="lista-tarefas"></ul>
             </div>
-            <div class="add-container">
-                <button class="btn-new" data-action="abrir-modal-criacao"><span>+</span> Nova Tarefa</button>
 
-            </div>
         </section>
         <section id="view-agenda" class="ui-initially-hidden view-section">
+            <h2 class="view-title"><img src="../assets/img/horizonte.svg" alt="">Minha agenda</h2>
             <div class="agenda-dashboard-grid">
                 <div class="agenda-today-column">
-                    <h2 class="ui-day-title">
-                        Minha Agenda</h2>
-
-                    <h3 class="ui-day-caption">
-                        Hoje</h3>
+                    <h3 class="ui-day-caption">Hoje</h3>
 
                     <div id="lista-agenda-hoje" class="agenda-list-wrapper no-scrollbar">
                         <div class="ui-agenda-loading">Carregando...</div>
@@ -252,9 +247,9 @@
                 <div class="agenda-calendar-column">
                     <div class="ui-calendar-header calendar-header-wrapper">
                         <div class="ui-fit-content calendar-controls">
-                            <button data-action="mudar-mes" data-value="-1"><i class="fa-solid fa-chevron-left"></i></button>
+                            <button data-action="mudar-mes" data-value="-1" aria-label="Mês anterior"><i class="fa-solid fa-chevron-left"></i></button>
                             <span class="ui-calendar-month" id="calendar-current-month">Mês Ano</span>
-                            <button data-action="mudar-mes" data-value="1"><i class="fa-solid fa-chevron-right"></i></button>
+                            <button data-action="mudar-mes" data-value="1" aria-label="Próximo mês"><i class="fa-solid fa-chevron-right"></i></button>
                         </div>
 
                         <a href="https://calendar.google.com" target="_blank" class="ui-calendar-external btn-secondary">
@@ -281,24 +276,24 @@
     </main>
 
     <div id="modal-overlay">
-        <div id="modal-box">
+        <div id="modal-box" role="dialog" aria-labelledby="modal-title">
             <div class="flex-between mb-25">
                 <h2 class="ui-no-margin" id="modal-title">Nova Tarefa</h2>
-                <button type="button" data-action="fechar-modal" class="btn-close-modal"><i class="ui-icon-medium fa-solid fa-x"></i></button>
+                <button type="button" data-action="fechar-modal" class="btn-close-modal" aria-label="Fechar"><i class="ui-icon-medium fa-solid fa-x"></i></button>
             </div>
             <form id="modal-form">
                 <input type="hidden" id="task-id">
                 <div class="form-group mb-15">
-                    <label class="required">Título</label>
+                    <label for="task-titulo" class="required">Título</label>
                     <input type="text" id="task-titulo" required placeholder="O que precisa ser feito?">
                 </div>
                 <div class="modal-meta-grid">
                     <div class="form-group">
-                        <label class="required">Prioridade</label>
+                        <label for="task-prioridade" class="required">Prioridade</label>
                         <input type="text" id="task-prioridade" readonly value="1">
                     </div>
                     <div class="form-group">
-                        <label class="required">Status</label>
+                        <label for="task-status" class="required">Status</label>
                         <select class="ui-padded-select" id="task-status">
                         </select>
                     </div>
@@ -309,11 +304,11 @@
                         </div>
                     </div>
                     <div class="form-group">
-                        <label>Prazo</label>
+                        <label for="task-data">Prazo</label>
                         <input class="ui-small-text" type="datetime-local" id="task-data">
                     </div>
                     <div class="form-group">
-                        <label class="lbl-simple">Tempo (HH:MM:SS)</label>
+                        <label for="task-tempo-manual" class="lbl-simple">Tempo (HH:MM:SS)</label>
                         <div class="ui-inline-fields">
                             <input class="ui-timer-value" type="text" id="task-tempo-manual" placeholder="00:00:00" maxlength="8">
                             <div class="ui-initially-hidden" id="modal-timer-badge"></div>
@@ -321,15 +316,15 @@
                     </div>
                 </div>
                 <div class="form-group mb-15">
-                    <label>Link / URL</label>
+                    <label for="task-link">Link / URL</label>
                     <input type="url" id="task-link" placeholder="https://...">
                 </div>
                 <div class="form-group mb-15">
-                    <label>Descrição</label>
+                    <label for="task-descricao">Descrição</label>
                     <textarea id="task-descricao" rows="9"></textarea>
                 </div>
                 <div class="form-group mb-15">
-                    <label>Colaboradores</label>
+                    <label for="busca-colab">Colaboradores</label>
                     <div id="container-busca-colab">
                         <input type="text" id="busca-colab" placeholder="Adicionar participante..."
                             data-action="buscar-colaboradores">
@@ -353,7 +348,7 @@
         <div class="modal-box-custom">
             <div class="flex-between mb-25">
                 <h2 class="ui-history-title">Histórico da Semana</h2>
-                <button type="button" data-action="fechar-modal-concluidas" class="btn-close-modal"><i class="ui-icon-small fa-solid fa-x"></i></button>
+                <button type="button" data-action="fechar-modal-concluidas" class="btn-close-modal" aria-label="Fechar"><i class="ui-icon-small fa-solid fa-x"></i></button>
             </div>
 
             <div class="form-group mb-15">

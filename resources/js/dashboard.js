@@ -129,7 +129,7 @@ export const DashboardUI = {
         proximos = proximos.slice(0, 5);
 
         if (proximos.length === 0) {
-            list.innerHTML = '<li class="deadline-empty">Tudo em dia! 🎉</li>';
+            list.innerHTML = '<li class="deadline-empty">Nenhuma tarefa com prazo.</li>';
         } else {
             proximos.forEach(t => {
                 const dateObj = new Date(t.data_prazo.replace(' ', 'T'));
@@ -143,8 +143,9 @@ export const DashboardUI = {
 
                 const diffDays = Math.ceil((dataPrazoZero - agora) / (1000 * 60 * 60 * 24));
 
-                let prazoTexto = diffDays < 0 ? 'Venceu!' : (diffDays === 0 ? 'Vence Hoje' : (diffDays === 1 ? 'Amanhã' : `Em ${diffDays} dias`));
-                let prazoClass = diffDays < 0 ? 'text-danger' : (diffDays === 0 ? 'text-warning' : '');
+                const vencido = dateObj < today;
+                const prazoTexto = vencido ? 'Prazo vencido' : (diffDays === 0 ? 'Vence hoje' : (diffDays === 1 ? 'Amanhã' : `Em ${diffDays} dias`));
+                const prazoClass = vencido ? 'text-danger' : (diffDays === 0 ? 'text-warning' : '');
 
                 // Formata a classe da tag de status do CSS
                 const statusClass = StatusCatalog.style(t);

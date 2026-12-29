@@ -36,12 +36,16 @@ export const StatusCatalog = {
         AxisPreferences.set('axis_status_known', JSON.stringify(names));
         AxisPreferences.set(CONSTANTS.STORAGE_KEYS.FILTERS, JSON.stringify(AppState.ui.filtrosAtivos));
         container.replaceChildren();
-        names.forEach(name => {
-            const item = SafeDOM.element('div', 'filter-option', name);
+        names.forEach((name, index) => {
+            const item = SafeDOM.element('button', 'filter-option', name);
             item.dataset.status = name;
             item.classList.toggle('active', AppState.ui.filtrosAtivos.includes(name));
-            item.append(SafeDOM.element('div','check-circle'));
-            item.onclick = () => toggleFilter(name,item);
+            item.setAttribute('aria-pressed', String(item.classList.contains('active')));
+            item.append(SafeDOM.element('span','check-circle'));
+            item.onclick = () => {
+                toggleFilter(name);
+                container.children[index]?.focus({ preventScroll: true });
+            };
             container.append(item);
         });
     }

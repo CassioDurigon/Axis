@@ -1,13 +1,21 @@
-/* =========================================
-   BOTÃO FLUTUANTE (NOVA TAREFA) - CENTRALIZADO
-   ========================================= */
+.task-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+}
 
-/* Fixa o container do botão perfeitamente ao centro na parte inferior da tela */
-#view-tarefas .add-container {
-    position: fixed;
-    bottom: 30px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 90;
-    /* Garante que ele fique acima da lista de tarefas */
+.add-container { margin-left: auto; }
+.add-container .btn-new { min-height: 44px; font-size: 14px; }
+
+@media (max-width: 768px) {
+    .task-toolbar { gap: 8px; margin-bottom: 14px; }
+    .task-toolbar .search-wrapper { flex: 1; min-width: 0; }
+    .btn-filter-icon span { display: none; }
+    .add-container .btn-new { padding: 10px 14px; }
+}
+
+@media (max-width: 440px) {
+    .add-container .btn-new { width: 44px; font-size: 18px; }
+    .add-container .btn-new span { display: none; }
 }

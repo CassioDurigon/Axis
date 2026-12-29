@@ -5,7 +5,9 @@
 .btn-icon-config-card {
     background: transparent;
     border: none;
-    color: #cbd5e1;
+    color: var(--text-muted);
+    min-width: 32px;
+    min-height: 32px;
     cursor: pointer;
     transition: color 0.2s, transform 0.2s;
     margin-left: 5px;

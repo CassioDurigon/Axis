@@ -13,11 +13,7 @@ html[data-theme="dark"] .deadline-month {
     color: #94a3b8 !important;
 }
 
-/* 2. Cor do texto "Em X dias" (Evita que a regra global do <p> deixe tudo branco) */
-html[data-theme="dark"] .deadline-info p {
-    color: #ef4444 !important;
-    /* Mantém o vermelho padrão */
-}
+html[data-theme="dark"] .deadline-info p.text-danger { color: #fda4af !important; }
 
 html[data-theme="dark"] .deadline-info p.text-warning {
     color: #fbbf24 !important;

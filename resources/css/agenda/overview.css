@@ -5,8 +5,7 @@
 .agenda-dashboard-grid {
     display: grid;
     grid-template-columns: 300px 1fr;
-    gap: 10px;
-    /* Reduzido de 20px para 10px (mais junto) */
+    gap: 20px;
     align-items: start;
     height: calc(100vh - 240px);
     min-height: 450px;
@@ -79,7 +78,7 @@
 /* Badge Encerrado */
 .badge-encerrado {
     font-size: 10px;
-    background: #e2e8f0;
+    background: var(--border-color);
     color: #64748b;
     padding: 2px 8px;
     border-radius: 4px;
@@ -114,7 +113,7 @@
     text-transform: uppercase;
     padding-bottom: 8px;
     margin-bottom: 0;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid var(--border-color);
     flex-shrink: 0;
     /* Cabeçalho não encolhe */
 }
@@ -127,8 +126,8 @@
        1fr = Tenta distribuir altura igual para preencher a tela.
        auto = Se o conteúdo for maior que 1fr, estica a linha.
     */
-    grid-auto-rows: minmax(1fr, auto);
-    border-left: 1px solid #e2e8f0;
+    grid-auto-rows: minmax(80px, 1fr);
+    border-left: 1px solid var(--border-color);
     flex-grow: 1;
 
     /* Permite rolagem se as linhas crescerem muito */
@@ -155,7 +154,7 @@
 .spinner-calendar {
     width: 30px;
     height: 30px;
-    border: 3px solid #e2e8f0;
+    border: 3px solid var(--border-color);
     border-top-color: var(--primary);
     border-radius: 50%;
     animation: spin 1s linear infinite;
@@ -169,8 +168,8 @@
 
 /* Célula do Dia */
 .calendar-day-cell {
-    border-right: 1px solid #e2e8f0;
-    border-bottom: 1px solid #e2e8f0;
+    border-right: 1px solid var(--border-color);
+    border-bottom: 1px solid var(--border-color);
     background: var(--bg-card);
     padding: 2px 4px;
     display: flex;
@@ -263,32 +262,21 @@ html[data-theme="dark"] .cal-event-dot {
 .calendar-controls {
     display: flex;
     align-items: center;
-    background: white;
-    padding: 2px;
-    border-radius: 6px;
-    border: 1px solid #cbd5e1;
-    height: 28px;
+    background: var(--bg-secondary);
+    border-radius: var(--radius-md);
 }
 
 .calendar-controls button {
-    width: 24px;
-    height: 24px;
-    border-radius: 4px;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-md);
     background: transparent;
     border: none;
     cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #64748b;
+    color: var(--text-muted);
 }
 
-.calendar-controls span {
-    font-size: 12px !important;
-    font-weight: 600 !important;
-    width: 120px;
-    text-align: center;
-}
+.calendar-controls button:hover { background: var(--primary-light-bg); color: var(--primary); }
 
 body.no-scroll {
     overflow: hidden !important;

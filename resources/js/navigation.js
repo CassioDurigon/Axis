@@ -14,22 +14,28 @@ export const toggleSidebar = () => {
     if (sb) {
         sb.classList.toggle('closed');
         document.body.classList.toggle('sidebar-closed');
+        icon.parentElement.setAttribute('aria-expanded', String(!sb.classList.contains('closed')));
         icon.className = sb.classList.contains('closed') ? 'fa-solid fa-angles-right' : 'fa-solid fa-angles-left';
     }
 };
 
 
-export const toggleProfileMenu = (e) => {
-    e.stopPropagation();
-    const open = document.getElementById('profile-dropdown')?.classList.toggle('show');
-    document.querySelector('.profile-trigger')?.setAttribute('aria-expanded', String(!!open));
-};
+export function closeMenu() {
+    const trigger = document.querySelector('.profile-trigger[aria-expanded="true"], .btn-filter-icon[aria-expanded="true"]');
+    if (trigger) {
+        document.getElementById(trigger.getAttribute('aria-controls')).classList.remove('show');
+        trigger.setAttribute('aria-expanded', 'false');
+    }
+    return trigger;
+}
 
-
-export const toggleFilterMenu = (e) => {
-    e.stopPropagation();
-    document.getElementById('filter-menu')?.classList.toggle('show');
-};
+export function toggleMenu(event) {
+    event.stopPropagation();
+    const trigger = event.currentTarget;
+    if (closeMenu() === trigger) return;
+    document.getElementById(trigger.getAttribute('aria-controls')).classList.add('show');
+    trigger.setAttribute('aria-expanded', 'true');
+}
 
 export const trocarAba = (aba) => {
     if (!document.getElementById('view-tarefas')) return;

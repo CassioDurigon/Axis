@@ -1,7 +1,6 @@
-.ui-welcome-title { font-family: 'Poppins', sans-serif; font-size: 26px; }
 .ui-compact-card { padding: 16px; }
 .ui-profile-heading { font-size: 16px; margin: 0; }
-.ui-tiny-text { font-size: 11px; }
+.ui-tiny-text { font-size: 12px; }
 .ui-spaced-section { margin-top: 20px; }
 .ui-grow-field { flex: 2; }
 .ui-frequency-field { flex: 1; max-width: 80px; }

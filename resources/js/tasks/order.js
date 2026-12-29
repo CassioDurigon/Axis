@@ -99,7 +99,8 @@ export const TaskOrder = {
         container.append(handle);
         const arrows = SafeDOM.element('div', 'task-order-arrows');
         [-1, 1].forEach(offset => {
-            const button = SafeDOM.element('button', 'task-move', offset < 0 ? '▴' : '▾');
+            const button = SafeDOM.element('button', 'task-move');
+            button.append(SafeDOM.element('i', offset < 0 ? 'fa-solid fa-angle-up' : 'fa-solid fa-angle-down'));
             button.type = 'button'; button.disabled = !id;
             button.setAttribute('aria-label', (offset < 0 ? 'Subir ' : 'Descer ') + task.titulo);
             button.onclick = event => { event.stopPropagation(); this.move(id, offset); };

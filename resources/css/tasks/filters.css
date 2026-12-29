@@ -6,8 +6,10 @@
 }
 
 .btn-filter-icon {
-    width: var(--control-height);
-    height: var(--control-height);
+    height: 44px;
+    font-weight: 600;
+    gap: 8px;
+    padding: 0 16px;
     border-radius: var(--radius-md);
     display: flex;
     align-items: center;
@@ -28,9 +30,11 @@
     display: none;
     position: absolute;
     top: 100%;
-    right: 0;
+    left: 0;
     margin-top: 8px;
-    width: 200px;
+    width: 260px;
+    max-height: 55dvh;
+    overflow-y: auto;
     background: var(--bg-card);
     padding: var(--space-3);
     border-radius: var(--radius);
@@ -41,6 +45,14 @@
 
 .filter-popover.show {
     display: block;
+}
+
+.filter-option, .dropdown-item {
+    background: transparent;
+    border: none;
+    text-align: left;
+    width: 100%;
+    min-height: 40px;
 }
 
 .filter-option {
@@ -81,7 +93,7 @@
     top: 100%;
     left: 50%;
     transform: translateX(-50%);
-    width: 160px;
+    width: 210px;
     background: var(--bg-card);
     border: 1px solid #e2e8f0;
     box-shadow: var(--shadow-md);
@@ -128,28 +140,20 @@
     padding: 0 10px 10px 10px;
 }
 
-/* O Item da Tag (Botão) */
 .filter-tag-item {
-    padding: 4px 10px;
+    padding: 6px 10px;
+    min-height: 36px;
+    border: 0;
+    border-left: 3px solid;
+    color: var(--text-main);
     border-radius: 6px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     cursor: pointer;
-    border: 1px solid transparent;
-    opacity: 0.6;
-    /* Apagado por padrão */
-    transition: all 0.2s;
-    user-select: none;
+    overflow-wrap: anywhere;
 }
 
-.filter-tag-item:hover {
-    opacity: 0.8;
-    transform: translateY(-1px);
-}
-
-/* Quando selecionado */
-.filter-tag-item.active {
-    opacity: 1;
-    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
-    border-color: rgba(0, 0, 0, 0.1);
-}
+.filter-tag-item:hover { box-shadow: 0 0 0 1px var(--primary); }
+.filter-tag-item.active { box-shadow: 0 0 0 2px var(--primary); }
+.filter-tag-item.active::before { content: '✓ '; }
+.toggle-switch input:focus-visible + .slider { outline: 2px solid var(--primary); outline-offset: 3px; }

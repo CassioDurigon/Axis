@@ -1,14 +1,16 @@
 let activeStatusDropdown = null;
 export function closeStatusDropdown() {
     if (!activeStatusDropdown) return;
-    const { menu, parent } = activeStatusDropdown;
+    const { menu, parent, trigger } = activeStatusDropdown;
+    trigger.setAttribute('aria-expanded', 'false');
+    if (menu.contains(document.activeElement)) trigger.focus({ preventScroll: true });
     menu.classList.remove('show', 'status-floating');
     menu.removeAttribute('style');
     if (parent.isConnected) parent.appendChild(menu);
     else menu.remove();
     activeStatusDropdown = null;
 }
-export const toggleDropdown = (e, ddId, rowId) => {
+export const toggleDropdown = (e, ddId) => {
     e.stopPropagation();
     const wasOpen = activeStatusDropdown?.menu.id === ddId;
     closeStatusDropdown();
@@ -17,7 +19,8 @@ export const toggleDropdown = (e, ddId, rowId) => {
     if (!menu) return;
     const parent = menu.parentElement;
     const anchor = e.currentTarget.getBoundingClientRect();
-    activeStatusDropdown = { menu, parent };
+    activeStatusDropdown = { menu, parent, trigger: e.currentTarget };
+    e.currentTarget.setAttribute('aria-expanded', 'true');
     document.body.appendChild(menu);
     menu.classList.add('show', 'status-floating');
     const viewport = window.visualViewport;
@@ -31,6 +34,7 @@ export const toggleDropdown = (e, ddId, rowId) => {
     menu.style.maxHeight = (openAbove ? above : below) + 'px';
     menu.style.left = Math.max(left + 8, Math.min(anchor.left, left + width - menu.offsetWidth - 8)) + 'px';
     menu.style.top = (openAbove ? anchor.top - menu.offsetHeight - 4 : anchor.bottom + 4) + 'px';
+    if (e.detail === 0) menu.querySelector('button')?.focus({ preventScroll: true });
 };
 window.addEventListener('click', closeStatusDropdown);
 window.addEventListener('resize', closeStatusDropdown);

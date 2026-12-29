@@ -8,7 +8,7 @@ html[data-theme="dark"] .filter-popover {
     box-shadow: var(--shadow-md) !important;
 }
 
-html[data-theme="dark"] .dropdown-options div:hover,
+html[data-theme="dark"] .dropdown-item:hover,
 html[data-theme="dark"] .filter-option:hover {
     background-color: rgba(255, 255, 255, 0.05) !important;
 }
@@ -19,7 +19,6 @@ html[data-theme="dark"] .nav-item.active {
     color: var(--primary) !important;
 }
 
-html[data-theme="dark"] .profile-trigger,
 html[data-theme="dark"] .btn-filter-icon,
 html[data-theme="dark"] .btn-timer {
     background-color: var(--bg-body) !important;
@@ -137,13 +136,6 @@ html[data-theme="dark"] .form-control {
     /* Para o calendário/relógio nativo ficar escuro */
 }
 
-/* O placeholder precisa ficar visível */
-html[data-theme="dark"] #modal-box input::placeholder,
-html[data-theme="dark"] #modal-box textarea::placeholder {
-    color: var(--text-muted) !important;
-    opacity: 0.7;
-}
-
 /* Foco nos inputs no escuro */
 html[data-theme="dark"] #modal-box input:focus,
 html[data-theme="dark"] #modal-box textarea:focus,
@@ -209,7 +201,7 @@ html[data-theme="dark"] select:focus {
 /* Placeholder suave */
 html[data-theme="dark"] input::placeholder,
 html[data-theme="dark"] textarea::placeholder {
-    color: rgba(248, 250, 252, 0.4) !important;
+    color: var(--text-muted);
 }
 
 /* -- CONTRASTE DA AGENDA -- */

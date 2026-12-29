@@ -1,10 +1,20 @@
 .summary-empty { text-align:center; padding:10px 0; }
 .truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .deadline-empty { text-align:center; color:var(--text-muted); padding:20px; font-size:13px; }
-.deadline-header { display:flex; align-items:center; }
-.deadline-status { width:auto; font-size:10px; }
-.tasks-empty { text-align:center; padding:60px 20px; color:#64748b; }
-.task-tag { padding:2px 8px; border-radius:6px; font-size:11px; font-weight:600; border:1px solid; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:90px; display:inline-block; vertical-align:middle; }
+.deadline-header { min-width:0; overflow-wrap:anywhere; display:flex; align-items:center; }
+.deadline-status { width:auto; flex-shrink:0; max-width:36%; overflow-wrap:anywhere; font-size:11px; }
+.tasks-empty {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    grid-column: 1 / -1;
+    padding: 64px 20px;
+    text-align: center;
+    color: var(--text-muted);
+}
+.tasks-empty i { font-size: 26px; background: var(--primary-light-bg); color: var(--primary); padding: 18px; border-radius: 20px; }
+.tasks-empty strong { color: var(--text-main); font-size: 18px; margin-top: 8px; }
+.task-tag { padding:4px 9px; border-radius:7px; font-size:12px; font-weight:600; border-left:3px solid; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:90px; display:inline-block; vertical-align:middle; }
 .tag-count { font-size:10px; color:var(--text-muted); margin-left:4px; vertical-align:middle; }
 .filter-empty { font-size:11px; color:var(--text-muted); padding:0 5px; }
 .tags-empty { font-size:12px; color:var(--text-muted); }
@@ -13,7 +23,7 @@
 .remove-member { cursor:pointer;margin-left:5px;color:#ef4444;font-weight:bold; }
 .agenda-error { text-align:center; padding:10px; color:#ef4444; font-size:12px; }
 .agenda-empty { color:var(--text-muted); margin:0; font-size:13px; }
-.calendar-link { margin-top:10px; font-size:11px; }
+.calendar-link { display:inline-flex; align-items:center; margin-top:14px; text-decoration:none; font-size:13px; }
 .event-heading { display:flex; justify-content:space-between; align-items:start; margin-bottom:4px; }
 .event-source { font-size:11px; color:var(--text-muted); margin-top:4px; }
 .event-label { font-size:11px; padding:2px 8px; border-radius:4px; font-weight:600; border:1px solid; }
@@ -28,7 +38,7 @@
 .status-readonly { cursor: default; opacity: 0.8; }
 .suggestion-item:hover { background: var(--bg-secondary); }
 .permission-banner i { margin-right: 5px; }
-#user-status-icon { margin-left: 8px; font-size: 16px; cursor: help; }
-#user-status-icon[data-status="sleeping"] { opacity: 0.7; }
+#user-status-icon { color: var(--text-muted); font-size: 14px; cursor: help; }
+#user-status-icon[data-status="working"] { color: var(--primary); }
 .btn-close-tag .remove-icon { font-size: 10px; }
 .btn-close-tag .remove-icon.fa-trash-can { font-size: 12px; }

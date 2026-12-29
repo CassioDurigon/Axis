@@ -8,7 +8,7 @@ import { ModalUI } from './tasks/modal.js';
 import { AgendaService } from './agenda.js';
 import { VersionService } from './version.js';
 import { NotificationService } from './notifications.js';
-import { forceSystemReload, toggleSidebar, toggleProfileMenu, toggleFilterMenu, trocarAba, mudarMes } from './navigation.js';
+import { forceSystemReload, toggleSidebar, toggleMenu, closeMenu, trocarAba, mudarMes } from './navigation.js';
 import { abrirModalCriacao, fecharModal, ativarModoEdicao, abrirModalConcluidas, fecharModalConcluidas, mudarFiltroSemana, deletarTarefaAtual } from './tasks/actions.js';
 import { alterarOrdenacao, toggleApenasMinhas } from './tasks/sorting.js';
 import { buscarColaboradores } from './tasks/participants.js';
@@ -20,16 +20,6 @@ import { initial } from './shared/data.js';
 import { bind } from './shared/bindings.js';
 
 document.addEventListener('DOMContentLoaded', () => {
-    document.querySelectorAll('#sidebar .nav-item, .profile-item:not(button), .btn-filter-icon').forEach(control => {
-        control.tabIndex = 0;
-        control.setAttribute('role', 'button');
-        control.addEventListener('keydown', event => {
-            if (['Enter', ' '].includes(event.key)) { event.preventDefault(); control.click(); }
-        });
-    });
-    document.querySelector('.btn-filter-icon')?.setAttribute('aria-label', 'Filtrar tarefas');
-
-
     const checkMinhas = document.getElementById('check-apenas-minhas');
     if (checkMinhas) {
         checkMinhas.checked = AppState.ui.ocultarTerceiros;
@@ -52,11 +42,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (initial.tagsIniciais) {
         AppState.userTags = initial.tagsIniciais;
     }
-
-    document.querySelectorAll('#filter-menu .filter-option').forEach(opt => {
-        const status = opt.getAttribute('data-status');
-        if (status) opt.classList.toggle('active', AppState.ui.filtrosAtivos.includes(status));
-    });
 
     // Initialize Components
     NotificationService.init();
@@ -84,22 +69,14 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    const filterMenu = document.getElementById('filter-menu');
-    if (filterMenu) {
-        filterMenu.addEventListener('click', (e) => {
-            e.stopPropagation();
-        });
-    }
-
-    // Close menus on outside click
+    document.getElementById('filter-menu')?.addEventListener('click', event => event.stopPropagation());
     window.addEventListener('click', () => {
-        document.getElementById('profile-dropdown')?.classList.remove('show');
-        document.querySelector('.profile-trigger')?.setAttribute('aria-expanded', 'false');
-        document.querySelectorAll('.dropdown-options').forEach(el => el.classList.remove('show'));
-        document.querySelectorAll('.tarefa-row').forEach(el => el.classList.remove('z-active'));
-        document.getElementById('filter-menu')?.classList.remove('show');
+        closeMenu();
         const listaSugestoes = document.getElementById('lista-sugestoes');
         if (listaSugestoes) listaSugestoes.style.display = 'none';
+    });
+    window.addEventListener('keydown', event => {
+        if (event.key === 'Escape') closeMenu()?.focus();
     });
 
     // Load Last Tab
@@ -152,8 +129,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const working = Boolean(NotificationService.getCurrentWorkShift());
             const status = working ? 'working' : 'sleeping';
             if (icon.dataset.status !== status) {
-                icon.textContent = working ? '💼' : '💤';
-                icon.title = working ? 'Horário de trabalho: Notificações Ativas' : 'Fora do expediente: Notificações Pausadas';
+                icon.className = working ? 'fa-regular fa-bell' : 'fa-regular fa-bell-slash';
+                icon.title = working ? 'Notificações ativas no horário de trabalho' : 'Notificações pausadas fora do expediente';
                 icon.dataset.status = status;
             }
         }
@@ -189,14 +166,14 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 bind('force-system-reload', forceSystemReload);
-bind('toggle-profile-menu', toggleProfileMenu);
+bind('toggle-profile-menu', toggleMenu);
 bind('go-profile', () => location.assign('perfil.php'));
 bind('go-about', () => location.assign('/views/sobre.php'));
 bind('logout', () => AxisAPI.logout());
 bind('trocar-aba', event => trocarAba(event.currentTarget.dataset.value));
 bind('toggle-sidebar', toggleSidebar);
 bind('abrir-modal-concluidas', abrirModalConcluidas);
-bind('toggle-filter-menu', toggleFilterMenu);
+bind('toggle-filter-menu', toggleMenu);
 bind('toggle-apenas-minhas', event => toggleApenasMinhas(event.currentTarget.checked), 'change');
 bind('alterar-ordenacao', event => alterarOrdenacao(event.currentTarget.dataset.value));
 bind('abrir-modal-criacao', abrirModalCriacao);
