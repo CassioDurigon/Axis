@@ -2,9 +2,11 @@
 
 namespace App\Http\Middleware;
 
+use App\Http\ApiException;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Symfony\Component\HttpFoundation\Response;
 
 final class AxisSession
@@ -34,6 +36,21 @@ final class AxisSession
         }
 
         $request->setUserResolver(fn () => $user);
+        $path = $request->route()->uri();
+        $limit = match ($path) {
+            'auth/start_google.php', 'auth/auth_google.php' => 30,
+            'api/api_agenda.php' => 60,
+            'core/sync.php' => 180,
+            default => null,
+        };
+        if ($limit !== null) {
+            $key = $path.':'.($user ? 'user:'.$user->id : 'ip:'.$request->ip());
+            if (RateLimiter::tooManyAttempts($key, $limit)) {
+                throw new ApiException(429, 'RATE_LIMIT', ['Retry-After' => RateLimiter::availableIn($key)]);
+            }
+            RateLimiter::hit($key);
+        }
+
         $response = $next($request);
         $response->headers->set('Cache-Control', 'no-store, private');
         $response->headers->set('Referrer-Policy', 'no-referrer');

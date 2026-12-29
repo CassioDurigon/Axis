@@ -65,6 +65,23 @@ const server = createServer((req, res) => {
         assert.equal(JSON.parse(sends[0][1]).time_logs.length, 1);
         assert.equal(JSON.parse(sends[3][1]).time_logs.length, 0);
         console.log('PASS: agenda, sessão e reenvio do lote original sem repetir tempos');
+        const limited = await page.evaluate(async () => {
+            const sent = [];
+            AxisAPI.fetch = async (_, options) => {
+                sent.push([options.headers['Idempotency-Key'], options.body]);
+                return sent.length === 1
+                    ? new Response('{}', {status: 429, headers: {'Retry-After': '45'}})
+                    : new Response('{"status":"success"}');
+            };
+            await SyncService.syncNow({novas: []}, {silent: true});
+            await SyncService.retryNext();
+            const waiting = sent.length === 1 && SyncService.retryAfter - Date.now() > 40000;
+            SyncService.retryAfter = 0;
+            await SyncService.retryNext();
+            return {waiting, sent};
+        });
+        assert(limited.waiting);
+        assert.deepEqual(limited.sent[0], limited.sent[1]);
         await page.evaluate(() => {
             AxisAPI.fetch = async (url, options) => {
                 if (window.failReorder) throw new Error('offline');

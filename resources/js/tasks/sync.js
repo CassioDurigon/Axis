@@ -65,6 +65,10 @@ export const SyncService = {
             }
 
             const text = await res.text();
+            if (res.status === 429) {
+                const delay = Number(res.headers.get('Retry-After'));
+                SyncService.retryAfter = Date.now() + (delay > 0 ? delay : 10) * 1000;
+            }
             const transient = res.status === 408 || res.status === 429 || res.status >= 500;
             let result;
             try {
@@ -117,7 +121,7 @@ export const SyncService = {
     },
 
     retryNext: async () => {
-        if (AppState.syncInFlight || !AppState.failedSyncs.length) return;
+        if (AppState.syncInFlight || !AppState.failedSyncs.length || Date.now() < SyncService.retryAfter) return;
         // Reenvie o corpo e a chave originais.
         await SyncService.send(AppState.failedSyncs.shift(), { silent: true });
     },

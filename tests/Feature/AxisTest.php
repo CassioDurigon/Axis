@@ -2,10 +2,13 @@
 
 use App\Domain\TaskStatus;
 use App\Services\CalendarTransport;
+use App\Services\GoogleTokens;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
 
 final class AxisTest extends TestCase
 {
@@ -18,7 +21,7 @@ final class AxisTest extends TestCase
             || DB::table('usuarios')->exists()) {
             throw new RuntimeException('Use somente axis_test descartável, migrado e sem usuários.');
         }
-        config(['axis.feedback_email' => 'admin@axis.test']);
+        config(['axis.feedback_email' => 'admin@axis.test', 'cache.default' => 'array']);
         Http::preventStrayRequests();
         DB::beginTransaction();
         foreach ([1 => 'ana', 2 => 'bruno', 3 => 'carla', 4 => 'admin', 5 => 'externo'] as $id => $name) {
@@ -52,7 +55,8 @@ final class AxisTest extends TestCase
         $this->get('/views/politica.php')->assertOk();
         $this->get('/views/sobre.php')->assertOk()->assertSee(AXIS_VERSION);
         $this->get('/api/check_version.php')->assertJsonPath('version', AXIS_VERSION);
-        $this->get('/api/get_tarefas.php')->assertUnauthorized();
+        $this->get('/api/get_tarefas.php', ['Origin' => 'https://foreign.test'])
+            ->assertUnauthorized()->assertHeaderMissing('Access-Control-Allow-Origin');
         $this->get('/core/sync.php')->assertStatus(405);
         $this->login();
         $this->get('/api/csrf.php')->assertJsonPath('csrf_token', self::TOKEN);
@@ -78,7 +82,10 @@ final class AxisTest extends TestCase
         $callback = '/auth/auth_google.php?code=secret-code&state='.$query['state'];
         $this->get($callback)->assertRedirect('/views/onboarding.php')->assertSessionHas('axis_tour_pending', true);
         $this->get('/views/onboarding.php')->assertOk();
-        $this->assertDatabaseHas('usuarios', ['google_id' => 'google-1', 'dominio_org' => null, 'google_refresh_token' => 'refresh']);
+        $row = DB::table('usuarios')->where('google_id', 'google-1')->first();
+        $this->assertNull($row->dominio_org);
+        $this->assertSame('refresh', GoogleTokens::decrypt($row->google_refresh_token));
+        $this->assertSame('token-test', GoogleTokens::decrypt($row->google_access_token));
         $token = $this->get('/api/csrf.php')->json('csrf_token');
         $this->postJson('/api/tour.php', ['done' => true], ['X-CSRF-Token' => $token])->assertOk()->assertSessionHas('axis_tour_pending', false);
         $this->get($callback)->assertStatus(400)->assertDontSee('secret-code');
@@ -94,6 +101,41 @@ final class AxisTest extends TestCase
         $this->get('/auth/start_google.php');
         $this->get('/auth/auth_google.php?code=test&state='.session('google_oauth_state.value'))->assertStatus(400);
         $this->assertDatabaseMissing('usuarios', ['google_id' => 'google-1']);
+    }
+
+    public function test_email_alone_cannot_claim_an_account(): void
+    {
+        Http::fake([
+            'oauth2.googleapis.com/*' => Http::response(['access_token' => 'token-test', 'expires_in' => 3600]),
+            'www.googleapis.com/*' => Http::response(['id' => 'google-new', 'email' => 'ana@axis.test', 'verified_email' => true]),
+        ]);
+        foreach ([null, 'google-existing', 'GOOGLE-NEW'] as $id) {
+            DB::table('usuarios')->where('id', 1)->update(['google_id' => $id]);
+            $this->get('/auth/start_google.php');
+            $this->get('/auth/auth_google.php?code=test&state='.session('google_oauth_state.value'))
+                ->assertStatus(400)->assertSessionMissing('user_id');
+            $this->assertDatabaseHas('usuarios', ['id' => 1, 'google_id' => $id, 'google_access_token' => null]);
+        }
+    }
+
+    public function test_sync_throttle_is_per_account(): void
+    {
+        $key = 'core/sync.php:user:1';
+        $this->login();
+        RateLimiter::increment($key, 60, 180);
+        try {
+            $this->postJson('/core/sync.php', ['novas' => []])->assertStatus(429)->assertHeader('Retry-After');
+            $this->login(2);
+            $this->task('Outra conta');
+        } finally {
+            RateLimiter::clear($key);
+        }
+    }
+
+    public function test_invalid_token_fails_closed(): void
+    {
+        $this->expectException(DecryptException::class);
+        GoogleTokens::decrypt('v1:invalid');
     }
 
     public function test_collaboration_permissions_personal_data_and_rollback(): void
@@ -204,7 +246,10 @@ final class AxisTest extends TestCase
     public function test_calendar_refresh_selection_and_event_formats(): void
     {
         $this->login();
-        DB::table('usuarios')->where('id', 1)->update(['google_access_token' => 'expired', 'google_refresh_token' => 'refresh']);
+        DB::table('usuarios')->where('id', 1)->update([
+            'google_access_token' => GoogleTokens::encrypt('expired'),
+            'google_refresh_token' => GoogleTokens::encrypt('refresh'),
+        ]);
         $google = new class extends CalendarTransport
         {
             public array $selected = [];
@@ -213,6 +258,10 @@ final class AxisTest extends TestCase
 
             public function refresh(string $refreshToken): array
             {
+                if ($refreshToken !== 'refresh') {
+                    throw new RuntimeException('Token de renovação inválido.');
+                }
+
                 return ['access_token' => 'renewed', 'expires_in' => 3600];
             }
 
@@ -242,7 +291,7 @@ final class AxisTest extends TestCase
             ->assertJsonPath('0.inicio', 'Dia todo')->assertJsonPath('0.cor', '#123456')
             ->assertJsonPath('1.origem', 'Trabalho')->assertJsonPath('1.fim', '15:00')->assertDontSee('renewed');
         $this->assertSame(['work', 'other'], $google->selected);
-        $this->assertDatabaseHas('usuarios', ['id' => 1, 'google_access_token' => 'renewed']);
+        $this->assertSame('renewed', GoogleTokens::decrypt(DB::table('usuarios')->where('id', 1)->value('google_access_token')));
         $google->overflow = true;
         $this->postJson($url, ['test' => true])->assertUnprocessable()->assertJsonPath('code', 'AGENDA_TOO_MANY_CALENDARS');
     }
@@ -267,14 +316,15 @@ final class AxisTest extends TestCase
 
     public function test_existing_account_keeps_profile_and_refresh_token(): void
     {
-        DB::table('usuarios')->where('id', 1)->update(['google_refresh_token' => 'saved']);
+        $saved = GoogleTokens::encrypt('saved');
+        DB::table('usuarios')->where('id', 1)->update(['google_id' => 'google-ana', 'google_refresh_token' => $saved]);
         Http::fake([
             'oauth2.googleapis.com/*' => Http::response(['access_token' => 'token-test', 'expires_in' => 3600]),
             'www.googleapis.com/*' => Http::response(['id' => 'google-ana', 'name' => 'Google', 'email' => 'ana@axis.test', 'email_verified' => true]),
         ]);
         $this->get('/auth/start_google.php');
         $this->get('/auth/auth_google.php?code=test&state='.session('google_oauth_state.value'))->assertRedirect('/views/index.php');
-        $this->assertDatabaseHas('usuarios', ['id' => 1, 'google_id' => 'google-ana', 'nome' => 'Ana', 'google_refresh_token' => 'saved']);
+        $this->assertDatabaseHas('usuarios', ['id' => 1, 'google_id' => 'google-ana', 'nome' => 'Ana', 'google_refresh_token' => $saved]);
     }
 
     public function test_retry_replays_ids_without_repeating_writes(): void

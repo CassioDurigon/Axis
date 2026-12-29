@@ -45,16 +45,19 @@ final class GoogleLogin
         }
 
         return DB::transaction(function () use ($identity, $access, $refresh, $expires) {
-            $user = DB::table('usuarios')->where('google_id', $identity['id'])->lockForUpdate()->first(['id'])
-                ?? DB::table('usuarios')->where('email', $identity['email'])->lockForUpdate()->first(['id']);
+            $user = DB::table('usuarios')->where('google_id', $identity['id'])->lockForUpdate()->first(['id', 'google_id']);
+            if (($user && $user->google_id !== $identity['id'])
+                || (! $user && DB::table('usuarios')->where('email', $identity['email'])->exists())) {
+                throw new RuntimeException('Vínculo Google não confirmado.');
+            }
             $fields = [
                 'google_id' => $identity['id'],
                 'foto_url' => $identity['picture'] ?? null,
-                'google_access_token' => $access,
+                'google_access_token' => GoogleTokens::encrypt($access),
                 'token_expires_in' => date('Y-m-d H:i:s', time() + $expires),
             ];
             if ($refresh) {
-                $fields['google_refresh_token'] = $refresh;
+                $fields['google_refresh_token'] = GoogleTokens::encrypt($refresh);
             }
 
             if ($user) {

@@ -89,6 +89,7 @@ Abra [http://localhost:8081/](http://localhost:8081/). Uma sessão nova redireci
 | `APP_URL`, `APP_ORIGIN` | URL base e origem exata, com esquema e porta quando houver |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS` | MySQL, com suporte também a `DB_DATABASE`, `DB_USERNAME` e `DB_PASSWORD` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URL` | OAuth. O alias anterior `GOOGLE_REDIRECT_URI` continua aceito |
+| `AXIS_TOKEN_KEY` | Chave estável de 32 bytes aleatórios em Base64 com prefixo `base64:`. Obrigatória em produção antes da migração. Em desenvolvimento e testes, se vazia, usa a chave da aplicação. |
 | `AXIS_SESSION_PATH` | Opcional, diretório privado gravável pelo PHP. Padrão em `storage/framework/sessions` |
 | `SESSION_COOKIE_SECURE` | Secure obrigatório fora de `APP_ENV=local`. Somente HTTP local usa `false` |
 | `AXIS_FEEDBACK_EMAIL` | E-mail da conta cadastrada que recebe os feedbacks. Em branco, desativa o envio |
@@ -96,12 +97,12 @@ Abra [http://localhost:8081/](http://localhost:8081/). Uma sessão nova redireci
 
 ### Banco de dados
 
-As [migrations](database/migrations) criam o esquema e adotam tabelas de instalações anteriores. Faça backup e ensaie a migração em uma cópia isolada antes de atualizar uma instalação com dados.
+As [migrations](database/migrations) criam o esquema e adotam tabelas de instalações anteriores. Faça backup e ensaie a migração em uma cópia isolada antes de atualizar uma instalação com dados. A partir da 6.3.1, confira duplicidades de e-mail e identificador Google antes da migração. Preserve a chave usada para cifrar os tokens em todos os deploys e restaurações.
 
 ## Segurança e comportamento da API
 
 O backend valida acesso às tarefas e registros auxiliares, protege saídas contra XSS,
-valida o state OAuth e exige e-mail verificado. Mutações autenticadas usam JSON e
+valida o state OAuth e exige e-mail verificado. O login recorrente exige o mesmo identificador Google. A coincidência de e-mail não transfere a conta. Mutações autenticadas usam JSON e
 `X-CSRF-Token`, enviado pelo cliente em `resources/js/shared/api-client.js`; agenda e logout usam
 POST. Sessões expiram após 24 horas de inatividade ou sete dias de duração total.
 
@@ -115,7 +116,7 @@ consentimento no Google.
 
 ## Publicação no GitHub
 
-Versione o código, `.env.example` e os arquivos de lock. Deixe fora os ambientes privados, arquivos de sessão, dumps, chaves, logs, caches e dependências instaladas. Antes de abrir o acesso ao repositório, revise também as branches, tags e o histórico.
+Versione o código, `.env.example` e os arquivos de lock. Deixe fora os ambientes privados, arquivos de sessão, dumps, chaves, logs, caches e dependências instaladas. Antes de abrir o acesso ao repositório, revise as branches, tags, histórico, artefatos e pendências de segurança. O `.gitignore` não remove arquivos já rastreados. Se um segredo foi publicado, revogue-o na origem e siga o [procedimento do GitHub](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository).
 
 ## Testes
 
