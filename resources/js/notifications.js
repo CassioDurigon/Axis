@@ -18,7 +18,7 @@ export const NotificationService = {
         if ("Notification" in window && Notification.permission === "granted") {
             new Notification(title, {
                 body: body,
-                icon: icon || '../assets/img/logo.svg',
+                icon: icon || '../assets/img/logo_axis.png',
                 tag: tag,
                 requireInteraction: true
             });

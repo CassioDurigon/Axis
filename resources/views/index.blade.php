@@ -8,7 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="app-version" content="{{ AXIS_VERSION }}">
     <title>Axis</title>
-    <link rel="icon" href="../assets/img/logo.svg">
+    <link rel="icon" type="image/png" href="../assets/img/logo_axis.png">
     <link
         href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
@@ -40,7 +40,7 @@
 
     <header class="top-header">
         <div class="brand-wrapper">
-            <img src="../assets/img/logo.svg" width="32" height="32" alt="">
+            <img src="../assets/img/logo_axis.png" width="40" height="40" alt="">
             <a href="index.php" class="brand-name">Axis</a>
         </div>
         <div class="header-actions">

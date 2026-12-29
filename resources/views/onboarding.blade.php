@@ -7,7 +7,7 @@
     <script src="{{ Vite::asset('resources/js/theme.js') }}"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Configuração Inicial - Axis</title>
-    <link rel="icon" href="../assets/img/logo.svg">
+    <link rel="icon" type="image/png" href="../assets/img/logo_axis.png">
     <link
         href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
