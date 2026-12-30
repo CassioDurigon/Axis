@@ -33,6 +33,7 @@ id_ed25519
 
 # Dependências e artefatos gerados
 /vendor/
+/graphify-out/
 node_modules/
 /public/build/
 /public/hot
