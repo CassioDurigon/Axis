@@ -2,7 +2,9 @@
 
 namespace App\Domain;
 
+use App\Services\TaskClock;
 use DomainException;
+use Illuminate\Support\Facades\DB;
 use PDO;
 
 final class Participants
@@ -63,23 +65,61 @@ final class Participants
         return ['dono_id' => $donoId, 'participantes' => $validos];
     }
 
+    public static function detach(int $task, int $uid): void
+    {
+        $where = ['tarefa_id' => $task, 'usuario_id' => $uid];
+        $query = DB::table('tarefa_participantes')->where($where);
+        $row = $query->lockForUpdate()->first();
+        if ($row->timer_status === 'running') {
+            TaskClock::stop($row, time());
+            $row = $query->first();
+        }
+        if ($row->tempo_pessoal || $row->redmine_issue) {
+            DB::table('tempos_arquivados')->insert($where + [
+                'tempo_pessoal' => $row->tempo_pessoal, 'versao_pessoal' => $row->versao_pessoal + 1,
+                'redmine_issue' => $row->redmine_issue, 'redmine_inicio' => $row->redmine_inicio,
+            ]);
+        }
+        $query->delete();
+    }
+
+    public static function archiveTasks(array $ids, ?int $deletedUser = null): void
+    {
+        if (! $ids) {
+            return;
+        }
+        $people = DB::table('tarefa_participantes')->whereIn('tarefa_id', $ids)->lockForUpdate()->get();
+        foreach ($people as $person) {
+            if ($person->usuario_id !== $deletedUser && ($person->tempo_pessoal || $person->redmine_issue || $person->timer_status === 'running')) {
+                self::detach($person->tarefa_id, $person->usuario_id);
+            }
+        }
+        DB::table('tarefa_time_logs')->whereIn('tarefa_id', $ids)
+            ->update(['tarefa_arquivada' => DB::raw('tarefa_id'), 'tarefa_id' => null]);
+    }
+
     public static function aplicarParticipantes(PDO $pdo, int $tarefaId, array $snapshot): void
     {
         $donoId = $snapshot['dono_id'];
         $novos = $snapshot['participantes'];
-        $stmtGet = $pdo->prepare('SELECT usuario_id FROM tarefa_participantes WHERE tarefa_id = ?');
+        $stmtGet = $pdo->prepare('SELECT usuario_id FROM tarefa_participantes WHERE tarefa_id = ? FOR UPDATE');
         $stmtGet->execute([$tarefaId]);
-        $delete = $pdo->prepare('DELETE FROM tarefa_participantes WHERE tarefa_id = ? AND usuario_id = ? AND usuario_id != ?');
         foreach ($stmtGet->fetchAll(PDO::FETCH_COLUMN) as $atual) {
             if ((int) $atual !== $donoId && ! array_key_exists((int) $atual, $novos)) {
                 // Protege por ID real, nunca pela etiqueta "dono" do pivô.
-                $delete->execute([$tarefaId, $atual, $donoId]);
+                self::detach($tarefaId, (int) $atual);
             }
         }
         $upsert = $pdo->prepare('INSERT INTO tarefa_participantes (tarefa_id, usuario_id, permissao) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE permissao = VALUES(permissao)');
         $upsert->execute([$tarefaId, $donoId, 'dono']);
         foreach ($novos as $id => $permissao) {
             $upsert->execute([$tarefaId, $id, $permissao]);
+            $where = ['tarefa_id' => $tarefaId, 'usuario_id' => $id];
+            $saved = DB::table('tempos_arquivados')->where($where)->lockForUpdate();
+            if ($row = $saved->first()) {
+                DB::table('tarefa_participantes')->where($where)->update((array) $row);
+                $saved->delete();
+            }
         }
     }
 

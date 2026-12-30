@@ -5,8 +5,8 @@ import { SyncService } from './sync.js';
 import { DashboardService } from '../dashboard.js';
 import { TaskManager } from './manager.js';
 import { TaskUI } from './list.js';
-import { alterarPermissaoColab, removerParticipante } from './participants.js';
 import { SafeDOM } from '../shared/safe-dom.js';
+import { showLink, linkChange } from './redmine.js';
 
 export const ModalUI = {
     resetDescriptionSize: () => {
@@ -34,9 +34,6 @@ export const ModalUI = {
         ModalUI.toggleFields(false); // Desbloqueia tudo
         ModalUI.renderParticipants();
         ModalUI.setButtons('create');
-
-        const timerBadge = document.getElementById('modal-timer-badge');
-        if (timerBadge) timerBadge.style.display = 'none';
 
         document.getElementById('modal-overlay').style.display = 'flex';
         ModalUI.renderTagsSelection([]);
@@ -94,6 +91,7 @@ export const ModalUI = {
     },
 
     close: () => {
+        document.getElementById('task-conflict').hidden = true;
         document.getElementById('modal-overlay').style.display = 'none';
     },
 
@@ -115,44 +113,14 @@ export const ModalUI = {
         document.getElementById('task-titulo').value = t.titulo;
         StatusCatalog.select(t);
         document.getElementById('task-prioridade').value = t.prioridade;
-        document.getElementById('task-descricao').value = t.descricao;
-        document.getElementById('task-link').value = t.link;
+        document.getElementById('task-descricao').value = t.descricao ?? '';
+        document.getElementById('task-link').value = t.link ?? '';
         document.getElementById('task-data').value = t.data_prazo ? t.data_prazo.replace(' ', 'T') : '';
 
-        // *** AJUSTE AQUI: Lendo o MEU tempo pessoal, não o total da tarefa ***
-        const inputTempo = document.getElementById('task-tempo-manual');
-        const meuTempoAtual = parseInt(t.meu_tempo || 0);
+        document.getElementById('task-tempo-manual').value = Utils.segundosParaHHMM(Utils.taskSeconds(t));
 
-        if (inputTempo) {
-            inputTempo.value = Utils.segundosParaHHMM(meuTempoAtual);
-        }
-
-        // *** AJUSTE AQUI: Badge do Timer agora olha para o MEU status ***
-        const timerBadge = document.getElementById('modal-timer-badge');
-        if (timerBadge) {
-            timerBadge.style.display = 'inline-block';
-            let segs = meuTempoAtual;
-
-            // Verifica se o MEU timer está rodando
-            if (t.meu_timer_status === 'running' && t.meu_timer_last_start) {
-                timerBadge.classList.add('running');
-
-                const start = new Date(t.meu_timer_last_start.replace(' ', 'T'));
-                const diff = Math.floor((new Date() - start) / 1000);
-
-                if (!isNaN(diff)) segs += diff;
-
-                timerBadge.textContent = '⏱ ' + Utils.segundosParaHHMM(segs);
-            } else {
-                timerBadge.classList.remove('running');
-                timerBadge.style.display = 'none';
-            }
-
-            timerBadge.dataset.taskId = taskId;
-            timerBadge.dataset.isTemp = isTemp;
-        }
-
-        AppState.ui.participantesSelecionados = t.participantes || [];
+        ModalUI.original = structuredClone(t);
+        AppState.ui.participantesSelecionados = structuredClone(t.participantes || []);
         ModalUI.renderParticipants();
         ModalUI.renderTagsSelection(t.tags || []);
     },
@@ -163,28 +131,9 @@ export const ModalUI = {
         const modalBox = document.getElementById('modal-box');
         const form = document.getElementById('modal-form');
 
-        // 1. Lógica do Banner de Aviso (NOVO)
-        const bannerId = 'perm-alert-banner';
-        let banner = document.getElementById(bannerId);
-
-        // Cria o banner se não existir
-        if (!banner) {
-            banner = document.createElement('div');
-            banner.id = bannerId;
-            banner.classList.add('permission-banner');
-            form.insertBefore(banner, form.firstChild);
-        }
-
-        // Exibe mensagem se estiver editando e não for dono
-        if (!blocked && minhaPermissaoAtual !== 'dono') {
-            const role = minhaPermissaoAtual.charAt(0).toUpperCase() + minhaPermissaoAtual.slice(1);
-            const icon = SafeDOM.element('i', 'fa-solid fa-circle-info');
-            banner.replaceChildren(icon, ' ', SafeDOM.element('strong', '', `Você é ${role}.`),
-                document.createElement('br'), 'Para alterar título, prazo ou adicionar colaboradores, contate o proprietário.');
-            banner.style.display = 'block';
-        } else {
-            banner.style.display = 'none';
-        }
+        const banner = document.getElementById('perm-alert-banner');
+        banner.hidden = blocked || minhaPermissaoAtual === 'dono';
+        banner.querySelector('strong').textContent = 'Você é ' + minhaPermissaoAtual + '.';
 
         // 2. Lógica de Bloqueio de Campos (Mantida)
         const fieldsOwnerOnly = ['task-titulo', 'task-data', 'task-link', 'busca-colab'];
@@ -212,6 +161,8 @@ export const ModalUI = {
         });
 
         blocked ? modalBox.classList.remove('editing-mode') : modalBox.classList.add('editing-mode');
+        const id = document.getElementById('task-id').value;
+        showLink(id ? TaskManager.getById(Number(id), false) : null, !blocked);
 
         const divBusca = document.getElementById('container-busca-colab');
         if (divBusca) {
@@ -221,7 +172,11 @@ export const ModalUI = {
         }
 
         const inputTempo = document.getElementById('task-tempo-manual');
-        if (inputTempo) inputTempo.style.background = blocked ? 'transparent' : 'var(--bg-card)';
+        const running = Boolean(id && ModalUI.original?.meu_timer_status === 'running');
+        inputTempo.disabled = blocked || running;
+        inputTempo.required = Boolean(id);
+        inputTempo.classList.toggle('running', running);
+        inputTempo.labels[0].textContent = running ? 'Tempo em andamento' : 'Tempo (HH:MM:SS)';
     },
 
     renderParticipants: () => {
@@ -263,7 +218,7 @@ export const ModalUI = {
                     option.value = value; select.appendChild(option);
                 }
                 select.value = p === 'leitor' ? 'leitor' : 'editor';
-                select.onchange = () => alterarPermissaoColab(u.id, select.value);
+                select.onchange = () => { u.permissao = select.value; };
                 select.onclick = event => event.stopPropagation();
                 div.appendChild(select);
             }
@@ -271,7 +226,10 @@ export const ModalUI = {
                 const remove = SafeDOM.element('span', '', '×');
                 remove.classList.add('remove-member');
                 remove.title = ehVoce ? 'Sair da tarefa' : 'Remover';
-                remove.onclick = () => removerParticipante(u.id);
+                remove.onclick = () => {
+                    AppState.ui.participantesSelecionados = participantesSelecionados.filter(item => item.id !== u.id);
+                    ModalUI.renderParticipants();
+                };
                 div.append(' ', remove);
             }
             container.appendChild(div);
@@ -286,8 +244,10 @@ export const ModalUI = {
         const realId = isTemp ? parseInt(idVal.replace('TEMP_', '')) : parseInt(idVal);
 
         const inputTempo = document.getElementById('task-tempo-manual').value;
-        let segundosPessoais = inputTempo ? Utils.HHMMpoParaSegundos(inputTempo) : 0;
-        const original = idVal ? TaskManager.getById(realId, isTemp) : null;
+        const segundosPessoais = inputTempo ? Utils.HHMMpoParaSegundos(inputTempo) : 0;
+        const original = idVal ? ModalUI.original : null;
+        const change = linkChange(original);
+        if (change === false) return;
 
         const titulo = document.getElementById('task-titulo').value;
         const status = document.getElementById('task-status').value;
@@ -312,8 +272,8 @@ export const ModalUI = {
             link: document.getElementById('task-link').value,
             data_prazo: document.getElementById('task-data').value,
             meu_tempo: segundosPessoais,
-            meu_timer_status: original ? original.meu_timer_status : 'stopped',
-            meu_timer_last_start: original ? original.meu_timer_last_start : null,
+            meu_timer_status: 'stopped',
+            meu_timer_last_start: null,
             participantes: AppState.ui.participantesSelecionados.map(p => ({
                 id: p.id,
                 nome: p.nome,
@@ -323,6 +283,60 @@ export const ModalUI = {
             // Envia a lista de IDs para o backend fazer o vínculo
             tags_ids: selectedTagIds
         };
+
+        if (original || change) {
+            const task = original ? {id: realId} : {...newTaskData, idTemp: Date.now()};
+            if (original) {
+                for (const key of ['titulo', 'status', 'descricao', 'link', 'data_prazo']) {
+                    const before = key === 'data_prazo'
+                        ? (original[key] || '').replace(' ', 'T').replace(/(T\d\d:\d\d):00$/, '$1')
+                        : original[key] ?? '';
+                    if (before !== newTaskData[key]) task[key] = newTaskData[key];
+                }
+                const members = list => (list || []).map(p => p.id + '/' + p.permissao).sort().join(',');
+                if (members(original.participantes) !== members(newTaskData.participantes)) task.participantes = newTaskData.participantes;
+                if (Object.keys(task).length > 1) task.versao = original.versao;
+                if (selectedTagIds.slice().sort().join() !== (original.tags || []).map(tag => tag.id).sort().join()) {
+                    task.tags_ids = selectedTagIds;
+                }
+                const previousSeconds = change
+                    ? (change.vinculo ? 0 : Number(original.meu_tempo || 0))
+                    : Utils.taskSeconds(original);
+                if (original.meu_timer_status === 'running' && task.status && StatusCatalog.closed(original, status)) {
+                    TaskManager.pause({...original});
+                    task.meu_timer_status = 'stopped';
+                } else if (original.meu_timer_status !== 'running' && segundosPessoais !== previousSeconds) {
+                    task.meu_tempo = segundosPessoais;
+                    if (change?.vinculo || (!change && original.redmine_issue)) {
+                        task.saldo_anterior = previousSeconds;
+                    }
+                }
+                if (change || task.meu_timer_status || task.meu_tempo != null) task.versao_pessoal = original.versao_pessoal;
+            }
+            if (change) task.redmine_alteracao = change;
+            const result = await TaskManager.update(task, !idVal);
+            if (!result.ok && !result.queued) {
+                await SyncService.fetchRemote(true);
+                if (result.result?.code === 'TASK_CHANGED') {
+                    const latest = TaskManager.getById(realId, false);
+                    if (latest) {
+                        const draft = document.getElementById('task-descricao').value;
+                        const title = document.getElementById('task-titulo').value;
+                        ModalUI.fillData(latest, false);
+                        ModalUI.toggleFields(false);
+                        if (task.descricao != null) document.getElementById('task-descricao').value = draft;
+                        if (task.titulo != null) document.getElementById('task-titulo').value = title;
+                        const warning = document.getElementById('task-conflict');
+                        warning.hidden = false;
+                        warning.textContent = 'A tarefa mudou. Confira antes de salvar. Versão atual no servidor · ' + latest.titulo + ' · ' + (latest.descricao || 'Sem descrição');
+                    }
+                }
+                return;
+            }
+            ModalUI.close();
+            await SyncService.fetchRemote(true);
+            return;
+        }
 
         if (!idVal) {
             const dataConclusaoVisual = (StatusCatalog.closed({status})) ? Utils.formatDateISO(new Date()) : null;
@@ -336,6 +350,8 @@ export const ModalUI = {
                 id: null,
                 idTemp: Date.now(),
                 sou_dono: true,
+                versao: 0,
+                versao_pessoal: 0,
                 dono_nome: AppState.user.nome,
                 dono_foto: AppState.user.foto,
                 minha_permissao: 'dono',
@@ -344,31 +360,10 @@ export const ModalUI = {
                 tags: tagsVisuais // Atualização otimista da UI
             };
             AppState.tarefas.push(nova);
-            await TaskManager.update(nova, true);
-        } else {
-            const idx = isTemp
-                ? AppState.tarefas.findIndex(t => t.idTemp == realId)
-                : AppState.tarefas.findIndex(t => t.id == realId);
-
-            if (idx !== -1) {
-                let dataConclusaoVisual = AppState.tarefas[idx].data_conclusao;
-                if (StatusCatalog.closed(AppState.tarefas[idx],status) && !StatusCatalog.closed(AppState.tarefas[idx])) {
-                    dataConclusaoVisual = Utils.formatDateISO(new Date());
-                } else if (!StatusCatalog.closed(AppState.tarefas[idx],status)) {
-                    dataConclusaoVisual = null;
-                }
-
-                // Recria o array de objetos de tags visualmente
-                const tagsVisuais = AppState.userTags.filter(t => selectedTagIds.includes(parseInt(t.id)));
-
-                const tarefaAtualizada = {
-                    ...AppState.tarefas[idx],
-                    ...newTaskData,
-                    data_conclusao: dataConclusaoVisual,
-                    tags: tagsVisuais // Atualização otimista da UI
-                };
-                AppState.tarefas[idx] = tarefaAtualizada;
-                await TaskManager.update(tarefaAtualizada, isTemp);
+            const result = await TaskManager.update(nova, true);
+            if (!result.ok && !result.queued) {
+                AppState.tarefas = AppState.tarefas.filter(t => t !== nova);
+                return;
             }
         }
 

@@ -64,7 +64,7 @@ final class Input
     public static function taskAccess(PDO $pdo, $id, int $uid): array
     {
         $id = self::int($id);
-        $stmt = $pdo->prepare('SELECT t.usuario_id AS dono_id, tp.permissao FROM tarefas t LEFT JOIN tarefa_participantes tp ON tp.tarefa_id=t.id AND tp.usuario_id=? WHERE t.id=? FOR UPDATE');
+        $stmt = $pdo->prepare('SELECT t.usuario_id AS dono_id, tp.permissao, t.versao, tp.versao_pessoal, t.prioridade FROM tarefas t LEFT JOIN tarefa_participantes tp ON tp.tarefa_id=t.id AND tp.usuario_id=? WHERE t.id=? FOR UPDATE');
         $stmt->execute([$uid, $id]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         if (! $row || ((int) $row['dono_id'] !== $uid && $row['permissao'] === null)) {
@@ -149,6 +149,10 @@ final class Input
                 }
                 if (isset($task['meu_tempo'])) {
                     self::int($task['meu_tempo'], 0);
+                }
+                if (isset($task['redmine_alteracao']) && (! is_array($task['redmine_alteracao'])
+                    || ! is_string($task['redmine_alteracao']['vinculo'] ?? null))) {
+                    throw new ApiException(422, 'REDMINE_ACCESS');
                 }
                 if (isset($task['meu_timer_status']) && ! in_array($task['meu_timer_status'], ['running', 'stopped', 'paused'], true)) {
                     throw new ApiException(422, 'INVALID_TIMER');

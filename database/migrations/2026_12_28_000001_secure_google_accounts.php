@@ -1,6 +1,6 @@
 <?php
 
-use App\Services\GoogleTokens;
+use App\Services\Credentials;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        GoogleTokens::encrypt('check');
+        Credentials::encrypt('check');
         foreach (['google_id', 'email'] as $column) {
             if (! Schema::hasIndex('usuarios', [$column], 'unique')) {
                 Schema::table('usuarios', fn (Blueprint $table) => $table->unique($column));
@@ -28,9 +28,9 @@ return new class extends Migration
                             continue;
                         }
                         if (str_starts_with($value, 'v1:')) {
-                            GoogleTokens::decrypt($value);
+                            Credentials::decrypt($value);
                         } else {
-                            $changes[$column] = $value === '' ? null : GoogleTokens::encrypt($value);
+                            $changes[$column] = $value === '' ? null : Credentials::encrypt($value);
                         }
                     }
                     if ($changes) {

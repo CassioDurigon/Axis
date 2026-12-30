@@ -39,7 +39,7 @@ final class AxisSession
         $path = $request->route()->uri();
         $limit = match ($path) {
             'auth/start_google.php', 'auth/auth_google.php' => 30,
-            'api/api_agenda.php' => 60,
+            'api/api_agenda.php', 'api/redmine.php' => 60,
             'core/sync.php' => 180,
             default => null,
         };

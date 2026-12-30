@@ -1,6 +1,6 @@
 <?php
 
-use App\Services\GoogleTokens;
+use App\Services\Credentials;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 
@@ -41,7 +41,7 @@ foreach ($files as $file) {
 }
 verifyUpgrade(DB::table('tarefa_time_logs_quarentena')->count() === 4 && (int) DB::table('tarefa_time_logs')->sum('segundos') === 15, 'logs válidos e quarentena');
 $encrypted = DB::table('usuarios')->where('id', 1)->value('google_refresh_token');
-verifyUpgrade($encrypted !== 'legacy-token' && GoogleTokens::decrypt($encrypted) === 'legacy-token', 'cifra e leitura do token legado');
+verifyUpgrade($encrypted !== 'legacy-token' && Credentials::decrypt($encrypted) === 'legacy-token', 'cifra e leitura do token legado');
 verifyUpgrade(DB::table('tarefas')->where('id', 31)->value('feedback_autor_id') === 1, 'autoria legada');
 verifyUpgrade(DB::table('usuario_status')->where('nome', 'Em revisão')->where('usuario_id', 1)->exists(), 'status legado');
 DB::table('usuario_status')->where('usuario_id', 1)->where('nome', 'Pendente')->delete();

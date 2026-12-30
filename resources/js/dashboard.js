@@ -1,7 +1,6 @@
 import { Utils } from './shared/utils.js';
 import { StatusCatalog } from './tasks/status.js';
 import { AppState } from './state.js';
-import { abrirModalVisualizacao, abrirModalConcluidas } from './tasks/actions.js';
 import { SafeDOM } from './shared/safe-dom.js';
 import { AxisPreferences } from './shared/preferences.js';
 
@@ -58,7 +57,7 @@ export const DashboardUI = {
 
             if (concluidasFiltradas.length > limit) {
                 const more = SafeDOM.element('li', 'btn-ver-mais-concluidas', `+ ${concluidasFiltradas.length - limit} mais...`);
-                more.onclick = () => abrirModalConcluidas();
+                more.onclick = () => document.dispatchEvent(new Event('axis:history'));
                 listaHtml.appendChild(more);
             }
         }
@@ -152,7 +151,7 @@ export const DashboardUI = {
 
                 const item = SafeDOM.element('li', 'deadline-item');
                 item.classList.add('ui-clickable');
-                item.onclick = () => abrirModalVisualizacao(t.id || t.idTemp, !!t.idTemp);
+                item.onclick = () => document.dispatchEvent(new CustomEvent('axis:open', {detail: {idRef: t.id || t.idTemp, isTemp: !!t.idTemp}}));
                 const content = SafeDOM.element('div');
                 content.classList.add('deadline-header');
                 const date = SafeDOM.element('div', 'deadline-date-box');

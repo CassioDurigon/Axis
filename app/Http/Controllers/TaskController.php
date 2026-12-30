@@ -31,6 +31,7 @@ final class TaskController
             'userFoto' => Input::httpUrl($user->foto_url),
             'userInicial' => mb_strtoupper(mb_substr($user->nome, 0, 1)),
             'tarefasDoBanco' => $data['tarefas'],
+            'redmine' => $data['redmine'],
             'statusesIniciais' => $data['statuses'],
             'tagsIniciais' => $data['user_tags'],
             'tourPending' => (bool) $request->session()->get('axis_tour_pending'),
@@ -40,7 +41,11 @@ final class TaskController
 
     public function tasks(Request $request, TaskList $list): JsonResponse
     {
-        return response()->json($list->forUser($request->user()->id));
+        $response = response()->json($list->forUser($request->user()->id));
+        $response->setPrivate()->setEtag(hash('sha256', $response->getContent()));
+        $response->isNotModified($request);
+
+        return $response;
     }
 
     public function sync(Request $request, TaskSync $sync): JsonResponse

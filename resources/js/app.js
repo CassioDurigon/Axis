@@ -1,3 +1,5 @@
+import { openReview } from './tasks/review.js';
+import './shared/info.js';
 import { CONSTANTS, Utils } from './shared/utils.js';
 import { AppState } from './state.js';
 import { SyncService } from './tasks/sync.js';
@@ -9,7 +11,7 @@ import { AgendaService } from './agenda.js';
 import { VersionService } from './version.js';
 import { NotificationService } from './notifications.js';
 import { forceSystemReload, toggleSidebar, toggleMenu, closeMenu, trocarAba, mudarMes } from './navigation.js';
-import { abrirModalCriacao, fecharModal, ativarModoEdicao, abrirModalConcluidas, fecharModalConcluidas, mudarFiltroSemana, deletarTarefaAtual } from './tasks/actions.js';
+import { selecionarStatus, abrirModalCriacao, fecharModal, ativarModoEdicao, abrirModalConcluidas, fecharModalConcluidas, mudarFiltroSemana, deletarTarefaAtual } from './tasks/actions.js';
 import { alterarOrdenacao, toggleApenasMinhas } from './tasks/sorting.js';
 import { buscarColaboradores } from './tasks/participants.js';
 import { SafeDOM } from './shared/safe-dom.js';
@@ -18,6 +20,25 @@ import { AxisPreferences } from './shared/preferences.js';
 import { startTour } from './tour.js';
 import { initial } from './shared/data.js';
 import { bind } from './shared/bindings.js';
+
+document.addEventListener('axis:open', ({detail}) => ModalUI.openView(detail.idRef, detail.isTemp));
+document.addEventListener('axis:history', abrirModalConcluidas);
+document.addEventListener('axis:timer', ({detail}) => TaskManager.toggleTimer(detail.idRef, detail.isTemp));
+document.addEventListener('axis:status', ({detail}) => selecionarStatus(detail.idRef, detail.isTemp, detail.status));
+document.addEventListener('axis:render', () => TaskUI.renderList());
+document.addEventListener('axis:review', ({detail}) => {
+    const task = TaskManager.getById(detail.id, false);
+    if (!task?.redmine_issue) return SyncService.showToast('Atualize o vínculo da tarefa.', 'error');
+    if (AppState.syncInFlight || AppState.failedSyncs.length) {
+        return SyncService.showToast('Aguarde a sincronização das tarefas.', 'error');
+    }
+    ModalUI.close();
+    openReview(task, (total, last) => {
+        const live = TaskManager.getById(task.id, false);
+        if (live?.redmine_issue === task.redmine_issue) Object.assign(live, {redmine_saldo: total, redmine_ultimo: last});
+        TaskUI.renderList();
+    }, SyncService.showToast, () => TaskManager.toggleTimer(task.id, false));
+});
 
 document.addEventListener('DOMContentLoaded', () => {
     const checkMinhas = document.getElementById('check-apenas-minhas');
@@ -113,11 +134,10 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // Start Intervals
+    SyncService.restoreQueue();
     setInterval(SyncService.retryNext, 10000);
     // UI Timer Update & Status Icon (A cada 1 segundo)
     setInterval(() => {
-        const agora = new Date();
-
         const nameEl = document.getElementById('header-nome');
         if (nameEl) {
             let icon = document.getElementById('user-status-icon');
@@ -135,27 +155,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        // Atualiza os cronômetros das tarefas.
-        AppState.tarefas.forEach(t => {
-            if (t.meu_timer_status === 'running' && t.meu_timer_last_start) {
-                const el = document.getElementById(`timer-txt-${t.id || t.idTemp}`);
-                if (el) {
-                    const diff = Math.floor((agora - new Date(t.meu_timer_last_start.replace(' ', 'T'))) / 1000);
-                    const total = (parseInt(t.meu_tempo) || 0) + (isNaN(diff) ? 0 : diff);
-                    el.textContent = Utils.segundosParaHHMM(total);
-                }
-            }
-        });
-
-        // --- 3. ATUALIZA TIMER DO MODAL (Mantido) ---
-        const badge = document.getElementById('modal-timer-badge');
-        if (badge && badge.classList.contains('running')) {
-            const t = TaskManager.getById(badge.dataset.taskId, badge.dataset.isTemp === 'true');
-            if (t && t.meu_timer_last_start) {
-                const diff = Math.floor((agora - new Date(t.meu_timer_last_start.replace(' ', 'T'))) / 1000);
-                badge.textContent = '⏱ ' + Utils.segundosParaHHMM((parseInt(t.meu_tempo) || 0) + diff);
-            }
-        }
+        TaskUI.updateTimers();
     }, 1000);
 
     // --- HEARTBEAT: ATUALIZA DADOS A CADA 1 MINUTO --

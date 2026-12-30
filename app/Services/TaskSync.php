@@ -66,34 +66,25 @@ final class TaskSync
         Participants::aplicarParticipantes($pdo, (int) $tarefaId, $snapshot);
     }
 
-    // === PROCESSAMENTO ===
-
-    // 1. Processar Logs de Tempo
-    private static function processarTimeLogs(PDO $pdo, int $uid, array $logs): void
+    private static function checkVersions(PDO $pdo, int $uid, array $edits): void
     {
-        if (empty($logs)) {
-            return;
-        }
-        $stmt = $pdo->prepare('INSERT INTO tarefa_time_logs (tarefa_id, usuario_id, segundos, data_log, origem) VALUES (?, ?, ?, NOW(), ?)');
-
-        foreach ($logs as $log) {
-            if (! is_array($log)) {
-                throw new ApiException(422, 'INVALID_TIME_LOG');
+        foreach ($edits as $task) {
+            $row = Input::taskAccess($pdo, $task['id'], $uid);
+            if ($row['permissao'] === null && $row['dono_id'] === $uid) {
+                DB::table('tarefa_participantes')->insert(['tarefa_id' => $task['id'], 'usuario_id' => $uid,
+                    'permissao' => 'dono', 'prioridade_pessoal' => $row['prioridade']]);
+                $row['versao_pessoal'] = 0;
             }
-            Input::actor($log, (int) $uid);
-            Input::taskAccess($pdo, $log['tarefa_id'] ?? null, (int) $uid);
-            if (! is_int($log['segundos'] ?? null)) {
-                throw new ApiException(422, 'INVALID_TIME_LOG');
+            // Um snapshot antigo sem versão não pode sobrescrever uma edição já confirmada.
+            if (! isset($task['versao']) && $row['versao'] > 0 && $row['permissao'] !== 'leitor'
+                && count(array_intersect(['titulo', 'descricao', 'link', 'status', 'data_prazo'], array_keys($task))) > 1) {
+                throw new ApiException(409, 'TASK_CHANGED');
             }
-            Input::int($log['segundos'], 1, 604800);
-            if (! in_array($log['origem'] ?? 'timer', ['timer', 'manual'], true)) {
-                throw new ApiException(422, 'INVALID_TIME_LOG');
+            foreach (['versao', 'versao_pessoal'] as $field) {
+                if (isset($task[$field]) && Input::int($task[$field], 0) !== $row[$field]) {
+                    throw new ApiException(409, 'TASK_CHANGED');
+                }
             }
-            if (array_key_exists('id', $log)) {
-                throw new ApiException(422, 'FORGED_LOG_ID');
-            }
-
-            $stmt->execute([$log['tarefa_id'], $uid, $log['segundos'], $log['origem'] ?? 'timer']);
         }
     }
 
@@ -131,10 +122,13 @@ final class TaskSync
             $createdIds[] = (int) $idGerado;
 
             $tempo = isset($t['meu_tempo']) ? intval($t['meu_tempo']) : 0;
-            $tStatus = isset($t['meu_timer_status']) ? $t['meu_timer_status'] : 'stopped';
-            $tLast = isset($t['meu_timer_last_start']) ? self::formatarData($t['meu_timer_last_start']) : null;
-
-            $stmtSelf->execute([$idGerado, $uid, $t['prioridade'], $tempo, $tStatus, $tLast]);
+            $stmtSelf->execute([$idGerado, $uid, $t['prioridade'], $tempo, 'stopped', null]);
+            if (($t['meu_timer_status'] ?? '') === 'running') {
+                TaskClock::edit($uid, ['id' => (int) $idGerado] + $t, false);
+            }
+            if (isset($t['redmine_alteracao'])) {
+                Redmine::bind($uid, (int) $idGerado, $t['redmine_alteracao'], $tempo);
+            }
 
             if (array_key_exists('participantes', $t)) {
                 self::atualizarParticipantes($pdo, $idGerado, $t['participantes']);
@@ -150,7 +144,7 @@ final class TaskSync
         return $novosIds;
     }
 
-    private static function processarEdicoes(PDO $pdo, int $uid, array $listaTarefas, array &$statusUsers): void
+    private static function processarEdicoes(PDO $pdo, int $uid, array $listaTarefas, array &$statusUsers, array $paused): void
     {
         if (empty($listaTarefas)) {
             return;
@@ -159,7 +153,6 @@ final class TaskSync
 
         $stmtOwner = $pdo->prepare('UPDATE tarefas SET titulo = :titulo, status = :status, prioridade = :prioridade, descricao = :descricao, link = :link, data_prazo = :data_prazo, data_conclusao = :conclusao WHERE id = :id');
 
-        $stmtPartUpdate = $pdo->prepare('UPDATE tarefa_participantes SET prioridade_pessoal = ?, tempo_pessoal = ?, timer_status = ?, timer_last_start = ? WHERE tarefa_id = ? AND usuario_id = ?');
         $stmtDesc = $pdo->prepare('UPDATE tarefas SET descricao = ? WHERE id = ?');
         $stmtStatus = $pdo->prepare('UPDATE tarefas SET status = ?, data_conclusao = ? WHERE id = ?');
 
@@ -173,7 +166,9 @@ final class TaskSync
                 throw new DomainException('Tarefa inválida ou não permitida.');
             }
 
-            Input::taskAccess($pdo, $t['id'], (int) $uid);
+            if (isset($t['redmine_alteracao'])) {
+                Redmine::bind($uid, (int) $t['id'], $t['redmine_alteracao']);
+            }
             $isOwner = ($meta['dono_id'] == $uid);
             $permissao = $meta['permissao'] ?? 'leitor';
             $status = TaskStatus::resolveStatus($pdo, (int) $meta['dono_id'], ($isOwner || $permissao === 'editor') ? ($t['status'] ?? $meta['status']) : $meta['status']);
@@ -198,20 +193,18 @@ final class TaskSync
                 }
             }
 
-            if (array_intersect(['prioridade', 'meu_tempo', 'meu_timer_status', 'meu_timer_last_start'], array_keys($t))) {
-                // Priority is managed by ordering; modal/timer payloads may be stale.
-                $prio = $meta['prioridade_pessoal'];
-                $tempo = $t['meu_tempo'] ?? $meta['tempo_pessoal'];
-                $tStatus = $t['meu_timer_status'] ?? $meta['timer_status'];
-                $tLast = array_key_exists('meu_timer_last_start', $t) ? self::formatarData($t['meu_timer_last_start']) : $meta['timer_last_start'];
-                $stmtPartUpdate->execute([$prio, $tempo, $tStatus, $tLast, $t['id'], $uid]);
-            }
-
+            TaskClock::edit($uid, $t, isset($paused[$t['id']]));
             if (isset($t['tags_ids'])) {
                 self::processarTags($pdo, $uid, $t['id'], $t['tags_ids']);
             }
+            if ($snapshot === null && ! isset($t['status']) && ! array_key_exists('descricao', $t)
+                && ! ($isOwner && array_intersect(['titulo', 'link', 'data_prazo'], array_keys($t)))) {
+                continue;
+            }
+            DB::table('tarefas')->where('id', $t['id'])->increment('versao');
 
             if ($isOwner) {
+                unset($t['prioridade']);
                 $t = array_merge($meta, $t);
                 $stmtOwner->execute([
                     ':titulo' => $t['titulo'],
@@ -229,7 +222,7 @@ final class TaskSync
             } else {
                 if ($snapshot !== null) {
                     if (! array_key_exists((int) $uid, $snapshot['participantes'])) {
-                        $pdo->prepare('DELETE FROM tarefa_participantes WHERE tarefa_id = ? AND usuario_id = ?')->execute([$t['id'], $uid]);
+                        Participants::detach((int) $t['id'], $uid);
                     }
                 }
                 if ($permissao === 'editor') {
@@ -260,6 +253,7 @@ final class TaskSync
         if (empty($ids)) {
             return;
         }
+        Participants::archiveTasks($ids);
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
         $params = array_values($ids);
         $params[] = $uid;
@@ -279,22 +273,15 @@ final class TaskSync
                 }
             }
         }
+        // Consulte os donos antes da transação para não fixar uma leitura antiga enquanto aguarda os bloqueios.
+        $ids = array_column($dados['editadas'] ?? [], 'id');
+        $owners = DB::table('tarefas')->whereIn('id', $ids)->pluck('usuario_id')->push($usuario_id)->unique()->sort();
         try {
-            return DB::transaction(function () use ($usuario_id, $dados, $key) {
+            return DB::transaction(function () use ($usuario_id, $dados, $key, $owners) {
                 $pdo = DB::connection()->getPdo();
                 $createdIds = [];
-                // Serialize edits against profile status renames/deletions of each owner.
-                $owners = [(int) $usuario_id => true];
-                $findOwner = $pdo->prepare('SELECT usuario_id FROM tarefas WHERE id=?');
-                foreach ($dados['editadas'] ?? [] as $task) {
-                    $findOwner->execute([$task['id']]);
-                    if ($owner = $findOwner->fetchColumn()) {
-                        $owners[(int) $owner] = true;
-                    }
-                }
-                ksort($owners);
                 $lock = $pdo->prepare('SELECT id FROM usuarios WHERE id = ? FOR UPDATE');
-                foreach ($owners as $owner => $_) {
+                foreach ($owners as $owner) {
                     $lock->execute([$owner]);
                 }
                 // O bloqueio do usuário serializa tentativas concorrentes, inclusive a primeira.
@@ -310,15 +297,19 @@ final class TaskSync
                         return [
                             'status' => 'success',
                             'novos_ids' => json_decode($receipt->novos_ids, true, flags: JSON_THROW_ON_ERROR),
-                            'prioridades' => TaskOrder::currentPriorities($pdo, $usuario_id),
+                            'prioridades' => ! empty($dados['novas']) || ! empty($dados['deletadas'])
+                                || array_column($dados['editadas'] ?? [], 'participantes') || array_column($dados['editadas'] ?? [], 'status')
+                                ? TaskOrder::currentPriorities($pdo, $usuario_id) : null,
                         ];
                     }
                 }
                 TaskStatus::seedStatuses($pdo, (int) $usuario_id);
+                $edits = $dados['editadas'] ?? [];
+                self::checkVersions($pdo, $usuario_id, $edits);
                 $novosIdsMap = self::processarNovas($pdo, $usuario_id, $dados['novas'] ?? [], $createdIds);
-                self::processarTimeLogs($pdo, $usuario_id, $dados['time_logs'] ?? []);
+                $paused = TaskClock::log($pdo, $usuario_id, $dados['time_logs'] ?? []);
                 $statusUsers = [];
-                self::processarEdicoes($pdo, $usuario_id, $dados['editadas'] ?? [], $statusUsers);
+                self::processarEdicoes($pdo, $usuario_id, $edits, $statusUsers, $paused);
                 self::processarDelecoes($pdo, $usuario_id, $dados['deletadas'] ?? []);
                 ksort($statusUsers);
                 foreach ($statusUsers as $participant => $_) {
@@ -326,7 +317,8 @@ final class TaskSync
                         TaskOrder::prioritizeNewTasks($pdo, (int) $participant, []);
                     }
                 }
-                $priorities = TaskOrder::prioritizeNewTasks($pdo, (int) $usuario_id, $createdIds);
+                $reorder = $createdIds || ! empty($dados['deletadas']) || $statusUsers || array_column($edits, 'participantes');
+                $priorities = $reorder ? TaskOrder::prioritizeNewTasks($pdo, $usuario_id, $createdIds) : null;
 
                 if ($key !== null) {
                     DB::table('sync_receipts')->insert($identity + [

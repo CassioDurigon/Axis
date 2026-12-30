@@ -1,3 +1,11 @@
+#sync-pending, #sync-draft {
+    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 11000;
+    width: max-content; max-width: 90vw; max-height: 40vh; overflow: auto;
+    padding: 10px 14px; color: var(--text-main); background: var(--bg-card);
+    border: 1px solid var(--primary); border-radius: var(--radius-md); box-shadow: var(--shadow-md);
+}
+#sync-draft pre, #task-conflict { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 150px; overflow: auto; }
+#sync-draft summary { cursor: pointer; }
 /* Fullscreen sync loader */
 #axis-fullscreen-loader {
     position: fixed;

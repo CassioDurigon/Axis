@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@500;600;700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
@@ -105,14 +105,11 @@
 
             <div class="ui-feedback-header">
                 <h3 class="ui-feedback-heading">
-                    Enviar Feedback</h3>
+                    Enviar Feedback <span data-info="feedback">Encontrou um erro ou tem uma ideia? Envie abaixo e isso será convertido em uma tarefa para a equipe.</span></h3>
                 <button class="ui-feedback-close" type="button" data-action="fechar-modal-feedback"><i
                         class="fa-solid fa-xmark"></i></button>
             </div>
 
-            <p class="ui-feedback-description">
-                Encontrou um erro ou tem uma ideia? Envie abaixo e isso será convertido em uma tarefa para a equipe.
-            </p>
 
             <form id="form-feedback">
                 <div class="form-group mb-15">

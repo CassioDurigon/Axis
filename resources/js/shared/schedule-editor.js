@@ -13,11 +13,6 @@ export const AxisSchedule = class {
     }
     render(rows) {
         this.container.replaceChildren();
-        const help = document.createElement('p');
-        help.className = 'schedule-help';
-        help.textContent = 'Adicione faixas independentes por dia, incluindo pausas. Dias sem faixas são folgas. Até 28 faixas na semana; para virar a meia-noite, divida entre os dois dias.';
-        if (this.compact) help.textContent = 'Clique em um dia para editar suas faixas ou copiá-las para outros dias.';
-        this.container.append(help);
         [1, 2, 3, 4, 5, 6, 0].forEach(day => {
             const section = document.createElement(this.compact ? 'details' : 'section'); section.className = 'schedule-day'; section.dataset.day = day;
             if (this.compact) {

@@ -1,3 +1,4 @@
+import './shared/info.js';
 import { AxisAPI } from './shared/api-client.js';
 import { AxisSchedule } from './shared/schedule-editor.js';
 

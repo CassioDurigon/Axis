@@ -328,6 +328,7 @@ body.no-sidebar main {
 }
 
 .view-title {
+    font-family: var(--font-brand);
     margin: 0 0 22px;
     display: flex;
     align-items: center;

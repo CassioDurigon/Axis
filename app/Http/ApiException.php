@@ -42,6 +42,18 @@ final class ApiException extends RuntimeException
                 'file' => basename($error->getFile()), 'line' => $error->getLine()]));
         }
         $message = match ($code) {
+            'TASK_CHANGED' => 'A tarefa ou o cronômetro mudou em outra tela. Confira os dados antes de salvar novamente.',
+            'REDMINE_KEY' => 'Chave recusada pelo Redmine. Confira a chave no perfil.',
+            'REDMINE_DISABLED' => 'Ative a integração com o Redmine no perfil.',
+            'REDMINE_ACCOUNT' => 'Desvincule seus chamados antes de trocar de conta ou servidor.',
+            'REDMINE_ACCESS' => 'Chamado ou projeto inexistente ou sem permissão de acesso.',
+            'REDMINE_ACTIVITIES' => 'O projeto não retornou atividades disponíveis para lançamento.',
+            'REDMINE_UNAVAILABLE' => 'Não foi possível consultar o Redmine. Tente novamente.',
+            'REDMINE_PENDING' => 'Resolva os lançamentos pendentes antes de alterar o vínculo.',
+            'REDMINE_CHANGED' => 'O cronômetro ou vínculo mudou. Atualize a tarefa e revise o saldo.',
+            'REDMINE_REJECTED' => 'O Redmine recusou o lançamento. Confira a atividade, a data e as horas.',
+            'REDMINE_MISMATCH' => 'Esse lançamento já foi vinculado ou não corresponde ao chamado, à conta, à data, à atividade e às horas.',
+            'REDMINE_UNCERTAIN' => 'Envio sem confirmação. Reabra a revisão em 30 segundos para conferir.',
             'FEEDBACK_UNAVAILABLE' => 'O envio de feedback está indisponível nesta instalação.',
             'INVALID_STATUS_COLOR' => 'Selecione uma das cores disponíveis para o status.',
             'STATUS_IN_USE' => 'Este status está em uso por tarefas e não pode ser excluído.',

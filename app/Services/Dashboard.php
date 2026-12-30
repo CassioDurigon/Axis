@@ -42,7 +42,8 @@ final class Dashboard
         $stats['tempo'] = [
             'hoje' => (int) $logs->hoje,
             'semana' => (int) $logs->semana,
-            'total' => (int) DB::table('tarefa_participantes')->where('usuario_id', $uid)->sum('tempo_pessoal'),
+            'total' => (int) DB::table('tarefa_participantes')->where('usuario_id', $uid)->sum('tempo_pessoal')
+                + (int) DB::table('tempos_arquivados')->where('usuario_id', $uid)->sum('tempo_pessoal'),
         ];
 
         // 3. Próximos Prazos

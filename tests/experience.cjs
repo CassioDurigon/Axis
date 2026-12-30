@@ -23,7 +23,7 @@ const server = createServer((req, res) => {
     const origin = 'http://127.0.0.1:' + server.address().port;
     const browser = await chromium.launch({ executablePath, headless: true });
     try {
-        const context = await browser.newContext();
+        const context = await browser.newContext({hasTouch:true, timezoneId:'Asia/Tokyo'});
         await context.route('**/*', route => route.request().url().startsWith(origin) ? route.continue() : route.abort());
         const page = await context.newPage();
         const errors = []; page.on('pageerror', error => errors.push(error.message));
@@ -64,6 +64,27 @@ const server = createServer((req, res) => {
         assert.notEqual(sends[2][0], sends[3][0]);
         assert.equal(JSON.parse(sends[0][1]).time_logs.length, 1);
         assert.equal(JSON.parse(sends[3][1]).time_logs.length, 0);
+        const replay = await page.evaluate(async () => {
+            const id = AppState.user.id;
+            AppState.user.id = 19;
+            AxisAPI.fetch = async () => { throw new Error('offline'); };
+            await TaskManager.update({id:2, descricao:'Primeira'}, false);
+            await TaskManager.update({id:2, descricao:'Segunda'}, false);
+            const original = JSON.parse(sessionStorage.getItem('axis-sync')).pending;
+            const visible = !document.getElementById('sync-pending').hidden;
+            AppState.failedSyncs = [];
+            const sent = [];
+            AxisAPI.fetch = async (_, opts) => {
+                sent.push({key:opts.headers['Idempotency-Key'], body:opts.body});
+                return new Response(JSON.stringify({status:'success'}));
+            };
+            await SyncService.restoreQueue();
+            AppState.user.id = id;
+            return {original, sent, visible, cleared:!sessionStorage.getItem('axis-sync')};
+        });
+        assert(replay.visible && replay.cleared);
+        assert.equal(replay.original.length, 2);
+        assert.deepEqual(replay.original, replay.sent);
         console.log('PASS: agenda, sessão e reenvio do lote original sem repetir tempos');
         const limited = await page.evaluate(async () => {
             const sent = [];
@@ -242,6 +263,159 @@ const server = createServer((req, res) => {
             }
         }
         console.log('PASS: tasks, modal, dashboard and agenda fit 320/390/768/1024/1280 in both themes');
+        await page.evaluate(() => {
+            AppState.redmine = true;
+            const task = AppState.tarefas[0];
+            Object.assign(task, {redmine_issue:123, redmine_saldo:60, meu_tempo:3600, meu_timer_status:'running',
+                meu_timer_last_start: Utils.formatDateISO(new Date(Date.now() - 60000))});
+            window.redmineRequests = [];
+            AxisAPI.fetch = async (path, opts) => {
+                const data = JSON.parse(opts.body);
+                redmineRequests.push(data);
+                const issue = {id:123, titulo:'<img src=x onerror=alert(1)>', projeto:'Teste', link:'https://redmine.test/issues/123', vinculo:'proof'};
+                const result = data.action === 'lookup' ? issue : data.action === 'review'
+                    ? {chamado:issue, dias:[{dia:'2026-12-29',segundos:120,ultimo:10}], conferir:[], atividades:[{id:3,nome:'Teste'}]}
+                    : {status:'success',remoto:7};
+                return new Response(JSON.stringify(result));
+            };
+            TaskUI.renderList();
+            ModalUI.openCreate();
+        });
+        await page.locator('#redmine-issue').fill('#123');
+        await page.locator('#redmine-lookup').click();
+        await page.waitForFunction(() => !document.getElementById('redmine-lookup').disabled);
+        assert.equal(await page.locator('#task-link').inputValue(), 'https://redmine.test/issues/123');
+        assert.equal(await page.locator('#redmine-result img, #redmine-info img').count(), 0);
+        const info = page.getByRole('button', {name:'Informações sobre o chamado do Redmine'});
+        assert(await page.locator('#redmine-info').isHidden());
+        assert(await page.locator('#redmine-issue').evaluate(el => el.maxLength === 11 && el.offsetWidth < 180));
+        for (const width of [320, 1280]) {
+            await page.setViewportSize({width,height:750});
+            if (width === 320) await info.tap(); else await info.click();
+            await page.locator('#redmine-info:popover-open').waitFor();
+            assert.match(await page.locator('#redmine-info').textContent(), /Título e link ficam visíveis/);
+            assert(await page.locator('#redmine-info').evaluate(el => el.getBoundingClientRect().right <= innerWidth));
+            assert(await page.locator('#redmine-link').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+            await page.keyboard.press('Escape');
+            assert(await page.locator('#redmine-info').isHidden());
+        }
+        await page.evaluate(async () => {
+            const original = window.fetch;
+            const data = {redmine:true, tarefas:AppState.tarefas, user_tags:[]};
+            window.fetch = async () => new Response(JSON.stringify(data));
+            try { await ModalUI.saveForm({preventDefault(){}}); } finally { window.fetch = original; }
+        });
+        assert.equal(await page.evaluate(() => redmineRequests[1].novas[0].redmine_alteracao.vinculo), 'proof');
+        const clock = page.locator('#task-tempo-manual');
+        const rowClock = page.locator('.redmine-timer .timer-display');
+        await page.evaluate(() => {
+            const task = AppState.tarefas[0];
+            ModalUI.openView(task.id, false);
+            ativarModoEdicao();
+            task.meu_inicio_unix = Math.floor(Date.now() / 1000) - 62;
+            TaskUI.updateTimers();
+        });
+        assert(await clock.isDisabled());
+        assert.equal(await clock.inputValue(), '00:02:02');
+        assert.equal(await rowClock.textContent(), await clock.inputValue());
+        await page.evaluate(() => ModalUI.close());
+        await page.locator('.redmine-launch').click();
+        await page.locator('#redmine-send').waitFor();
+        assert.deepEqual(await page.evaluate(() => redmineRequests.slice(2).map(r => r.action || r.editadas[0].meu_timer_status)), ['stopped','review']);
+        assert.match(await page.locator('#redmine-days').textContent(), /00:02:00/);
+        assert.equal(await page.locator('#redmine-subject img').count(), 0);
+        for (const width of [320,390,1280]) {
+            await page.setViewportSize({width,height:750});
+            assert(await page.locator('#redmine-dialog').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+            assert(await page.locator('.redmine-timer').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+        }
+        await page.locator('#redmine-cancel').click();
+        assert.equal(await page.locator('.redmine-timer .timer-display').textContent(), '00:02:00');
+        await page.evaluate(() => ModalUI.openView(AppState.tarefas[0].id, false));
+        assert.equal(await clock.inputValue(), '00:02:00');
+        await page.locator('#redmine-review').click();
+        await page.locator('#redmine-comment').fill('Ajustes');
+        await page.locator('#redmine-send').click();
+        await page.locator('#redmine-dialog').waitFor({state:'hidden'});
+        assert.equal(await page.locator('.redmine-timer .timer-display').textContent(), '00:00:00');
+        assert.equal(await page.evaluate(() => redmineRequests.filter(r => r.action === 'send').length), 1);
+        assert(await page.evaluate(() => AppState.tarefas[0].meu_tempo >= 3660));
+        await page.evaluate(() => {
+            ModalUI.openView(AppState.tarefas[0].id, false);
+            ativarModoEdicao();
+        });
+        assert(await clock.isEnabled());
+        assert.equal(await clock.inputValue(), '00:00:00');
+        await clock.fill('00:10:00');
+        const adjustment = await page.evaluate(async () => {
+            const original = window.fetch;
+            window.fetch = async () => new Response(JSON.stringify({redmine:true, tarefas:AppState.tarefas}));
+            try {
+                await ModalUI.saveForm({preventDefault(){}});
+                return redmineRequests.at(-1).editadas[0];
+            } finally { window.fetch = original; }
+        });
+        assert.equal(adjustment.meu_tempo, 600);
+        assert.equal(adjustment.saldo_anterior, 0);
+        await page.evaluate(() => {
+            const task = AppState.tarefas[1];
+            task.meu_tempo = 1800;
+            ModalUI.openView(task.id, false);
+            ativarModoEdicao();
+        });
+        assert.equal(await clock.inputValue(), '00:30:00');
+        await page.locator('#redmine-issue').fill('123');
+        await page.locator('#redmine-lookup').click();
+        await page.locator('#redmine-unlink').waitFor();
+        assert.equal(await clock.inputValue(), '00:00:00');
+        await page.locator('#redmine-unlink').click();
+        assert.equal(await clock.inputValue(), '00:30:00');
+        await page.evaluate(() => ModalUI.close());
+        await page.evaluate(async () => {
+            const [first, second] = AppState.tarefas;
+            first.meu_timer_status = 'running';
+            first.meu_timer_last_start = Utils.formatDateISO(new Date(Date.now() - 30000));
+            await TaskManager.toggleTimer(second.id, false);
+        });
+        const swap = await page.evaluate(() => redmineRequests.at(-1));
+        assert.equal(swap.editadas[0].meu_timer_status, 'running');
+        assert.equal(swap.editadas[1].meu_timer_status, 'stopped');
+        assert.equal(swap.time_logs[0].tarefa_id, swap.editadas[1].id);
+        assert.equal(swap.time_logs.length, 1);
+        const statusChange = await page.evaluate(async () => {
+            const task = AppState.tarefas[0];
+            task.versao = 12;
+            const before = redmineRequests.length;
+            await selecionarStatus(task.id, false, 'Pendente');
+            return redmineRequests[before].editadas[0];
+        });
+        assert.deepEqual(Object.keys(statusChange).sort(), ['id','status','versao']);
+        assert.equal(statusChange.versao, 12);
+        const conflict = await page.evaluate(async () => {
+            const task = AppState.tarefas[0];
+            const remote = {...task, versao:14, descricao:'Versão do servidor'};
+            const original = window.fetch;
+            const previous = AxisAPI.fetch;
+            let sent;
+            try {
+                AxisAPI.fetch = async (_, options) => {
+                    sent = JSON.parse(options.body).editadas[0];
+                    return new Response(JSON.stringify({code:'TASK_CHANGED'}), {status:409});
+                };
+                window.fetch = async () => new Response(JSON.stringify({tarefas:[remote],redmine:true}));
+                ModalUI.openView(task.id, false);
+                ativarModoEdicao();
+                document.getElementById('task-descricao').value = 'Meu rascunho';
+                await ModalUI.saveForm({preventDefault(){}});
+                return {sent, description:document.getElementById('task-descricao').value,
+                    server:document.getElementById('task-conflict').textContent};
+            } finally { window.fetch = original; AxisAPI.fetch = previous; ModalUI.close(); }
+        });
+        assert.equal(conflict.description, 'Meu rascunho');
+        assert.match(conflict.server, /Versão do servidor/);
+        assert.equal(conflict.sent.meu_tempo, undefined);
+        assert.equal(conflict.sent.participantes, undefined);
+        console.log('PASS: Redmine import, timer pause, review, cancel, personal reset and mobile layout');
         await page.setViewportSize({width:390,height:850});
         await page.evaluate(() => document.documentElement.dataset.theme = 'light');
         await page.waitForTimeout(450);
@@ -280,6 +454,68 @@ const server = createServer((req, res) => {
             console.log('PASS: ' + view + ' responsive editor, copy, split shifts, overlap validation');
             if (view === 'perfil') {
                 await loadModules(page, 'profile');
+                const help = page.getByRole('button', {name:'Informações sobre lembretes recorrentes'});
+                await help.focus();
+                await page.keyboard.press('Enter');
+                await page.locator('.info-panel:popover-open').waitFor();
+                assert.match(await page.locator('.info-panel:popover-open').textContent(), /Dois turnos contam/);
+                await page.locator('#p-nome').click();
+                assert.equal(await page.locator('.info-panel:popover-open').count(), 0);
+                await page.evaluate(() => {
+                    configurarRedmine({servidor:'https://redmine.test',ativo:false});
+                    AxisAPI.fetch = async (_, options) => {
+                        const data = JSON.parse(options.body);
+                        return new Response(JSON.stringify({servidor:'https://redmine.test',nome:'Ana',ativo:data.action === 'enable'}));
+                    };
+                });
+                await page.locator('#redmine-key').fill('test-secret');
+                await page.locator('#redmine-test').click();
+                await page.getByText('Conexão validada com Ana.').waitFor();
+                await page.locator('#redmine-enable').click();
+                const connectionInfo = page.getByRole('button', {name:'Informações sobre a integração com o Redmine'});
+                await page.locator('#redmine-disable').waitFor();
+                assert(await page.locator('#redmine-server').isHidden());
+                assert(await page.locator('#redmine-account').isHidden());
+                await connectionInfo.click();
+                await page.getByText('Ana · Integração ativa').waitFor();
+                assert(await page.locator('#redmine-server').isVisible());
+                await page.keyboard.press('Escape');
+                assert.equal(await page.locator('#redmine-key').inputValue(), '');
+                await page.locator('#redmine-disable').click();
+                await connectionInfo.click();
+                await page.getByText('Ana · Integração desativada').waitFor();
+                await page.keyboard.press('Escape');
+                await page.evaluate(() => {
+                    window.profileCalls = [];
+                    AxisAPI.fetch = async (_, options) => {
+                        const {action} = JSON.parse(options.body);
+                        profileCalls.push(action);
+                        const result = {
+                            links: {vinculos:[{tarefa_id:1, redmine_issue:3, saldo:360, arquivada:1}]},
+                            history: {lancamentos:[{dia:'2026-12-28', chamado:3, remoto:31, segundos:300}]},
+                            review: {
+                                chamado:{titulo:'Teste'}, atividades:[{id:2,nome:'Dev'}],
+                                dias:[{dia:'2026-12-28',segundos:300,ultimo:1},{dia:'2026-12-29',segundos:60,ultimo:2}],
+                                conferir:[{dia:'2026-12-28',segundos:300,referencia:'abc',verificavel:true}]
+                            },
+                        };
+                        return new Response(JSON.stringify(result[action] || {}));
+                    };
+                    configurarRedmine({servidor:'https://redmine.test',nome:'Ana',ativo:true});
+                });
+                assert.deepEqual(await page.evaluate(() => profileCalls), []);
+                await page.locator('#redmine-history summary').click();
+                await page.locator('#redmine-history .redmine-entry').waitFor();
+                assert.match(await page.locator('#redmine-history').textContent(), /00:05:00/);
+                assert.deepEqual(await page.evaluate(() => profileCalls), ['history']);
+                await page.locator('#redmine-history summary').click();
+                await page.locator('#redmine-links summary').click();
+                await page.getByRole('button',{name:'Revisar',exact:true}).click();
+                await page.locator('#redmine-send').waitFor();
+                assert.match(await page.locator('#redmine-days .redmine-day').last().textContent(), /A enviar agora00:01:00/);
+                await page.locator('#redmine-cancel').click();
+                assert.deepEqual(await page.evaluate(() => profileCalls), ['history', 'links', 'review']);
+                console.log('PASS: perfil Redmine, dados no i, histórico e saldos sob demanda');
                 await page.evaluate(() => {
                     profile.statuses = [{id:1,nome:'Revisão',fechado:false,em_uso:true},{id:2,nome:'<svg onload=alert(1)>',fechado:true,em_uso:false}];
                     renderizarStatusPerfil();

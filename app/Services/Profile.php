@@ -143,6 +143,7 @@ final class Profile
                 ->whereIn('tarefa_id', DB::table('tarefas')->select('id')->where('usuario_id', $uid))
                 ->orWhere('usuario_id', $uid)->delete();
 
+            \App\Domain\Participants::archiveTasks(DB::table('tarefas')->where('usuario_id', $uid)->lockForUpdate()->pluck('id')->all(), $uid);
             DB::table('tarefas')->where('usuario_id', $uid)->delete();
             foreach (['tarefa_time_logs', 'tarefa_participantes', 'tags', 'lembretes', 'horarios_trabalho', 'feedback_limits', 'usuario_status'] as $table) {
                 DB::table($table)->where('usuario_id', $uid)->delete();

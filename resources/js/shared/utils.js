@@ -55,6 +55,15 @@ export const Utils = {
         s = Math.max(s, 0.8);
         return `hsl(${Math.round(h * 360)}, ${Math.round(s * 100)}%, ${Math.round(l * 100)}%)`;
     },
+    clockStart: task => task.meu_inicio_unix
+        ? new Date(task.meu_inicio_unix * 1000)
+        : new Date(task.meu_timer_last_start?.replace(' ', 'T')),
+    taskSeconds: task => {
+        const saved = Number(task.redmine_saldo ?? task.meu_tempo ?? 0);
+        if (task.meu_timer_status !== 'running') return saved;
+        const elapsed = Math.floor((Date.now() - Utils.clockStart(task)) / 1000);
+        return saved + Math.max(0, elapsed || 0);
+    },
     formatDateISO: (dateObj) => {
         const offsetMs = dateObj.getTimezoneOffset() * 60000;
         return new Date(dateObj.getTime() - offsetMs).toISOString().slice(0, 19).replace('T', ' ');

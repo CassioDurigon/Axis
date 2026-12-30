@@ -1,0 +1,77 @@
+#redmine-profile [hidden], #redmine-link [hidden], #redmine-dialog [hidden] { display: none !important; }
+#redmine-profile p, #redmine-link p, #redmine-dialog p, #redmine-dialog small {
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+    margin: 8px 0;
+}
+#redmine-profile .info-panel > :not(:empty) { display: block; margin-bottom: 6px; }
+#redmine-profile details { margin-top: 12px; border-top: 1px solid var(--border-color); font-size: var(--text-sm); }
+#redmine-profile summary { cursor: pointer; padding: 12px 0; font-weight: 600; }
+#redmine-profile summary::marker { color: var(--primary); }
+.redmine-entry { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 0; font-variant-numeric: tabular-nums; }
+.redmine-entry strong { margin-left: auto; }
+.redmine-entry span { color: var(--text-muted); }
+#redmine-profile input, #redmine-dialog :is(input, select, textarea) {
+    width: 100%;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-secondary);
+    color: var(--text-main);
+    padding: 10px 12px;
+    font: inherit;
+}
+#redmine-link { margin-bottom: 14px; }
+#redmine-link .redmine-actions { margin: 0; gap: 6px; }
+#redmine-link label { margin: 0 4px 0 0; font-size: var(--text-sm); }
+#redmine-link #redmine-issue { width: calc(13ch + 22px); padding: 7px 10px; font-variant-numeric: tabular-nums; }
+#redmine-link :is(input, .btn-secondary) { min-height: 36px; }
+#redmine-result:empty { display: none; }
+.redmine-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.redmine-actions button, #redmine-waiting button { width: auto; padding: 8px 12px; font-size: var(--text-sm); }
+#lista-tarefas .col-timer.redmine-timer { display: grid; grid-template-columns: auto auto; gap: 2px 6px; }
+.redmine-launch {
+    grid-column: 1 / -1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font: 600 12px var(--font-ui);
+    color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 7%, transparent);
+    cursor: pointer;
+    border: 1px solid color-mix(in srgb, var(--primary) 32%, transparent);
+    border-radius: var(--radius-md);
+    padding: 4px 8px;
+    min-height: 30px;
+}
+.redmine-launch svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.redmine-launch:hover { background: color-mix(in srgb, var(--primary) 15%, transparent); border-color: currentColor; }
+#redmine-dialog {
+    width: min(440px, 94vw);
+    max-height: 90dvh;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    padding: 24px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    box-shadow: var(--shadow-md);
+    font-size: var(--text-base);
+    margin: auto;
+}
+#redmine-dialog::backdrop { background: rgb(15 23 42 / 45%); }
+#redmine-dialog h2 { font-size: 20px; margin: 0; }
+#redmine-dialog label { display: block; margin: 14px 0 6px; font-weight: 600; }
+#redmine-dialog #redmine-waiting .redmine-actions { margin: 8px 0 16px; justify-content: flex-start; }
+#redmine-dialog .redmine-actions { justify-content: flex-end; margin-top: 20px; }
+#redmine-days { background: var(--bg-secondary); border-radius: var(--radius-md); margin: 16px 0; }
+.redmine-day { display: flex; justify-content: space-between; padding: 8px 12px; font-variant-numeric: tabular-nums; }
+.redmine-day:last-child { font-weight: 700; border-top: 1px solid var(--border-color); }
+@media (max-width: 768px) {
+    #redmine-link label { flex: 1 0 calc(100% - 60px); }
+    #redmine-link :is(label, .info-trigger) { order: -1; }
+    #redmine-link .btn-secondary { padding-inline: 8px; }
+    #redmine-link #redmine-issue { width: 12.5ch; padding-inline: 5px; }
+    #redmine-link :is(input, .btn-secondary), .redmine-launch { min-height: 44px; }
+    #redmine-dialog { padding: 18px; }
+}

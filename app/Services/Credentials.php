@@ -5,7 +5,7 @@ namespace App\Services;
 use Illuminate\Encryption\Encrypter;
 use RuntimeException;
 
-final class GoogleTokens
+final class Credentials
 {
     private static function cipher(): Encrypter
     {

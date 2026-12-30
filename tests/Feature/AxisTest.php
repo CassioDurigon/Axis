@@ -2,7 +2,7 @@
 
 use App\Domain\TaskStatus;
 use App\Services\CalendarTransport;
-use App\Services\GoogleTokens;
+use App\Services\Credentials;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Support\Carbon;
@@ -47,6 +47,248 @@ final class AxisTest extends TestCase
         ]]])->assertOk()->assertJsonPath('novos_ids.0.temp', 123)->json('novos_ids.0.real');
     }
 
+    private function redmineTask(int $seconds = 0): int
+    {
+        config(['axis.redmine_url' => 'https://redmine.test/sub']);
+        $this->login();
+        $this->postJson('/api/redmine.php', ['action' => 'enable', 'chave' => 'personal-secret'])
+            ->assertOk()->assertJsonPath('ativo', true)->assertDontSee('personal-secret');
+        $this->get('/api/api_perfil.php')->assertJsonPath('redmine.nome', 'Ana')->assertDontSee('personal-secret');
+        $key = DB::table('redmine_integracoes')->value('chave');
+        $this->assertNotSame('personal-secret', $key);
+        $proof = $this->postJson('/api/redmine.php', ['action' => 'lookup', 'chamado' => 123])
+            ->assertOk()->assertJsonPath('link', 'https://redmine.test/sub/issues/123')->json('vinculo');
+
+        return $this->task('Importada', ['meu_tempo' => $seconds, 'participantes' => [['id' => 2]],
+            'redmine_alteracao' => ['vinculo' => $proof]]);
+    }
+
+    public function test_redmine_manual_time_updates_only_the_unsent_balance_while_stopped(): void
+    {
+        Http::fake([
+            '*/users/current.json' => Http::response(['user' => ['id' => 7, 'firstname' => 'Ana']]),
+            '*/issues/123.json' => Http::response(['issue' => ['id' => 123, 'subject' => 'Teste', 'project' => ['id' => 9]]]),
+            '*/projects/9.json*' => Http::response(['project' => ['time_entry_activities' => [['id' => 3, 'name' => 'Dev']]]]),
+            '*/time_entries.json' => Http::response(['time_entry' => ['id' => 45]], 201),
+        ]);
+        $task = $this->redmineTask(600);
+        $url = '/api/redmine.php';
+        $target = ['tarefa_id' => $task, 'chamado' => 123];
+        $edit = fn ($data) => $this->postJson('/core/sync.php', ['editadas' => [['id' => $task] + $data]]);
+        $this->get('/api/get_tarefas.php')->assertJsonPath('tarefas.0.redmine_saldo', 600);
+        DB::table('tarefa_time_logs')->update(['data_log' => now()->subDay()]);
+        $edit(['versao_pessoal' => 1, 'saldo_anterior' => 600, 'meu_tempo' => 900])->assertOk();
+        $days = $this->postJson($url, $target + ['action' => 'review'])->assertJsonCount(2, 'dias')->json('dias');
+        $this->assertSame(300, (int) $days[1]['segundos']);
+        $edit(['versao_pessoal' => 2, 'saldo_anterior' => 900, 'meu_tempo' => 450])->assertOk();
+        $send = $target + ['action' => 'send', 'atividade' => 3];
+        $this->postJson($url, $send + $days[0])->assertConflict();
+        $day = $this->postJson($url, $target + ['action' => 'review'])->assertJsonCount(1, 'dias')->json('dias.0');
+        $this->assertSame($days[0]['dia'], $day['dia']);
+        $this->assertSame(450, (int) $day['segundos']);
+        $this->postJson($url, $send + $day)->assertOk();
+        $this->get('/api/get_tarefas.php')->assertJsonPath('tarefas.0.redmine_saldo', 0);
+        $edit(['versao_pessoal' => 3, 'saldo_anterior' => 450, 'meu_tempo' => 600])->assertConflict();
+        $edit(['versao_pessoal' => 3, 'saldo_anterior' => 0, 'meu_tempo' => 60])->assertOk();
+        $edit(['versao_pessoal' => 4, 'meu_timer_status' => 'running', 'meu_inicio_unix' => time()])->assertOk();
+        $edit(['versao_pessoal' => 5, 'saldo_anterior' => 60, 'meu_tempo' => 0])->assertConflict();
+        $this->get('/api/get_tarefas.php')->assertJsonPath('tarefas.0.redmine_saldo', 60);
+        $this->get('/api/dashboard_stats.php')->assertJsonPath('tempo.total', 510);
+    }
+
+    public function test_redmine_personal_daily_balance_and_partial_send(): void
+    {
+        Http::fake([
+            '*/users/current.json' => Http::sequence()->push(['user' => ['id' => 7, 'firstname' => 'Ana']])->push([], 401),
+            '*/issues/123.json' => Http::response(['issue' => ['id' => 123, 'subject' => 'Teste', 'project' => ['id' => 9]]]),
+            '*/projects/9.json*' => Http::response(['project' => ['time_entry_activities' => [['id' => 3, 'name' => 'Dev']]]]),
+            '*/time_entries.json' => Http::sequence()->push(['time_entry' => ['id' => 45]], 201)->push([], 422)
+                ->push(['time_entry' => ['id' => 46]], 201),
+        ]);
+        $task = $this->redmineTask();
+        $url = '/api/redmine.php';
+        $this->postJson($url, ['action' => 'enable', 'chave' => 'invalid'])->assertStatus(422);
+        $this->get('/api/get_tarefas.php')->assertJsonPath('tarefas.0.redmine_saldo', 0);
+        $start = strtotime('2 days ago 23:45');
+        $stamp = date('Y-m-d H:i:s', $start);
+        DB::table('tarefa_participantes')->where('usuario_id', 1)->update(['redmine_inicio' => $stamp]);
+        $this->postJson('/core/sync.php', ['editadas' => [['id' => $task, 'meu_timer_status' => 'running',
+            'meu_timer_last_start' => $stamp]]])->assertOk();
+        $pause = ['time_logs' => [['tarefa_id' => $task, 'segundos' => 1800, 'inicio' => $stamp, 'inicio_unix' => $start]],
+            'editadas' => [['id' => $task, 'meu_timer_status' => 'stopped', 'meu_tempo' => 1800, 'meu_timer_last_start' => null]]];
+        $this->postJson('/core/sync.php', $pause)->assertOk();
+        $this->postJson('/core/sync.php', $pause)->assertConflict();
+        $this->postJson('/core/sync.php', ['editadas' => [['id' => $task, 'redmine_alteracao' => ['anterior' => 123, 'vinculo' => '']]]])
+            ->assertConflict()->assertJsonPath('code', 'REDMINE_PENDING');
+        $target = ['tarefa_id' => $task, 'chamado' => 123];
+        $days = $this->postJson($url, $target + ['action' => 'review'])->assertOk()->assertJsonCount(2, 'dias')
+            ->assertJsonPath('atividades.0.nome', 'Dev')->json('dias');
+        $send = $target + ['action' => 'send', 'atividade' => 3, 'comentario' => 'Revisão', 'segundos' => 999];
+        $this->postJson($url, $send + $days[0])->assertOk();
+        $this->postJson($url, $send + $days[0])->assertConflict();
+        $this->postJson($url, $send + $days[1])->assertStatus(422);
+        $this->get('/api/get_tarefas.php')->assertJsonPath('tarefas.0.redmine_saldo', 900);
+        $this->postJson($url, $send + $days[1])->assertOk();
+        $this->get('/api/get_tarefas.php')->assertJsonPath('tarefas.0.redmine_saldo', 0);
+        $this->get('/api/dashboard_stats.php')->assertJsonPath('tempo.total', 1800);
+        Http::assertSent(fn ($r) => $r->method() === 'POST' && $r->hasHeader('X-Redmine-API-Key', 'personal-secret')
+            && $r['time_entry']['hours'] === 0.25 && $r['time_entry']['spent_on'] === date('Y-m-d', $start)
+            && $r['time_entry']['issue_id'] === 123 && $r['time_entry']['comments'] === 'Revisão'
+            && ! isset($r['time_entry']['user_id']));
+        $this->postJson($url, ['action' => 'history'])->assertOk()->assertJsonCount(2, 'lancamentos')
+            ->assertJsonPath('lancamentos.0.remoto', 46)->assertJsonMissingPath('lancamentos.0.referencia');
+        $this->login(2);
+        $this->get('/api/get_tarefas.php')->assertJsonMissingPath('tarefas.0.redmine_issue');
+        $this->postJson($url, ['action' => 'history'])->assertJsonCount(0, 'lancamentos');
+        $this->postJson($url, $send + $days[1])->assertConflict();
+        $this->login();
+        $this->postJson($url, ['action' => 'remove'])->assertJsonPath('ativo', false);
+        $this->assertNull(DB::table('redmine_integracoes')->value('chave'));
+        $this->assertDatabaseCount('redmine_lancamentos', 2);
+    }
+
+    public function test_time_survives_revocation_rejoin_and_deletion_without_granting_task_access(): void
+    {
+        Http::fake([
+            '*/users/current.json' => Http::response(['user' => ['id' => 7, 'firstname' => 'Bruno']]),
+            '*/issues/123.json' => Http::response(['issue' => ['id' => 123, 'subject' => 'Teste', 'project' => ['id' => 9]]]),
+            '*/projects/9.json*' => Http::response(['project' => ['time_entry_activities' => [['id' => 3, 'name' => 'Dev']]]]),
+            '*/time_entries.json' => Http::response(['time_entry' => ['id' => 45]], 201),
+        ]);
+        config(['axis.redmine_url' => 'https://redmine.test']);
+        $this->login();
+        $id = $this->task('Confidencial', ['participantes' => [2]]);
+        $this->login(2);
+        $url = '/api/redmine.php';
+        $this->postJson($url, ['action' => 'enable', 'chave' => 'key'])->assertOk();
+        $where = ['usuario_id' => 2, 'tarefa_id' => $id];
+        $target = ['tarefa_id' => $id, 'chamado' => 123];
+        DB::table('tarefa_participantes')->where($where)->update(['tempo_pessoal' => 600, 'redmine_issue' => 123]);
+        $last = DB::table('tarefa_time_logs')->insertGetId($where + ['segundos' => 600, 'redmine_issue' => 123, 'data_log' => now()]);
+        $participants = fn ($list) => $this->postJson('/core/sync.php', ['editadas' => [['id' => $id, 'participantes' => $list]]])->assertOk();
+        $this->login();
+        $participants([]);
+        $this->get('/api/api_perfil.php')->assertJsonMissingPath('redmine.vinculos');
+        $this->postJson($url, ['action' => 'links'])->assertJsonCount(0, 'vinculos');
+        $this->postJson($url, $target + ['action' => 'unlink'])->assertConflict();
+        $this->login(2);
+        $this->get('/api/get_tarefas.php')->assertJsonCount(0, 'tarefas');
+        $this->get('/api/dashboard_stats.php')->assertJsonPath('tempo.total', 600);
+        $this->postJson($url, $target + ['action' => 'review'])->assertOk()->assertJsonCount(1, 'dias')->assertDontSee('Confidencial');
+        $this->login();
+        $participants([2]);
+        $this->login(2);
+        $this->get('/api/get_tarefas.php')->assertJsonPath('tarefas.0.meu_tempo', 600)->assertJsonPath('tarefas.0.redmine_saldo', 600);
+        $participants([]);
+        $this->login();
+        $this->postJson('/core/sync.php', ['deletadas' => [$id]])->assertOk();
+        $this->login(2);
+        DB::enableQueryLog();
+        $this->get('/api/api_perfil.php')->assertJsonMissingPath('redmine.vinculos')->assertJsonMissingPath('redmine.lancamentos');
+        $this->assertDoesNotMatchRegularExpression('/tarefa_time_logs|redmine_lancamentos|tempos_arquivados/', implode(' ', array_column(DB::getQueryLog(), 'query')));
+        DB::disableQueryLog();
+        $this->postJson($url, ['action' => 'links'])->assertJsonPath('vinculos.0.saldo', 600);
+        $this->postJson($url, ['action' => 'remove'])->assertOk();
+        config(['axis.redmine_url' => 'https://other.test']);
+        $this->postJson($url, ['action' => 'enable', 'chave' => 'key'])->assertConflict();
+        $this->postJson($url, $target + ['action' => 'unlink'])->assertConflict();
+        config(['axis.redmine_url' => 'https://redmine.test']);
+        $this->postJson($url, ['action' => 'enable', 'chave' => 'key'])->assertOk();
+        $this->postJson($url, $target + ['action' => 'send', 'ultimo' => $last, 'atividade' => 3, 'dia' => date('Y-m-d')])->assertOk();
+        $this->postJson($url, ['action' => 'remove'])->assertOk();
+        config(['axis.redmine_url' => 'https://other.test']);
+        $this->postJson($url, $target + ['action' => 'unlink'])->assertOk();
+        $this->postJson($url, ['action' => 'links'])->assertJsonCount(0, 'vinculos');
+        $this->postJson($url, ['action' => 'enable', 'chave' => 'key'])->assertOk();
+        $this->get('/api/dashboard_stats.php')->assertJsonPath('tempo.total', 600);
+    }
+
+    public function test_clock_switch_and_stale_edits_are_serialized_independently(): void
+    {
+        $this->login();
+        $one = $this->task('Primeira');
+        $two = $this->task('Segunda');
+        $edit = fn ($id, $changes) => $this->postJson('/core/sync.php', ['editadas' => [['id' => $id] + $changes]]);
+        $edit($one, ['versao' => 0, 'descricao' => 'Nova'])->assertOk();
+        $edit($one, ['versao' => 0, 'status' => 'Concluída', 'descricao' => 'Antiga'])->assertConflict();
+        $start = strtotime('2 days ago 23:55');
+        $edit($one, ['versao_pessoal' => 0, 'meu_timer_status' => 'running', 'meu_inicio_unix' => $start])->assertOk();
+        $bad = ['tarefa_id' => $one, 'segundos' => 600, 'inicio' => date('Y-m-d H:i:s', $start), 'inicio_unix' => $start - 3600];
+        $this->postJson('/core/sync.php', ['time_logs' => [$bad]])->assertConflict();
+        $edit($two, ['meu_timer_status' => 'running', 'meu_inicio_unix' => $start + 600])->assertOk();
+        $edit($one, ['meu_tempo' => 0, 'versao_pessoal' => 1])->assertConflict();
+        $this->assertDatabaseHas('tarefas', ['id' => $one, 'descricao' => 'Nova']);
+        $this->assertDatabaseHas('tarefa_participantes', ['tarefa_id' => $one, 'timer_status' => 'stopped', 'tempo_pessoal' => 600]);
+        $this->assertSame(1, DB::table('tarefa_participantes')->where('timer_status', 'running')->count());
+        $this->assertSame([300, 300], DB::table('tarefa_time_logs')->orderBy('id')->pluck('segundos')->all());
+    }
+
+    public function test_redmine_existing_task_preserves_fields_and_isolates_participants(): void
+    {
+        $url = '/api/redmine.php';
+        Http::fake([
+            '*/users/current.json' => Http::sequence()->push(['user' => ['id' => 7, 'firstname' => 'Ana']])
+                ->push(['user' => ['id' => 8, 'firstname' => 'Bruno']]),
+            '*/issues/123.json' => Http::response(['issue' => ['id' => 123, 'subject' => 'Teste', 'project' => ['id' => 9]]]),
+            '*/issues/124.json' => Http::response(['issue' => ['id' => 124, 'subject' => 'Outro', 'project' => ['id' => 9]]]),
+            '*/issues/125.json' => Http::response([], 404),
+        ]);
+        $task = $this->redmineTask();
+        $proof = $this->postJson($url, ['action' => 'lookup', 'chamado' => 123])->json('vinculo');
+        $this->login(2);
+        $this->postJson($url, ['action' => 'enable', 'chave' => 'bruno-test'])->assertOk();
+        $this->postJson($url, ['action' => 'lookup', 'chamado' => 125])->assertForbidden();
+        $bind = fn ($value) => $this->postJson('/core/sync.php', [
+            'editadas' => [['id' => $task, 'redmine_alteracao' => ['vinculo' => $value]]],
+        ]);
+        $bind($proof)->assertForbidden();
+        $bind($this->postJson($url, ['action' => 'lookup', 'chamado' => 124])->json('vinculo'))->assertOk();
+        $this->postJson('/core/sync.php', ['time_logs' => [['tarefa_id' => $task, 'segundos' => 300, 'origem' => 'manual']]])->assertOk();
+        $this->get('/api/get_tarefas.php')->assertJsonPath('tarefas.0.redmine_issue', 124)
+            ->assertJsonPath('tarefas.0.titulo', 'Importada')->assertJsonPath('tarefas.0.redmine_saldo', 0);
+        $this->postJson($url, ['action' => 'review', 'tarefa_id' => $task, 'chamado' => 123])->assertConflict();
+        $this->login();
+        $this->get('/api/get_tarefas.php')->assertJsonPath('tarefas.0.redmine_issue', 123);
+        $this->postJson($url, ['action' => 'disable'])->assertJsonPath('ativo', false);
+        $this->get('/api/get_tarefas.php')->assertJsonMissingPath('tarefas.0.redmine_issue');
+        $this->assertNotNull(DB::table('redmine_integracoes')->where('usuario_id', 1)->value('chave'));
+    }
+
+    public function test_redmine_uncertain_response_is_reconciled_before_resending(): void
+    {
+        $remote = ['user' => ['id' => 7], 'issue' => ['id' => 123], 'activity' => ['id' => 3],
+            'spent_on' => date('Y-m-d'), 'hours' => 0.02];
+        Http::fake([
+            '*/users/current.json' => Http::response(['user' => ['id' => 7, 'firstname' => 'Ana']]),
+            '*/issues/123.json' => Http::response(['issue' => ['id' => 123, 'subject' => 'Teste', 'project' => ['id' => 9]]]),
+            '*/projects/9.json*' => Http::response(['project' => ['time_entry_activities' => [['id' => 3, 'name' => 'Dev']]]]),
+            '*/time_entries.json' => Http::response([], 504),
+            '*/time_entries/10.json' => Http::response(['time_entry' => ['id' => 10] + $remote]),
+            '*/time_entries/11.json' => Http::response(['time_entry' => ['id' => 11, 'user' => ['id' => 8]] + $remote]),
+        ]);
+        $task = $this->redmineTask();
+        $target = ['tarefa_id' => $task, 'chamado' => 123];
+        $log = DB::table('tarefa_time_logs')->insertGetId(['tarefa_id' => $task, 'usuario_id' => 1,
+            'segundos' => 60, 'redmine_issue' => 123]);
+        $send = $target + ['action' => 'send', 'atividade' => 3, 'ultimo' => $log, 'dia' => date('Y-m-d')];
+        $this->postJson('/api/redmine.php', $send)->assertConflict()->assertJsonPath('code', 'REDMINE_UNCERTAIN');
+        $this->postJson('/core/sync.php', ['editadas' => [['id' => $task, 'versao_pessoal' => 1,
+            'saldo_anterior' => 60, 'meu_tempo' => 0]]])->assertConflict()->assertJsonPath('code', 'REDMINE_UNCERTAIN');
+        $this->postJson('/api/redmine.php', $send)->assertConflict();
+        Http::assertSent(fn ($request) => $request->method() === 'POST' && ! array_key_exists('comments', $request['time_entry']));
+        $reference = DB::table('redmine_lancamentos')->value('referencia');
+        $confirm = $target + ['action' => 'confirm', 'referencia' => $reference];
+        $this->postJson('/api/redmine.php', $confirm + ['remoto' => 10])->assertConflict();
+        DB::table('redmine_lancamentos')->update(['criado_em' => now()->subMinute()]);
+        $this->postJson('/api/redmine.php', $target + ['action' => 'review'])->assertOk()
+            ->assertJsonCount(1, 'conferir')->assertJsonPath('conferir.0.segundos', 60);
+        $this->postJson('/api/redmine.php', $confirm + ['remoto' => 11])->assertConflict()->assertJsonPath('code', 'REDMINE_MISMATCH');
+        $this->postJson('/api/redmine.php', $confirm + ['remoto' => 10])->assertOk();
+        $this->postJson('/api/redmine.php', $target + ['action' => 'review'])->assertOk()->assertJsonCount(0, 'dias');
+        $this->assertDatabaseHas('redmine_lancamentos', ['remoto' => 10]);
+        $this->assertCount(1, Http::recorded(fn ($r) => $r->method() === 'POST'));
+    }
+
     public function test_public_pages_and_guards(): void
     {
         $this->get('/')->assertRedirect('/views/index.php');
@@ -84,8 +326,8 @@ final class AxisTest extends TestCase
         $this->get('/views/onboarding.php')->assertOk();
         $row = DB::table('usuarios')->where('google_id', 'google-1')->first();
         $this->assertNull($row->dominio_org);
-        $this->assertSame('refresh', GoogleTokens::decrypt($row->google_refresh_token));
-        $this->assertSame('token-test', GoogleTokens::decrypt($row->google_access_token));
+        $this->assertSame('refresh', Credentials::decrypt($row->google_refresh_token));
+        $this->assertSame('token-test', Credentials::decrypt($row->google_access_token));
         $token = $this->get('/api/csrf.php')->json('csrf_token');
         $this->postJson('/api/tour.php', ['done' => true], ['X-CSRF-Token' => $token])->assertOk()->assertSessionHas('axis_tour_pending', false);
         $this->get($callback)->assertStatus(400)->assertDontSee('secret-code');
@@ -135,7 +377,7 @@ final class AxisTest extends TestCase
     public function test_invalid_token_fails_closed(): void
     {
         $this->expectException(DecryptException::class);
-        GoogleTokens::decrypt('v1:invalid');
+        Credentials::decrypt('v1:invalid');
     }
 
     public function test_collaboration_permissions_personal_data_and_rollback(): void
@@ -247,8 +489,8 @@ final class AxisTest extends TestCase
     {
         $this->login();
         DB::table('usuarios')->where('id', 1)->update([
-            'google_access_token' => GoogleTokens::encrypt('expired'),
-            'google_refresh_token' => GoogleTokens::encrypt('refresh'),
+            'google_access_token' => Credentials::encrypt('expired'),
+            'google_refresh_token' => Credentials::encrypt('refresh'),
         ]);
         $google = new class extends CalendarTransport
         {
@@ -291,7 +533,7 @@ final class AxisTest extends TestCase
             ->assertJsonPath('0.inicio', 'Dia todo')->assertJsonPath('0.cor', '#123456')
             ->assertJsonPath('1.origem', 'Trabalho')->assertJsonPath('1.fim', '15:00')->assertDontSee('renewed');
         $this->assertSame(['work', 'other'], $google->selected);
-        $this->assertSame('renewed', GoogleTokens::decrypt(DB::table('usuarios')->where('id', 1)->value('google_access_token')));
+        $this->assertSame('renewed', Credentials::decrypt(DB::table('usuarios')->where('id', 1)->value('google_access_token')));
         $google->overflow = true;
         $this->postJson($url, ['test' => true])->assertUnprocessable()->assertJsonPath('code', 'AGENDA_TOO_MANY_CALENDARS');
     }
@@ -309,6 +551,11 @@ final class AxisTest extends TestCase
         $this->get('/api/get_tarefas.php')->assertJsonCount(501, 'tarefas')
             ->assertJsonCount(2, 'tarefas.0.participantes')->assertJsonPath('tarefas.500.id', 1)
             ->assertJsonPath('tarefas.500.participantes.0.permissao', 'dono');
+        $etag = $this->get('/api/get_tarefas.php')->headers->get('ETag');
+        $this->get('/api/get_tarefas.php', ['If-None-Match' => $etag])->assertStatus(304);
+        $edit = ['id' => 501, 'meu_timer_status' => 'running', 'meu_inicio_unix' => time() - 600];
+        $this->postJson('/core/sync.php', ['editadas' => [$edit]])->assertOk()->assertJsonPath('prioridades', null);
+        $this->get('/api/get_tarefas.php', ['If-None-Match' => $etag])->assertOk();
         $this->login(2);
         $this->get('/api/get_tarefas.php')->assertJsonCount(1, 'tarefas')->assertJsonPath('tarefas.0.prioridade_exibicao', 8)
             ->assertJsonPath('tarefas.0.meu_tempo', 10);
@@ -316,7 +563,7 @@ final class AxisTest extends TestCase
 
     public function test_existing_account_keeps_profile_and_refresh_token(): void
     {
-        $saved = GoogleTokens::encrypt('saved');
+        $saved = Credentials::encrypt('saved');
         DB::table('usuarios')->where('id', 1)->update(['google_id' => 'google-ana', 'google_refresh_token' => $saved]);
         Http::fake([
             'oauth2.googleapis.com/*' => Http::response(['access_token' => 'token-test', 'expires_in' => 3600]),

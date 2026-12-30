@@ -1,3 +1,4 @@
+import { Notices } from './notices.js';
 import { AuthService } from '../shared/auth.js';
 import { AppState } from '../state.js';
 import { DashboardService } from '../dashboard.js';
@@ -7,40 +8,48 @@ import { TaskOrder } from './order.js';
 import { AxisAPI } from '../shared/api-client.js';
 
 export const SyncService = {
-    showBlockingLoader: () => {
-        let el = document.getElementById('axis-fullscreen-loader');
-        if (!el) {
-            el = document.createElement('div');
-            el.id = 'axis-fullscreen-loader';
-            el.innerHTML = `<div class="axis-loader-box"><div class="axis-loader-spinner"></div><div>Salvando...</div></div>`;
-            document.body.appendChild(el);
-        }
-        el.classList.add('show');
+    ...Notices,
+
+    updateQueue() {
+        const pending = AppState.failedSyncs;
+        const notice = document.getElementById('sync-pending');
+        if (notice) notice.hidden = !pending.length;
+        if (!AppState.user.id) return;
+        try {
+            if (pending.length) sessionStorage.setItem('axis-sync', JSON.stringify({user: AppState.user.id, pending}));
+            else sessionStorage.removeItem('axis-sync');
+        } catch { /* A fila em memória continua disponível na aba. */ }
     },
 
-    hideBlockingLoader: () => {
-        const el = document.getElementById('axis-fullscreen-loader');
-        if (el) el.classList.remove('show');
-    },
-
-    showToast: (msg = 'Salvo com sucesso', type = 'success') => {
-        let toast = document.getElementById('axis-toast');
-        if (!toast) {
-            toast = document.createElement('div');
-            toast.id = 'axis-toast';
-            document.body.appendChild(toast);
-        }
-        toast.textContent = msg;
-        toast.classList.remove('error');
-        if (type === 'error') toast.classList.add('error');
-        toast.classList.add('show');
-        setTimeout(() => toast.classList.remove('show'), 2200);
+    restoreQueue() {
+        try {
+            const saved = JSON.parse(sessionStorage.getItem('axis-sync'));
+            if (AppState.user.id && saved?.user === AppState.user.id && Array.isArray(saved.pending)) {
+                AppState.failedSyncs = saved.pending;
+            }
+        } catch { /* Armazenamento indisponível. */ }
+        SyncService.updateQueue();
+        window.addEventListener('online', SyncService.retryNext);
+        window.addEventListener('beforeunload', event => {
+            if (AppState.failedSyncs.length || AppState.syncInFlight) {
+                event.preventDefault();
+                event.returnValue = true;
+            }
+        });
+        return SyncService.retryNext();
     },
 
     syncNow: (payload, opts = {}) => {
         // O estado da tela pode mudar enquanto a conexão está indisponível.
         const key = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
         const batch = Object.freeze({ key, body: JSON.stringify(payload) });
+        SyncService.read = null;
+        AppState.lastRawData = null;
+        if (AppState.failedSyncs.length || AppState.syncInFlight) {
+            AppState.failedSyncs.push(batch);
+            SyncService.updateQueue();
+            return Promise.resolve({ok: false, queued: true});
+        }
         return SyncService.send(batch, opts);
     },
 
@@ -60,8 +69,10 @@ export const SyncService = {
             });
 
             if (res.status === 401) {
+                AppState.failedSyncs.unshift(batch);
+                SyncService.updateQueue();
                 AuthService.forceLogout();
-                return { ok: false, unauthorized: true };
+                return { ok: false, unauthorized: true, queued: true };
             }
 
             const text = await res.text();
@@ -80,9 +91,9 @@ export const SyncService = {
             if (!res.ok || result?.status !== 'success') {
                 const retryable = transient || (res.ok && !result);
                 SyncService.showToast(retryable ? 'Erro ao salvar. Tentando novamente...' :
-                    'Alteração recusada. Recarregue a página e revise os dados.', 'error');
-                if (queueOnFail && retryable) AppState.failedSyncs.push(batch);
-                return { ok: false, result };
+                    (result?.message || 'Alteração recusada. Recarregue a página e revise os dados.'), 'error');
+                if (queueOnFail && retryable) AppState.failedSyncs.unshift(batch);
+                return { ok: false, result, queued: queueOnFail && retryable };
             }
 
             confirmed = true;
@@ -112,10 +123,11 @@ export const SyncService = {
             }
             console.error('Erro de rede:', error);
             SyncService.showToast('Erro ao salvar. Tentando novamente...', 'error');
-            if (queueOnFail) AppState.failedSyncs.push(batch);
-            return { ok: false, error };
+            if (queueOnFail) AppState.failedSyncs.unshift(batch);
+            return { ok: false, error, queued: queueOnFail };
         } finally {
             AppState.syncInFlight--;
+            SyncService.updateQueue();
             if (shouldBlock) SyncService.hideBlockingLoader();
         }
     },
@@ -123,33 +135,51 @@ export const SyncService = {
     retryNext: async () => {
         if (AppState.syncInFlight || !AppState.failedSyncs.length || Date.now() < SyncService.retryAfter) return;
         // Reenvie o corpo e a chave originais.
-        await SyncService.send(AppState.failedSyncs.shift(), { silent: true });
+        const batch = AppState.failedSyncs.shift();
+        const result = await SyncService.send(batch, { silent: true });
+        if (!result.ok && !result.queued) {
+            const draft = document.getElementById('sync-draft');
+            if (draft) {
+                const payload = JSON.parse(batch.body);
+                draft.hidden = false;
+                draft.querySelector('pre').textContent += [...(payload.novas || []), ...(payload.editadas || [])]
+                    .map(t => [t.titulo, t.descricao, t.link, t.status].filter(Boolean).join('\n')).join('\n') + '\n';
+            }
+        }
+        if (result.ok && AppState.failedSyncs.length) return SyncService.retryNext();
+        if (!AppState.failedSyncs.length) await SyncService.fetchRemote();
     },
 
-    fetchRemote: async () => {
+    fetchRemote: async (force = false) => {
         if (AppState.syncInFlight || AppState.failedSyncs.length || TaskOrder.busy || TaskOrder.dragging) return;
-        if (AppState.ui.modoEdicao && document.getElementById('modal-overlay').style.display === 'flex') return;
+        if (!force && AppState.ui.modoEdicao && document.getElementById('modal-overlay').style.display === 'flex') return;
 
         const active = document.activeElement;
-        if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) return;
+        if (!force && active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) return;
 
         try {
-            const res = await fetch('../api/get_tarefas.php');
+            const request = SyncService.read = Symbol();
+            const headers = !force && AppState.lastRawData && SyncService.etag ? {'If-None-Match': SyncService.etag} : {};
+            const res = await fetch('../api/get_tarefas.php', {headers});
+            if (res.status === 304) return;
             if (res.status === 401) { AuthService.forceLogout(); return; }
             if (!res.ok) return;
 
             // Lemos como texto primeiro para fazer o diffing
             const textData = await res.text();
-            if (AppState.syncInFlight || AppState.failedSyncs.length || TaskOrder.busy || TaskOrder.dragging) return;
+            if (request !== SyncService.read || AppState.syncInFlight || AppState.failedSyncs.length || TaskOrder.busy || TaskOrder.dragging) return;
 
             // SE NADA MUDOU NO BANCO, ABORTA A RENDERIZAÇÃO!
-            if (textData === AppState.lastRawData) {
+            SyncService.etag = res.headers?.get('ETag');
+            if (!force && textData === AppState.lastRawData) {
                 return;
             }
 
             // Se mudou, atualizamos o cache e renderizamos
             AppState.lastRawData = textData;
             const data = JSON.parse(textData);
+            if (!Array.isArray(data) && !Array.isArray(data.tarefas)) return;
+            AppState.redmine = data.redmine === true;
 
             const listaTarefas = Array.isArray(data) ? data : (data.tarefas || []);
             AppState.userTags = Array.isArray(data) ? [] : (data.user_tags || []);
@@ -168,6 +198,11 @@ export const SyncService = {
             }));
 
             TaskUI.renderList();
+
+            const idRef = document.getElementById('task-id')?.value;
+            if (idRef && !AppState.ui.modoEdicao && document.getElementById('modal-overlay').style.display === 'flex') {
+                document.dispatchEvent(new CustomEvent('axis:open', {detail: {idRef, isTemp: false}}));
+            }
 
             if (document.getElementById('view-dashboard') && document.getElementById('view-dashboard').style.display !== 'none') {
                 DashboardService.load();

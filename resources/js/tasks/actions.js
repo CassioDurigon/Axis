@@ -12,7 +12,6 @@ import { AxisPreferences } from '../shared/preferences.js';
 
 // Task Actions
 export const abrirModalCriacao = (...args) => ModalUI.openCreate(...args);
-export const abrirModalVisualizacao = (...args) => ModalUI.openView(...args);
 export const fecharModal = (...args) => ModalUI.close(...args);
 
 export const ativarModoEdicao = () => {
@@ -78,8 +77,9 @@ export const renderListaModalConcluidas = () => {
     });
 };
 
-export const deletarTarefaAtual = (...args) => TaskManager.delete(...args);
-export const toggleTimer = (...args) => TaskManager.toggleTimer(...args);
+export const deletarTarefaAtual = async () => {
+    if (await TaskManager.delete()) ModalUI.close();
+};
 export const atualizarPrioridade = async (id, isTemp, val) => {
     const n = parseInt(val);
     if (isNaN(n) || n < 1) { SyncService.showToast('A prioridade deve ser no mínimo 1.', 'error'); return; }
@@ -97,23 +97,17 @@ export const selecionarStatus = async (id, isTemp, status) => {
     const t = TaskManager.getById(id, isTemp);
     if (!t) return;
 
-    if (StatusCatalog.closed(t,status) && t.meu_timer_status === 'running') {
-        const agora = new Date();
-        if (t.meu_timer_last_start) {
-            const start = new Date(t.meu_timer_last_start.replace(' ', 'T'));
-            const diff = Math.floor((agora - start) / 1000);
-            if (diff > 0) {
-                t.meu_tempo = (parseInt(t.meu_tempo || 0) + diff);
-                AppState.pendingTimeLogs.push({ tarefa_id: t.id || null, segundos: diff, origem: 'timer' });
-            }
-        }
-        t.meu_timer_status = 'stopped';
-        t.meu_timer_last_start = null;
+    const edit = {id: t.id, status, versao: t.versao};
+    if (StatusCatalog.closed(t, status) && t.meu_timer_status === 'running') {
+        TaskManager.pause(t);
+        edit.meu_timer_status = 'stopped';
+        edit.versao_pessoal = t.versao_pessoal;
     }
 
     t.data_conclusao = StatusCatalog.closed(t,status) ? (t.data_conclusao || Utils.formatDateISO(new Date())) : null;
     t.status = status;
     TaskUI.renderList();
-    await TaskManager.update(t, isTemp, { silent: true });
+    const result = await TaskManager.update(edit, false, {silent: true});
+    if (!result.ok && !result.queued) await SyncService.fetchRemote(true);
     DashboardService.load();
 };

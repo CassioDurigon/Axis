@@ -30,7 +30,6 @@
 .ui-padded-select { padding: 0 10px; }
 .ui-task-tags-field { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 12px; min-height: 45px; }
 .ui-small-text { font-size: 13px; }
-.ui-inline-fields { display: flex; gap: 5px; align-items: center; }
 .ui-timer-value { font-family: monospace; letter-spacing: 0.5px; text-align: center; }
 .ui-suggestion-list { border: 1px solid var(--border-color); border-radius: 8px; display: none; max-height: 150px; overflow-y: auto; margin-top: 5px; }
 .ui-selected-people { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 10px; }

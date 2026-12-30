@@ -2,6 +2,7 @@
 
 return [
     'origin' => env('APP_ORIGIN'),
+    'redmine_url' => rtrim((string) env('REDMINE_BASE_URL'), '/'),
     'author' => env('AXIS_AUTHOR') ?: 'Colaboradores do Axis',
     'feedback_email' => env('AXIS_FEEDBACK_EMAIL') ?: null,
     'google' => [

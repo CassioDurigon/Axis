@@ -1,8 +1,7 @@
 import { StatusCatalog } from './status.js';
 import { AppState } from '../state.js';
-import { SyncService } from './sync.js';
+import { Notices } from './notices.js';
 import { DashboardService } from '../dashboard.js';
-import { TaskUI } from './list.js';
 import { SafeDOM } from '../shared/safe-dom.js';
 import { AxisAPI } from '../shared/api-client.js';
 
@@ -22,11 +21,11 @@ export const TaskOrder = {
     async save(ids, focusId) {
         if (this.busy || ids.some(id => !id)) return;
         if (AppState.syncInFlight || AppState.failedSyncs.length) {
-            SyncService.showToast('Aguarde a sincronização das alterações antes de reordenar.', 'error');
+            Notices.showToast('Aguarde a sincronização das alterações antes de reordenar.', 'error');
             return;
         }
         this.busy = true;
-        SyncService.showBlockingLoader();
+        Notices.showBlockingLoader();
         try {
             const response = await AxisAPI.fetch('../api/reorder_tasks.php', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids })
@@ -35,14 +34,14 @@ export const TaskOrder = {
             if (!response.ok || result.status !== 'success') throw new Error();
             this.applyPriorities(result.prioridades);
             AppState.ui.colOrdenacao = 'prioridade'; AppState.ui.ordemAsc = true;
-            TaskUI.renderList();
+            document.dispatchEvent(new Event('axis:render'));
             document.querySelector('#row-' + focusId + ' .task-drag-handle')?.focus({ preventScroll: true });
-            SyncService.showToast('Prioridades salvas.');
+            Notices.showToast('Prioridades salvas.');
             DashboardService.load();
         } catch (_) {
-            SyncService.showToast('Não foi possível reordenar. Tente novamente.', 'error');
-            TaskUI.renderList();
-        } finally { this.busy = false; SyncService.hideBlockingLoader(); }
+            Notices.showToast('Não foi possível reordenar. Tente novamente.', 'error');
+            document.dispatchEvent(new Event('axis:render'));
+        } finally { this.busy = false; Notices.hideBlockingLoader(); }
     },
     move(id, offset) {
         const ids = this.ids(), from = ids.indexOf(id), to = from + offset;

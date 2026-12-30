@@ -8,6 +8,7 @@ use App\Http\ApiException;
 use App\Services\DailyReminders;
 use App\Services\Feedback;
 use App\Services\Profile;
+use App\Services\Redmine;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +28,7 @@ final class ProfileController
 
         return response()->json([
             'nome' => $user->nome,
+            'redmine' => Redmine::profile($uid),
             'foto' => $user->foto_url,
             'alertas_agenda' => $user->alertas_agenda ?? '',
             'horarios' => $hours,

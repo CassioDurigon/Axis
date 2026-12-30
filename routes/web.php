@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\RedmineController;
 use App\Http\Controllers\TaskController;
 use App\Http\Middleware\RequireUser;
 use Illuminate\Support\Facades\Route;
@@ -30,6 +31,7 @@ Route::middleware(RequireUser::class)->group(function () {
     Route::post('api/api_agenda.php', [TaskController::class, 'agenda']);
     Route::get('api/api_colaboradores.php', [TaskController::class, 'collaborators']);
     Route::get('api/api_perfil.php', [ProfileController::class, 'show']);
+    Route::post('api/redmine.php', RedmineController::class);
     Route::post('api/api_perfil.php', [ProfileController::class, 'update']);
     Route::delete('api/api_perfil.php', [ProfileController::class, 'destroy']);
     Route::get('api/api_lembretes.php', [ProfileController::class, 'reminders']);

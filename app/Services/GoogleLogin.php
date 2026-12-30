@@ -53,11 +53,11 @@ final class GoogleLogin
             $fields = [
                 'google_id' => $identity['id'],
                 'foto_url' => $identity['picture'] ?? null,
-                'google_access_token' => GoogleTokens::encrypt($access),
+                'google_access_token' => Credentials::encrypt($access),
                 'token_expires_in' => date('Y-m-d H:i:s', time() + $expires),
             ];
             if ($refresh) {
-                $fields['google_refresh_token'] = GoogleTokens::encrypt($refresh);
+                $fields['google_refresh_token'] = Credentials::encrypt($refresh);
             }
 
             if ($user) {

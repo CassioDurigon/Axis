@@ -3,6 +3,7 @@ import { AxisPreferences } from './shared/preferences.js';
 import { initial } from './shared/data.js';
 
 export const AppState = {
+    redmine: initial.redmine === true,
     statuses: initial.statusesIniciais || null,
     ui: {
         filtrosAtivos: AxisPreferences.list(CONSTANTS.STORAGE_KEYS.FILTERS, ['Pendente', 'Em andamento', 'Aguardando terceiro']),

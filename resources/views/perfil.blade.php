@@ -10,7 +10,7 @@
     <meta name="excluir-conta-csrf" content="{{ csrf_token() }}">
     <link rel="icon" type="image/png" href="../assets/img/logo_axis.png">
     <link
-        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@500;600;700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     @vite(['resources/css/app.css', 'resources/js/perfil.js'])
@@ -50,11 +50,40 @@
 
                 <hr>
 
+                <section id="redmine-profile" class="mb-30" hidden>
+                    <h3 class="ui-profile-heading">Integrações · Redmine
+                        <span data-info="a integração com o Redmine">
+                            <span id="redmine-server"></span>
+                            <strong id="redmine-account"></strong>
+                            <span id="redmine-origin"></span>
+                            Conecte sua conta para importar chamados e lançar horas.
+                        </span>
+                    </h3>
+                    <label for="redmine-key" class="lbl-simple">Chave de API pessoal</label>
+                    <input id="redmine-key" type="password" autocomplete="off" maxlength="255"
+                           placeholder="Cole a chave da sua conta no Redmine">
+                    <div class="redmine-actions">
+                        <button type="button" class="btn-secondary" id="redmine-test">Testar conexão</button>
+                        <button type="button" class="btn-new" id="redmine-enable">Ativar integração</button>
+                        <button type="button" class="btn-secondary" id="redmine-disable">Desativar</button>
+                        <button type="button" class="btn-secondary" id="redmine-remove">Remover chave</button>
+                    </div>
+                    <details id="redmine-links" hidden>
+                        <summary>Meus vínculos e saldos</summary>
+                        <div aria-live="polite"></div>
+                    </details>
+                    <details id="redmine-history" hidden>
+                        <summary>Histórico de tempos</summary>
+                        <div aria-live="polite"></div>
+                    </details>
+                    <p id="redmine-feedback" role="status"></p>
+                    <hr>
+                </section>
+
                 <div class="mb-30">
-                    <div class="flex-between mb-15">
+                    <div class="info-heading mb-15">
                         <h3 class="ui-profile-heading">Lembretes recorrentes</h3>
-                        <p class="profile-section-help">Crie alertas para beber água, alongar, etc.
-                        </p>
+                        <span data-info="lembretes recorrentes">Crie alertas para beber água, alongar, etc. Em dias, a contagem começa no próximo dia com expediente. Dois turnos contam como um dia. O aviso aparece com o Axis aberto durante um turno, com notificações permitidas.</span>
                     </div>
 
                     <div class="reminder-editor">
@@ -79,16 +108,15 @@
                         </button>
                     </div>
 
-                    <p class="ui-small-muted">Em dias, a contagem começa no próximo dia com expediente. Dois turnos contam como um dia. O aviso aparece com o Axis aberto durante um turno, com notificações permitidas.</p>
                     <div id="container-lembretes-cards" class="ui-spaced-section tags-container"></div>
                 </div>
 
                 <hr>
 
                 <div class="mb-30">
-                    <div class="flex-between mb-15">
+                    <div class="info-heading mb-15">
                         <h3 class="ui-profile-heading">Minhas tags</h3>
-                        <p class="profile-section-help">Crie categorias para suas tarefas.</p>
+                        <span data-info="tags">Crie categorias para suas tarefas.</span>
                     </div>
 
                     <div class="tags-creation-box">
@@ -112,7 +140,7 @@
 
                 <section class="mb-30 status-config" aria-labelledby="status-title">
                     <div class="status-config-heading">
-                        <h3 id="status-title">Status das tarefas</h3>
+                        <h3 id="status-title">Status das tarefas <span data-info="status das tarefas">Para excluir um status em uso, altere primeiro o status das tarefas que o utilizam.</span></h3>
                         <button type="button" class="btn-secondary" data-action="adicionar-status-perfil">+ Adicionar status</button>
                     </div>
                     <div id="container-status-perfil"></div>
@@ -138,7 +166,7 @@
                 <hr>
 
                 <div class="mb-30">
-                    <h3 class="ui-status-heading">Horários de trabalho</h3>
+                    <h3 class="ui-status-heading">Horários de trabalho <span data-info="horários de trabalho">Clique em um dia para editar suas faixas ou copiá-las para outros dias.</span></h3>
                     <div id="container-horarios" class="ui-status-list mb-30"></div>
                 </div>
             </div>
@@ -169,6 +197,7 @@
         </form>
     </dialog>
 
+    @include('redmine-dialog')
 </body>
 
 </html>

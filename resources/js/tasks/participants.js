@@ -3,14 +3,6 @@ import { TaskUI } from './list.js';
 import { ModalUI } from './modal.js';
 import { SafeDOM } from '../shared/safe-dom.js';
 
-export const alterarPermissaoColab = (idUser, novaPermissao) => {
-    const p = AppState.ui.participantesSelecionados.find(u => u.id == idUser);
-    if (p) {
-        p.permissao = novaPermissao;
-        // Não precisa re-renderizar tudo, pois é um select nativo
-    }
-};
-
 // Search & Colabs
 export const buscarColaboradores = (termo) => {
     const lista = document.getElementById('lista-sugestoes');
@@ -68,9 +60,4 @@ export const buscarColaboradores = (termo) => {
             console.error("Erro na busca (Veja a aba Network para detalhes):", err);
             lista.style.display = 'none';
         });
-};
-
-export const removerParticipante = (id) => {
-    AppState.ui.participantesSelecionados = AppState.ui.participantesSelecionados.filter(u => u.id != id);
-    ModalUI.renderParticipants();
 };

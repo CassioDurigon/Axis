@@ -137,26 +137,9 @@
     padding-right: 12px;
 }
 
-/* Badge do Timer no Modal */
-#container-timer-modal {
-    margin-bottom: 5px;
-}
-
-#modal-timer-badge {
-    font-family: 'Courier New', Courier, monospace;
-    font-size: 13px;
+#modal-box #task-tempo-manual.running {
     font-weight: 700;
-    color: var(--primary);
-    background: var(--primary-light-bg);
-    padding: 2px 8px;
-    border-radius: 8px;
-    display: inline-block;
-    border: 1px solid #c7d2fe;
-}
-
-#modal-timer-badge.running {
-    background: #dcfce7;
-    color: #166534;
-    border-color: #86efac;
-    animation: pulse 2s infinite;
+    background-color: #dcfce7 !important;
+    color: #166534 !important;
+    border-color: #86efac !important;
 }

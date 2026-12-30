@@ -86,10 +86,10 @@ final class Calendar
         }
 
         if (! $account->google_refresh_token || strtotime($account->token_expires_in ?? '') >= time() + 60) {
-            return GoogleTokens::decrypt($account->google_access_token);
+            return Credentials::decrypt($account->google_access_token);
         }
 
-        $response = $this->google->refresh(GoogleTokens::decrypt($account->google_refresh_token));
+        $response = $this->google->refresh(Credentials::decrypt($account->google_refresh_token));
         $token = $response['access_token'] ?? null;
         $ttl = $response['expires_in'] ?? null;
         if (! is_string($token) || ! preg_match('/\A[A-Za-z0-9._~+\/-]+={0,2}\z/', $token)
@@ -97,7 +97,7 @@ final class Calendar
             throw new RuntimeException('Invalid calendar identity');
         }
         DB::table('usuarios')->where('id', $uid)->update([
-            'google_access_token' => GoogleTokens::encrypt($token),
+            'google_access_token' => Credentials::encrypt($token),
             'token_expires_in' => date('Y-m-d H:i:s', time() + $ttl),
         ]);
 

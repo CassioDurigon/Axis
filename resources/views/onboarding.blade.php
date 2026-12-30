@@ -9,7 +9,7 @@
     <title>Configuração Inicial - Axis</title>
     <link rel="icon" type="image/png" href="../assets/img/logo_axis.png">
     <link
-        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@500;600;700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     @vite(['resources/css/app.css', 'resources/js/onboarding.js'])
@@ -24,15 +24,12 @@
     <main>
         <div class="onboarding-card">
             <div class="text-center mb-30">
-                <h2 class="view-title"><img src="../assets/img/horizonte.svg" alt="">Boas-vindas ao Axis</h2>
-                <p class="mb-0 font-sm">
-                    Organize sua semana do seu jeito. Depois, conheça as ferramentas em uma visita guiada.
-                </p>
+                <h2 class="view-title"><img src="../assets/img/horizonte.svg" alt="">Boas-vindas ao Axis <span data-info="os primeiros passos">Organize sua semana do seu jeito. Depois, conheça as ferramentas em uma visita guiada.</span></h2>
             </div>
 
             <form id="form-onboarding">
+                <h3>Horários de trabalho <span data-info="horários de trabalho">Adicione faixas independentes por dia, incluindo pausas. Dias sem faixas são folgas. Use até 28 faixas na semana. Para virar a meia-noite, divida entre os dois dias. Sem rotina fixa? Você pode deixar todos os dias sem faixas. Nesse caso, os lembretes não ficam restritos a horários de trabalho.</span></h3>
                 <div id="container-horarios"></div>
-                <p class="schedule-help">Sem rotina fixa? Você pode deixar todos os dias sem faixas. Nesse caso, os lembretes não ficam restritos a horários de trabalho.</p>
                 <p id="onboarding-error" role="alert"></p>
                 <div class="mt-30">
                     <button type="submit" class="ui-compact-card btn-new w-100 flex-center">

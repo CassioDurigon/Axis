@@ -1,6 +1,5 @@
 import { CONSTANTS } from '../shared/utils.js';
 import { AppState } from '../state.js';
-import { TaskUI } from './list.js';
 import { AxisPreferences } from '../shared/preferences.js';
 
 // Filter & Sort
@@ -12,7 +11,7 @@ export const toggleFilter = (status) => {
         AppState.ui.filtrosAtivos.push(status);
     }
     AxisPreferences.set(CONSTANTS.STORAGE_KEYS.FILTERS, JSON.stringify(AppState.ui.filtrosAtivos));
-    TaskUI.renderList();
+    document.dispatchEvent(new Event('axis:render'));
 };
 export const alterarOrdenacao = (col) => {
     if (AppState.ui.colOrdenacao === col) AppState.ui.ordemAsc = !AppState.ui.ordemAsc;
@@ -20,11 +19,11 @@ export const alterarOrdenacao = (col) => {
         AppState.ui.colOrdenacao = col;
         AppState.ui.ordemAsc = true;
     }
-    TaskUI.renderList();
+    document.dispatchEvent(new Event('axis:render'));
 };
 
 export const toggleApenasMinhas = (checked) => {
     AppState.ui.ocultarTerceiros = checked;
     AxisPreferences.set('axis_filtros_minhas', checked);
-    TaskUI.renderList();
+    document.dispatchEvent(new Event('axis:render'));
 };

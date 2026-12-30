@@ -4,7 +4,8 @@ const manifest = require('../public/build/manifest.json');
 
 function builtPage(html) {
     const asset = key => '/build/' + manifest[key].file;
-    return html.replace(/\{\{ Vite::asset\('([^']+)'\) \}\}/g, (_, key) => asset(key))
+    return html.replace("@include('redmine-dialog')", () => readFileSync(path.join(__dirname, '../resources/views/redmine-dialog.blade.php'), 'utf8'))
+        .replace(/\{\{ Vite::asset\('([^']+)'\) \}\}/g, (_, key) => asset(key))
         .replace(/@vite\(\[(.*?)\]\)/g, (_, entries) => entries.split(', ').map(entry => {
             const key = entry.slice(1, -1);
             return key.endsWith('.css') ? '<link rel="stylesheet" href="' + asset(key) + '">'

@@ -1,3 +1,4 @@
+import './shared/info.js';
 import { AxisAPI } from './shared/api-client.js';
 import { bind } from './shared/bindings.js';
 

@@ -24,8 +24,8 @@
     --space-4: 16px;
     --space-6: 24px;
     --space-8: 32px;
-    --font-ui: 'Plus Jakarta Sans', system-ui, sans-serif;
-    --font-brand: var(--font-ui);
+    --font-ui: 'Inter', sans-serif;
+    --font-brand: 'Poppins', sans-serif;
     --text-xs: 12px;
     --text-sm: 13px;
     --text-base: 14px;

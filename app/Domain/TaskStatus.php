@@ -41,7 +41,7 @@ final class TaskStatus
         if (! $pdo->inTransaction()) {
             throw new LogicException('Transaction required');
         }
-        $hasStatuses = $pdo->prepare('SELECT 1 FROM usuario_status WHERE usuario_id=? LIMIT 1');
+        $hasStatuses = $pdo->prepare('SELECT 1 FROM usuario_status WHERE usuario_id=? LIMIT 1 FOR SHARE');
         $hasStatuses->execute([$uid]);
         if ($hasStatuses->fetchColumn()) {
             return;
@@ -153,7 +153,7 @@ final class TaskStatus
         }
         $affected = [];
         foreach ($taskUpdates as [$taskId,$row,$old]) {
-            $pdo->prepare('UPDATE tarefas SET status=?, data_conclusao=CASE WHEN ?=0 THEN NULL WHEN data_conclusao IS NULL THEN NOW() ELSE data_conclusao END WHERE id=?')->execute([$row['nome'], (int) $row['fechado'], $taskId]);
+            $pdo->prepare('UPDATE tarefas SET status=?, versao=versao+1, data_conclusao=CASE WHEN ?=0 THEN NULL WHEN data_conclusao IS NULL THEN NOW() ELSE data_conclusao END WHERE id=?')->execute([$row['nome'], (int) $row['fechado'], $taskId]);
             if ($row['fechado'] !== $old['fechado']) {
                 $affected[$uid] = true;
                 $q = $pdo->prepare('SELECT usuario_id FROM tarefa_participantes WHERE tarefa_id=?');

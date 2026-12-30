@@ -11,6 +11,7 @@ Reúne organização do trabalho, agenda e acompanhamento individual de tempo.
 - Tarefas compartilhadas com permissões de dono, editor e leitor.
 - Cronômetro e prioridade individuais, tags pessoais e dashboard.
 - Perfil, horários de trabalho, lembretes e preferências de notificações.
+- Integração opcional com o Redmine para importar chamados e lançar horas por dia.
 - Alternância entre temas claro e escuro no menu de perfil, sincronizada entre abas.
 - Feedback para a equipe responsável e exclusão de conta com confirmação no perfil.
 
@@ -94,6 +95,25 @@ Abra [http://localhost:8081/](http://localhost:8081/). Uma sessão nova redireci
 | `SESSION_COOKIE_SECURE` | Secure obrigatório fora de `APP_ENV=local`. Somente HTTP local usa `false` |
 | `AXIS_FEEDBACK_EMAIL` | E-mail da conta cadastrada que recebe os feedbacks. Em branco, desativa o envio |
 | `AXIS_AUTHOR` | Nome público exibido em Sobre. Use o nome do projeto ou da equipe |
+| `REDMINE_BASE_URL` | URL HTTPS do Redmine, incluindo eventual subdiretório. Em branco, oculta a integração. |
+
+### Redmine
+
+1. Aplique as migrations com `php artisan migrate`. Configure, por exemplo, `REDMINE_BASE_URL=https://redmine.exemplo.org` no servidor do Axis. Se usar cache de configuração, refaça-o com `php artisan config:cache`. O servidor precisa alcançar a API REST do Redmine por HTTPS.
+2. Em **Meu perfil → Integrações · Redmine**, informe a chave pessoal, teste a conexão e ative a integração. O Axis usa `AXIS_TOKEN_KEY` para proteger a chave. Para mudar de conta ou servidor, resolva os saldos e desvincule os chamados antes da troca.
+3. Em **Nova tarefa**, busque pelo número do chamado, revise o título e o link e salve. Em uma tarefa existente, use **Editar** para vincular sem substituir os dados. Cada participante configura o próprio vínculo.
+4. Com o cronômetro pausado, use **Editar** para ajustar o tempo da tarefa. Na criação de uma tarefa vinculada, o valor inicial entra no saldo. Acréscimos entram no dia atual e reduções descontam primeiro dos intervalos pendentes mais recentes. Tempo anterior ao vínculo fica apenas no Axis.
+5. Clique em **Lançar no Redmine** para pausar e revisar o saldo. Escolha uma atividade do projeto e confirme. A conta precisa ter acesso ao chamado e permissão para registrar horas. Cada dia trabalhado gera um lançamento, no fuso de São Paulo.
+
+O contador mostra o mesmo saldo na lista e nos detalhes da tarefa vinculada. Ele zera quando o Redmine confirma todos os lançamentos. O dashboard mantém o histórico. Cancelar mantém o saldo pausado. Após um erro, as datas confirmadas ficam fora do próximo envio. Se a resposta se perder, reabra a revisão após 30 segundos. O comentário é opcional e segue sem identificadores do Axis. Se o lançamento existir, confirme pelo número do lançamento no Redmine. O Axis verifica conta, chamado, data, atividade e horas antes de baixar o saldo. Só libere o reenvio depois de conferir que o lançamento não existe.
+
+Em **Meu perfil → Integrações · Redmine**, clique no “i” para ver a conexão. Abra **Histórico de tempos** para consultar os lançamentos registrados pelo Axis. O histórico e os vínculos são carregados somente ao abrir a respectiva seção.
+
+Ao sair de uma tarefa, ser removido ou excluir a tarefa, consulte **Meu perfil → Integrações · Redmine → Meus vínculos e saldos**. Ali você pode revisar as horas arquivadas, desvincular chamados sem a chave e descartar um saldo após confirmação. Um envio sem resposta exige conferência na conta e no servidor originais.
+
+Desativar mantém a chave salva. Remover a chave desativa a integração e preserva os vínculos e lançamentos. Nenhuma dessas ações apaga horas no Redmine.
+
+Para testar pausas concorrentes, use exclusivamente um MySQL 8 descartável com acesso a `performance_schema.data_lock_waits`. Em `APP_ENV=testing` e `DB_NAME=axis_clock_test`, aplique as migrations em um banco vazio e execute `php tests/concurrent-clock.php`. O teste cria dados fictícios e não acessa o Redmine.
 
 ### Banco de dados
 

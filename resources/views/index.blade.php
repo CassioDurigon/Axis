@@ -10,7 +10,7 @@
     <title>Axis</title>
     <link rel="icon" type="image/png" href="../assets/img/logo_axis.png">
     <link
-        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@500;600;700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -150,10 +150,10 @@
                     </div>
                 </div>
 
-                <div class="kpi-card" title="Considera apenas tarefas com Prioridade nível 1">
+                <div class="kpi-card">
                     <div class="kpi-icon bg-orange"><i class="fa-solid fa-fire"></i></div>
                     <div class="kpi-info">
-                        <span class="kpi-label">Alta prioridade em aberto <i class="ui-metric-unit fa-solid fa-circle-info"></i></span>
+                        <span class="kpi-label">Alta prioridade em aberto <span data-info="alta prioridade">Considera apenas tarefas com prioridade 1.</span></span>
                         <h3 class="kpi-value" id="kpi-alta-prio">0</h3>
                     </div>
                 </div>
@@ -275,6 +275,12 @@
         </section>
     </main>
 
+    <div id="sync-pending" role="status" hidden>Alterações pendentes. Mantenha a aba aberta até o envio.</div>
+    <details id="sync-draft" hidden>
+        <summary>Uma alteração foi recusada. Confira o texto não salvo.</summary>
+        <pre></pre>
+    </details>
+
     <div id="modal-overlay">
         <div id="modal-box" role="dialog" aria-labelledby="modal-title">
             <div class="flex-between mb-25">
@@ -283,6 +289,21 @@
             </div>
             <form id="modal-form">
                 <input type="hidden" id="task-id">
+                <p role="alert" id="task-conflict" hidden></p>
+                <div id="perm-alert-banner" hidden>
+                    <strong></strong><span data-info="permissões da tarefa">Para alterar título, prazo ou adicionar colaboradores, contate o proprietário.</span>
+                </div>
+                <section id="redmine-link" hidden>
+                    <div class="redmine-actions">
+                        <label for="redmine-issue" id="redmine-label">Importar do Redmine</label>
+                        <input id="redmine-issue" type="text" inputmode="numeric" placeholder="Nº do chamado" maxlength="11">
+                        <button type="button" id="redmine-lookup" class="btn-secondary">Buscar</button>
+                        <button type="button" id="redmine-unlink" class="btn-secondary">Desvincular</button>
+                        <button type="button" id="redmine-review" class="btn-secondary">Lançar no Redmine</button>
+                        <span id="redmine-info" data-info="o chamado do Redmine"></span>
+                    </div>
+                    <p id="redmine-result" role="status"></p>
+                </section>
                 <div class="form-group mb-15">
                     <label for="task-titulo" class="required">Título</label>
                     <input type="text" id="task-titulo" required placeholder="O que precisa ser feito?">
@@ -309,10 +330,8 @@
                     </div>
                     <div class="form-group">
                         <label for="task-tempo-manual" class="lbl-simple">Tempo (HH:MM:SS)</label>
-                        <div class="ui-inline-fields">
-                            <input class="ui-timer-value" type="text" id="task-tempo-manual" placeholder="00:00:00" maxlength="8">
-                            <div class="ui-initially-hidden" id="modal-timer-badge"></div>
-                        </div>
+                        <input class="ui-timer-value" type="text" id="task-tempo-manual" placeholder="00:00:00" maxlength="8"
+                            pattern="[0-9]{2,}:[0-5][0-9](:[0-5][0-9])?" title="Informe horas, minutos e segundos no formato 00:00:00">
                     </div>
                 </div>
                 <div class="form-group mb-15">
@@ -352,7 +371,9 @@
             </div>
 
             <div class="form-group mb-15">
-                <label>Ciclo semanal começa na:</label>
+                <div class="info-heading"><label for="select-dia-semana">Ciclo semanal começa na</label>
+                    <span data-info="o ciclo semanal">Salvo automaticamente (apenas para você).</span>
+                </div>
                 <select class="ui-padded-select" id="select-dia-semana" data-action="mudar-filtro-semana">
                     <option value="0">Domingo</option>
                     <option value="1">Segunda-feira</option>
@@ -362,16 +383,18 @@
                     <option value="5">Sexta-feira</option>
                     <option value="6">Sábado</option>
                 </select>
-                <small class="ui-history-note">Salvo automaticamente (apenas para você).</small>
             </div>
 
             <ul id="lista-modal-concluidas" class="tarefa-lista-modal"></ul>
         </div>
     </div>
 
+    @include('redmine-dialog')
+
     <script type="application/json" id="axis-data">
         {
             "tarefasIniciais": @json($tarefasDoBanco),
+            "redmine": @json($redmine),
             "statusesIniciais": @json($statusesIniciais),
             "tagsIniciais": @json($tagsIniciais),
             "axisTourPending": @json($tourPending),

@@ -1,12 +1,23 @@
 import { Utils } from '../shared/utils.js';
 import { StatusCatalog } from './status.js';
 import { AppState } from '../state.js';
-import { abrirModalVisualizacao, toggleTimer, selecionarStatus } from './actions.js';
+import { requestReview } from './redmine.js';
 import { closeStatusDropdown, toggleDropdown } from './dropdown.js';
 import { TaskOrder } from './order.js';
 import { StatusColors, SafeDOM } from '../shared/safe-dom.js';
 
 export const TaskUI = {
+    updateTimers() {
+        const openId = document.getElementById('task-id')?.value;
+        for (const task of AppState.tarefas) {
+            if (task.meu_timer_status !== 'running') continue;
+            const time = Utils.segundosParaHHMM(Utils.taskSeconds(task));
+            const display = document.getElementById(`timer-txt-${task.id || task.idTemp}`);
+            if (display) display.textContent = time;
+            if (openId === String(task.id)) document.getElementById('task-tempo-manual').value = time;
+        }
+    },
+
     renderList: () => {
         StatusCatalog.filters();
         closeStatusDropdown();
@@ -101,12 +112,7 @@ export const TaskUI = {
         li.dataset.taskId = t.id || '';
 
         const isRunning = t.meu_timer_status === 'running';
-        let segundos = parseInt(t.meu_tempo || 0);
-
-        if (isRunning && t.meu_timer_last_start) {
-            const diff = Math.floor((new Date() - new Date(t.meu_timer_last_start.replace(' ', 'T'))) / 1000);
-            if (!isNaN(diff)) segundos += diff;
-        }
+        const segundos = Utils.taskSeconds(t);
 
         const collaborators = TaskUI.buildTeam(t);
         const statusClass = StatusCatalog.style(t);
@@ -142,11 +148,12 @@ export const TaskUI = {
             tagColumn.appendChild(SafeDOM.element('span', 'link-placeholder', '-'));
         }
 
-        li.onclick = () => abrirModalVisualizacao(idRef, isTemp);
+        const request = (action, status) => document.dispatchEvent(new CustomEvent(action, {detail: {idRef, isTemp, status}}));
+        li.onclick = () => request('axis:open');
         li.tabIndex = 0;
         li.onkeydown = event => {
             if (event.target === li && ['Enter', ' '].includes(event.key)) {
-                event.preventDefault(); abrirModalVisualizacao(idRef, isTemp);
+                event.preventDefault(); request('axis:open');
             }
         };
 
@@ -158,9 +165,26 @@ export const TaskUI = {
         display.id = `timer-txt-${idRef}`;
         const button = SafeDOM.element('button', `btn-timer ${isRunning ? 'active' : ''}`);
         button.setAttribute('aria-label', (isRunning ? 'Pausar cronômetro: ' : 'Iniciar cronômetro: ') + t.titulo);
-        button.onclick = () => toggleTimer(idRef, isTemp);
+        button.onclick = () => request('axis:timer');
         button.appendChild(SafeDOM.element('i', isRunning ? 'fa-solid fa-pause' : 'fa-solid fa-play icon-timer-play'));
         timer.append(display, button);
+        if (t.redmine_issue && AppState.redmine) {
+            timer.classList.add('redmine-timer');
+            const launch = SafeDOM.element('button', 'redmine-launch');
+            launch.setAttribute('aria-label', 'Lançar no Redmine, chamado #' + t.redmine_issue);
+            launch.setAttribute('aria-haspopup', 'dialog');
+            const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            icon.setAttribute('viewBox', '0 0 24 24');
+            icon.setAttribute('aria-hidden', 'true');
+            const plane = document.createElementNS(icon.namespaceURI, 'path');
+            plane.setAttribute('d', 'M21 3 3 10l7 4 4 7 7-18ZM10 14 21 3');
+            icon.append(plane);
+            launch.append(icon, 'Redmine');
+            launch.type = 'button';
+            launch.title = 'Lançar saldo no chamado #' + t.redmine_issue;
+            launch.onclick = () => requestReview(t);
+            timer.append(launch);
+        }
         const team = SafeDOM.element('div', 'col-participantes');
         team.appendChild(collaborators);
         const prazo = SafeDOM.element('div', `col-prazo ${classPrazo}`);
@@ -195,7 +219,7 @@ export const TaskUI = {
             const option = SafeDOM.element('button', 'dropdown-item', s);
             const swatch = SafeDOM.element('span', 'status-color-dot ' + StatusColors.className(StatusCatalog.options(t).find(item => item.nome === s)));
             swatch.setAttribute('aria-hidden','true'); option.prepend(swatch);
-            option.onclick = event => { event.stopPropagation(); closeStatusDropdown(); selecionarStatus(idRef, isTemp, s); };
+            option.onclick = event => { event.stopPropagation(); closeStatusDropdown(); request('axis:status', s); };
             dropdown.appendChild(option);
         });
         wrapper.append(status, dropdown); statusColumn.appendChild(wrapper);

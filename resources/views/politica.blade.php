@@ -8,7 +8,7 @@
     <title>Política de Privacidade - Axis</title>
     <link rel="icon" type="image/png" href="../assets/img/logo_axis.png">
     <link
-        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@500;600;700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     @vite(['resources/css/auth.css'])
@@ -34,6 +34,8 @@
             <ul>
                 <li><strong>Dados de Identificação:</strong> Nome completo e endereço de e-mail (via Login Google).</li>
                 <li><strong>Mídia:</strong> Foto de perfil (avatar) fornecida pela autenticação do Google.</li>
+                <li><strong>Redmine opcional</strong> — identificação da conta, chave de API criptografada,
+                    vínculos pessoais com chamados e registros dos lançamentos.</li>
                 <li><strong>Dados de Uso:</strong> Registros de tarefas, horários e interações no sistema para
                     funcionalidade do serviço.</li>
             </ul>
@@ -42,9 +44,18 @@
                 armazenamos dados, protegemos dentro de meios comercialmente aceitáveis para evitar perdas e roubos, bem
                 como acesso, divulgação, cópia, uso ou modificação não autorizados.</p>
             <h2>3. Compartilhamento de Dados</h2>
-            <p>Não compartilhamos informações de identificação pessoal publicamente ou com terceiros, exceto quando
-                exigido por lei. O sistema utiliza a integração com o Google Calendar apenas para visualização e
+            <p>Compartilhamos dados quando exigido por lei ou para executar as integrações solicitadas por você.
+                O sistema utiliza a integração com o Google Calendar apenas para visualização e
                 sincronização solicitada pelo usuário.</p>
+            <p>Ao conectar o Redmine, o Axis usa sua chave para consultar sua conta, os chamados, as atividades
+                e os lançamentos no servidor indicado no perfil. Ao confirmar o envio, o Axis informa o chamado,
+                a data, as horas, a atividade e o comentário, se preenchido. O identificador interno do Axis fica apenas no Axis.
+                O título e o link importados são visíveis a quem participa da tarefa no Axis.
+                Ao sair de uma tarefa ou quando ela é excluída, o Axis preserva seu histórico de tempo
+                e seus vínculos pessoais sem manter o acesso ao conteúdo compartilhado.
+                Alterações de tarefas pendentes de sincronização podem ficar na sessão da aba até o reenvio.
+                Remover a chave no perfil mantém o histórico local. A exclusão da conta no Axis não apaga
+                os lançamentos já enviados ao Redmine.</p>
             <h2>4. Compromisso do Usuário</h2>
             <p>O usuário se compromete a fazer uso adequado dos conteúdos e da informação que o Axis oferece no site e
                 com caráter enunciativo, mas não limitativo.</p>
