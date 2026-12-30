@@ -7,7 +7,7 @@
     <script src="{{ Vite::asset('resources/js/theme.js') }}"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sobre - Axis</title>
-    <link rel="icon" type="image/png" href="../assets/img/logo_axis.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
@@ -24,7 +24,7 @@
 
     <header class="top-header">
         <div class="brand-wrapper">
-            <img src="../assets/img/logo_axis.png" width="40" height="40" alt="Logo">
+            <img src="../assets/img/axis-icon.png" width="44" height="44" alt="Logo">
             <a href="index.php" class="brand-name">Axis</a>
             <a href="index.php?tour=1" class="btn-header-rounded profile-tour" aria-label="Conheça o Axis"><i class="fa-regular fa-circle-question" aria-hidden="true"></i><span>Conheça o Axis</span></a>
         </div>
